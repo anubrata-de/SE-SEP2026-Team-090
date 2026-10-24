@@ -50,9 +50,6 @@ jobs:
           - language: ruby
             runner: ubuntu-latest
             build-mode: none
-          - language: rust
-            runner: ubuntu-latest
-            build-mode: autobuild
           - language: swift
             runner: macos-latest
             build-mode: autobuild
