@@ -1,7 +1,7 @@
 # Requirements Analysis: Feasibility, Data Entities and API Capabilities
 
 > **Jira:** CH090-48 · **Owner:** Samyabrata Roy (backend) · **Date:** 4 Nov 2026 · **Status:** Draft for team review
-> **Built from:** problem statement Option 2, our Milestone 1 report, the course's 22 Oct note on administrator requirements, and [PRODUCT.md](PRODUCT.md) (roles, lifecycles, rules R1–R14, decisions D-01 to D-09).
+> **Built from:** problem statement Option 2, our Milestone 1 report, the course's 22 Oct note on administrator requirements, and [PRODUCT.md](PRODUCT.md) (roles, lifecycles, rules R1–R15, decisions D-01 to D-13).
 
 ## Contents
 
@@ -22,14 +22,14 @@
 | 3 | Search and filter mentors | Brief; US-01 | Yes | S | Database filters on tags. **Risk:** few mentors means empty results, so we need seed data | E3, S1 |
 | 4 | Suggested matches with reasons | Brief; US-10 | Yes, simplified | M | Weighted tag-overlap score worked out at search time; no machine learning. **Risk:** the weights are guesses, so always show the reasons and keep search available | E3, S1 |
 | 5 | Structured requests: send, accept, decline, withdraw, expire | Brief; US-04, US-05 | Yes | M | Lifecycle in PRODUCT.md §3. Expiry needs a scheduled job | E4, S1 |
-| 6 | Mentor verification by admins | Course note, 22 Oct | Yes, done by hand | S | Admin review queue. **Must be in Sprint 1:** only verified mentors can receive requests (R5), so E4 can't be tested end to end without it. Checking against real alumni records isn't feasible (we have no access), see OQ-2 | E1, S1 |
+| 6 | Admins verify every mentor and every student | Course note, 22 Oct; D-11 | Yes, done by hand | S | One admin review queue for both. **Must be in Sprint 1:** only verified accounts can send or receive requests (R5), so E4 can't be tested end to end without it. **Risk:** every student sign-up waits for an admin, so the queue can grow quickly. Checking mentors against real alumni records isn't feasible (we have no access) | E1, S1 |
 | 7 | At least two roles with their own permissions | Common expectations | Yes | M | Role check plus ownership check on every endpoint | E1, S1 |
 | 8 | Manage mentoring relationships | Brief; US-07 | Yes | M | Mentorship lifecycle in PRODUCT.md §3 | E5, S2 |
 | 9 | Communicate without sharing phone numbers | M1 research; US-06 | Yes, as a message thread | M | Stored messages, loaded when the page opens. **Real-time chat isn't feasible** in our time (live connections, moderation) | E5, S2 |
-| 10 | Track mentoring activity | Brief | Yes | S | Sessions with Meet links; no calendar sync | E5, S2 |
+| 10 | Track mentoring activity | Brief; D-13 | Yes | S | Sessions with Meet links, agreed by both participants, with a notification to both once agreed; no calendar sync | E5, S2 |
 | 11 | Participation insights for admins | Brief; US-09, US-11 | Yes | M | Counts and funnels from requests, mentorships and sessions | E6, S2 |
 | 12 | Effectiveness insights (feedback analysis) | Brief; course note, 22 Oct | Partly | M | Ratings after sessions. **Risk:** few ratings per mentor, so averages only after 3 (D-07), and the demo needs seed data | E6, S2 |
-| 13 | Profile management and safety reports for admins | Course note, 22 Oct; M1 Q-07 | Yes | M | Hide or suspend profiles; report queue with an action recorded | E6, S2 |
+| 13 | Profile management and safety reports for admins | Course note, 22 Oct; M1 Q-07 | Yes | M | Hide or suspend profiles; report queue with an action recorded. Reports carry no message content (D-12) | E6, S2 |
 | 14 | APIs with validation, error handling and access control | Common expectations | Yes | M | One action endpoint per transition (section 3); Swagger YAML each sprint | All |
 | 15 | Records and history | Common expectations | Yes | S | Append-only AuditLog written from Sprint 1 (R11) | E6, from S1 |
 | 16 | Automated tests | Common expectations | Yes | M | pytest; one "allowed" and one "refused" test per transition (R13) | All |
@@ -74,6 +74,10 @@ erDiagram
         string password_hash
         string role "STUDENT, MENTOR or ADMIN"
         string account_status "ACTIVE, SUSPENDED or DEACTIVATED"
+        string verification_status "PENDING, VERIFIED or REJECTED"
+        string rejection_reason
+        int verified_by FK
+        datetime verified_at
         datetime created_at
     }
     STUDENT_PROFILE {
@@ -91,10 +95,6 @@ erDiagram
         string modes_offered "ONE_OFF, ONGOING or BOTH"
         int capacity "1 to 5, default 2"
         bool accepting_requests
-        string verification_status "PENDING, VERIFIED or REJECTED"
-        string rejection_reason
-        int verified_by FK
-        datetime verified_at
     }
     TAG {
         int id PK
@@ -147,8 +147,9 @@ erDiagram
         string meet_link
         text agenda
         text shared_notes
-        string status "SCHEDULED, COMPLETED, MISSED or CANCELLED"
-        int created_by FK
+        string status "PROPOSED, SCHEDULED, DECLINED, COMPLETED, MISSED or CANCELLED"
+        int proposed_by FK
+        datetime confirmed_at
     }
     FEEDBACK {
         int id PK
@@ -168,10 +169,6 @@ erDiagram
         string admin_action "NONE, WARNING or SUSPENSION"
         int resolved_by FK
         datetime resolved_at
-    }
-    REPORT_MESSAGE {
-        int report_id PK, FK
-        int message_id PK, FK
     }
     BLOCK {
         int blocker_id PK, FK
@@ -215,14 +212,12 @@ erDiagram
     MENTORSHIP ||--o{ SESSION : has
     SESSION ||--o{ FEEDBACK : "gets at most 2"
     USER ||--o{ REPORT : files
-    REPORT ||--o{ REPORT_MESSAGE : attaches
-    MESSAGE ||--o{ REPORT_MESSAGE : "attached to"
     USER ||--o{ BLOCK : blocks
     USER ||--o{ NOTIFICATION : receives
     USER |o--o{ AUDIT_LOG : "acts in"
 ```
 
-**Gap found:** blocking a user is in the PRODUCT.md permission matrix, but **BLOCK** and **REPORT_MESSAGE** are missing from PRODUCT.md §2. Add them there too.
+**Notes:** verification fields live on USER because admins verify students and mentors alike (D-11). Reports carry no message content (D-12), so reports and messages aren't linked. BLOCK has been added to PRODUCT.md §2.
 
 ### Integrity constraints
 
@@ -251,16 +246,16 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
-| POST | /auth/register | Guest | Create a student account (IITM email) | New |
-| POST | /auth/mentor-applications | Guest | Create a mentor account with a PENDING profile | New |
+| POST | /auth/register | Guest | Create a student account (IITM email), awaiting admin verification | New; D-11 |
+| POST | /auth/mentor-applications | Guest | Create a mentor account, awaiting admin verification | New; D-10, D-11 |
 | POST | /auth/login | Guest | Log in | New |
 | POST | /auth/logout | Any | Log out | New |
 | GET | /me | Any | Current user and role | New |
 | PATCH | /me | Any | Update name or password | New |
 | POST | /me/deactivate | Student, mentor | Deactivate own account | R10 |
-| GET | /admin/mentor-applications | Admin | List mentors awaiting verification | Course note |
-| POST | /admin/mentors/{id}/verify | Admin | PENDING → VERIFIED | R5 |
-| POST | /admin/mentors/{id}/reject | Admin | PENDING → REJECTED, with a reason | |
+| GET | /admin/verification-queue | Admin | List students and mentors awaiting verification | D-11; course note |
+| POST | /admin/users/{id}/verify | Admin | PENDING → VERIFIED | R5, D-11 |
+| POST | /admin/users/{id}/reject | Admin | PENDING → REJECTED, with a reason | D-11 |
 
 ### Profiles (E2)
 
@@ -300,7 +295,8 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 | GET | /mentorships/{id} | Participants; admin sees details without content | View one mentorship | US-07; R9 |
 | POST | /mentorships/{id}/pause, /resume, /complete, /end | Participants, own | Lifecycle actions; end needs a reason | US-07 |
 | GET, POST | /mentorships/{id}/messages | Participants, own | Read or post in the thread (closed once completed or ended) | US-06; R7 |
-| GET, POST | /mentorships/{id}/sessions | Participants, own | List or schedule sessions (one only for one-off) | New |
+| GET, POST | /mentorships/{id}/sessions | Participants, own | List sessions, or propose one (one only for one-off) | New; D-13 |
+| POST | /sessions/{id}/confirm, /decline | The other participant | PROPOSED → SCHEDULED (both notified) or DECLINED | New; R15, D-13 |
 | PATCH | /sessions/{id} | Participants, own | Edit agenda, Meet link or shared notes | New |
 | POST | /sessions/{id}/complete, /missed, /cancel | Participants, own | Session lifecycle actions | New |
 | POST | /sessions/{id}/feedback | Participants, own | Give a rating within 14 days of completion | New; R8, D-07 |
@@ -311,7 +307,7 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
-| POST | /reports | Student, mentor | Report a user, optionally attaching messages | New; M1 Q-07 |
+| POST | /reports | Student, mentor | Report a user with a written description (no message content attached) | New; M1 Q-07, D-12 |
 | POST, DELETE | /blocks/{user_id} | Student, mentor | Block or unblock a user | New |
 | GET | /admin/reports | Admin | List reports | New |
 | POST | /admin/reports/{id}/resolve | Admin | OPEN → RESOLVED, with the action taken | New |
@@ -320,7 +316,7 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 | POST | /admin/profiles/{id}/hide, /unhide | Admin | Hide a profile from search | Course note |
 | GET, POST, PATCH | /admin/tags | Admin | Manage the tag lists | |
 | GET, PUT | /admin/settings | Admin | Read or change rule values | D-09 |
-| GET | /admin/insights/funnel | Admin | Requests sent → accepted → first session → continued, for a date range | US-09, US-11 |
+| GET | /admin/insights/funnel | Admin | Requests sent → accepted → first agreed session → continued, for a date range | US-09, US-11; D-13 |
 | GET | /admin/insights/mentor-load | Admin | Active mentorships per mentor against capacity | US-11 |
 | GET | /admin/insights/response-times | Admin | Time from request to decision | US-11 |
 | GET | /admin/insights/unmet-demand | Admin | Pathways students ask about that no mentor covers | US-11 |
@@ -335,4 +331,4 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 | GET | /me/notifications | Any logged-in user | List own notifications | New |
 | POST | /me/notifications/{id}/read | Any logged-in user, own | Mark one as read | New |
 
-**What the "New" rows tell us:** 17 of the 53 capabilities above have no M1 user story behind them, mostly accounts, sessions, feedback, safety and notifications. They need stories in Jira before Sprint 1 planning on 8 Nov, or the M3 YAML won't be able to map them to user stories.
+**What the "New" rows tell us:** 18 of the 54 capabilities above have no M1 user story behind them, mostly accounts, sessions, feedback, safety and notifications. They need stories in Jira before Sprint 1 planning on 8 Nov, or the M3 YAML won't be able to map them to user stories.
