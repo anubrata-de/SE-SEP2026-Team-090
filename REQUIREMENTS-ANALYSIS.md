@@ -1,7 +1,7 @@
 # Requirements Analysis: Feasibility, Data Entities and API Capabilities
 
 > **Jira:** CH090-48 · **Owner:** Samyabrata Roy (backend) · **Date:** 4 Nov 2026 · **Status:** Draft for team review
-> **Built from:** problem statement Option 2, our Milestone 1 report, the course's 22 Oct note on administrator requirements, and [PRODUCT.md](PRODUCT.md) (roles, lifecycles, rules R1–R15, decisions D-01 to D-13).
+> **Built from:** problem statement Option 2, our Milestone 1 report, the course's 22 Oct note on administrator requirements, and [PRODUCT.md](PRODUCT.md) (roles, lifecycles, rules R1–R15, decisions D-01 to D-14).
 
 ## Contents
 
@@ -54,7 +54,7 @@
 
 Log each of these in the PRODUCT.md decision log once the team agrees:
 
-- **Stack:** Python backend (Flask or FastAPI) with Vue or React. FastAPI would generate the Swagger spec automatically.
+- **Backend stack:** Python (Flask or FastAPI). FastAPI would generate the Swagger spec automatically. The frontend is already decided: React 18 + TypeScript (D-14).
 - **Login method:** session cookies or tokens.
 - **Scheduled jobs:** a small periodic job for expiry, reminders and inactivity, plus a check whenever a request is read, so an expired request never shows as pending.
 - **Hosting** for the backend and the demo database.

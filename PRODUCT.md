@@ -1,6 +1,6 @@
 # Product Design: Student Mentoring & Career Support Platform
 
-> **Status:** Draft for team review, 4 Nov 2026. Proposed by Samyabrata Roy (backend). Updated 4 Nov with team decisions D-10 to D-13.
+> **Status:** Draft for team review, 4 Nov 2026. Proposed by Samyabrata Roy (backend). Updated 4 Nov with team decisions D-10 to D-14.
 > **How to review:** comment on the pull request that adds this file. Decisions move from **Proposed** to **Team-agreed** after review, and to **Client-confirmed** after the TA (our client) signs off.
 > **Built from:** problem statement Option 2, our Milestone 1 report (US-01 to US-11, Q-01 to Q-08), and the course's 22 Oct note on administrator requirements.
 
@@ -250,3 +250,4 @@ Every decision gets a row here. Code that implements a decision references its I
 | D-11 | 2026-11-04 | An admin verifies every mentor and every student before they can receive or send requests | Keeps unverified accounts out of the mentoring flow. **Watch:** every student sign-up waits for an admin, so the queue can grow quickly | Auto-approving accounts with an IITM email | Team-agreed (4 Nov) |
 | D-12 | 2026-11-04 | Admins see counts and statuses, never message or note content, with no exceptions | Privacy: students and mentors can speak freely. **Trade-off:** admins handling a report rely on the reporter's description alone | Showing messages attached to a safety report | Team-agreed (4 Nov) |
 | D-13 | 2026-11-04 | A session needs both participants to agree; once it's agreed, both are notified and admins see it as a count | Avoids sessions booked by one side only, and gives admins an activity signal without seeing content | Sessions booked by one participant | Team-agreed (4 Nov) |
+| D-14 | 2026-11-04 | The frontend is React 18 + TypeScript (strict), with Vite, React Router, TanStack Query and Tailwind CSS | Typed statuses catch mismatches with this design at build time, and Vite provides the `VITE_USE_MOCKS` switch for M2 | Vue 3 | Team-agreed (4 Nov) |
