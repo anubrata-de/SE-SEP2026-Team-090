@@ -17,11 +17,11 @@ To avoid redoing the frontend in Sprint 1, all data goes through **one API modul
 ## Tools
 
 - **Visual design:** Google Stitch or Claude Design.
-- **The app itself:** Vue 3, built by the team.
+- **The app itself:** React 18 + TypeScript, built by the team (D-14).
 
 AI design tools produce screens, not a working app with routing and mock data, so the team still assembles the app. Note in the M2 report which tool produced which screens.
 
-**Stack assumption:** Vue 3, as taught in the MAD courses. If the team picks React instead, only the framework changes; the routes, states and mock layer stay the same.
+**Stack (D-14):** React 18 + TypeScript in strict mode, with Vite, React Router, TanStack Query and Tailwind CSS. Every status is a TypeScript string union taken from PRODUCT.md §3, so a status the design doesn't allow fails to compile.
 
 ## Pages, in build order
 
@@ -67,11 +67,11 @@ These come from PRODUCT.md §3 and §4. If a screen can't show one of these, the
 
 ## Mock API layer
 
-- `src/api/index.js` exports one function per capability in REQUIREMENTS-ANALYSIS.md §3, for example `listMentors`, `getMentor`, `createRequest`, `acceptRequest`, `proposeSession` and `confirmSession`.
-- When `VITE_USE_MOCKS=true`, each function reads and writes in-memory data loaded from `src/mocks/*.json`, with a short artificial delay. Otherwise it calls `/api/v1/...`.
+- `src/api/index.ts` exports one typed function per capability in REQUIREMENTS-ANALYSIS.md §3, for example `listMentors`, `getMentor`, `createRequest`, `acceptRequest`, `proposeSession` and `confirmSession`. Entity and status types live in `src/types/`.
+- When `VITE_USE_MOCKS=true`, each function reads and writes in-memory data loaded from typed files in `src/mocks/`, with a short artificial delay. Otherwise it calls `/api/v1/...`. Errors are thrown as a typed `ApiError` with the HTTP status and a code such as `PENDING_LIMIT`.
 - The mock functions apply the same rules as the backend will: the 3-pending limit, mentor capacity, allowed status changes, and the 409 errors. That way the UI handles errors from day one.
 - Mock data: about 30 mentors, 60 students, 1 admin, and about 40 requests covering every status, plus 10 mentorships with sessions and feedback. All names and emails are generated, never real people.
 
 ## README for the M2 ZIP
 
-It must cover: Node version, `npm install`, `npm run dev`, that mock mode is on by default, and the demo logins for each role.
+It must cover: Node version, `npm install`, `npm run dev`, that mock mode is on by default, and the demo logins for each role. `npm run build` must pass with no TypeScript errors before we zip it.
