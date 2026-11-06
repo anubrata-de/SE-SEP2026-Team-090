@@ -242,14 +242,15 @@ erDiagram
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:24cfae4273b27d42df84b2169f17f5b49999cef09e4c93e3c520e8366468c17d -->
+<!-- coderabbit-ai-generated-section:v1:4419a19bf4aaccb2c5aa9df857442bfab89893a5b6864e24afe9488877729f7c -->
 
 | Constraint | Enforced by | Why it matters |
 |---|---|---|
 | One PENDING request per student–mentor pair | Partial unique index on (student_id, mentor_id) where status = PENDING | R2. Works in both PostgreSQL and SQLite |
 | One mentorship per accepted request | Unique request_id on MENTORSHIP | Stops an accept being processed twice |
 | One feedback per participant per session | Unique (session_id, given_by) on FEEDBACK | R8 |
-| Mentor capacity and the student's pending limit | Application code: serialize the pending-limit check and request insertion by student in one transaction (student profile row lock or equivalent isolation), including requests to different mentors. Serialize capacity checks and transitions into ACTIVE by mentor in one transaction (mentor profile row lock or equivalent isolation) | R1 and R3 can't be pure database constraints. Concurrent requests must not exceed R1; concurrent accepts or reinstatements must not exceed R3 |
+| Mentor capacity and the student's pending limit | Application code: serialize the pending-limit check and request insertion by student in one transaction (student profile row lock or equivalent isolation), including requests to different mentors. Serialize capacity checks and transitions into ACTIVE by mentor in one transaction (mentor profile row lock or equivalent isolation). Every capacity change must reject a proposed capacity below the combined count of existing ACTIVE and PAUSED mentorships (R3). Perform the count check and capacity update in the same transaction, using the same mentor profile row lock or equivalent isolation as transitions into ACTIVE | R1 and R3 can't be pure database constraints. Concurrent requests must not exceed R1; concurrent accepts or reinstatements must not exceed R3 |
+| Request creation and acceptance respect existing mentorships | Both operations acquire the same student–mentor-pair lock or equivalent isolation before checking R2. Hold it through the existing-mentorship check and all writes: request insertion for creation; request acceptance and mentorship creation for acceptance. Recheck after acquiring the lock and commit atomically | Prevents a request from being inserted based on a stale check while acceptance creates an ACTIVE mentorship; preserves the ACTIVE, PAUSED and SUSPENDED restrictions in R2 |
 | Tags come only from the admin list | Foreign keys to TAG | Matching depends on everyone using the same vocabulary |
 | Audit rows never change | No update or delete endpoints; optionally a database trigger | R11 |
 
