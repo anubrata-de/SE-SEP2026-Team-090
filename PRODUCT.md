@@ -31,6 +31,10 @@ One account has exactly one role.
 
 ✓ allowed · **Own** only their own records · — not allowed
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:af105f16c6158a9b48e5098e0d8113824b1aee752e88de8ee116d9ac90c8458c -->
+
 | Action | Student | Mentor | Admin | Source / rule |
 |---|---|---|---|---|
 | **Profiles** | | | | |
@@ -59,6 +63,10 @@ One account has exactly one role.
 | Insights dashboard and CSV export | — | Own stats | ✓ | US-09, US-11; course note, 22 Oct |
 | View the audit log | — | — | Read-only | R11 |
 
+For `GET /mentorships/{id}`, the admin response contains only `mentorship_status` and `agreed_session_count` (sessions with a non-null confirmed_at). No session records or other fields are returned: `meet_link`, `agenda`, `shared_notes` and all message content are omitted (R9, D-12).
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 **Checking the role is not enough.** Every endpoint checks two things: the caller's role, and that the record belongs to the caller. Example: Mentor B accepting a request sent to Mentor A returns 403. Each of these checks becomes a test case in Milestone 3.
 
 ---
@@ -84,10 +92,16 @@ One account has exactly one role.
 
 **Design choices**
 
-- A one-off call is a mentorship with exactly one session, so both modes share one flow instead of two systems.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ec511ce80a73df9c847f952ff55d3ad6bca8d45af9399b22f2b43e282f52de28 -->
+
+- A one-off call is a mentorship with at most one agreed session, so both modes share one flow. Declined or cancelled unconfirmed proposals do not consume that allowance; proposal history is retained.
 - Match scores are not stored. They are computed from tags when a student searches, so they never go stale.
 - `accepting_requests` is an on/off field, not a status. Making it a status would multiply states ("verified-and-paused", "verified-and-full").
 - Tags come from admin-managed lists, not free text, so "ML" and "Machine Learning" don't become different skills.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 
@@ -154,27 +168,41 @@ After COMPLETED or ENDED, the message thread stays readable but closed to new me
 
 ### Session
 
-A session can be proposed only while the mentorship is ACTIVE. A one-off mentorship allows exactly one session. A session is agreed only when the other participant confirms it (D-13).
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ed14750951e7ff7a86b7f21cee1f2af627bb96dfa66f65863d2017de5a350791 -->
+
+A session can be proposed only while the mentorship is ACTIVE. A session is agreed only when the other participant confirms it (D-13). A one-off mentorship permits at most one agreed session: a fresh proposal is allowed only when no proposal is pending and no session has ever been confirmed. DECLINED and unconfirmed CANCELLED proposals remain terminal history rows and do not consume the allowance. Once confirmed, the allowance stays consumed even if that session is later cancelled or missed; confirmed_at is retained. Creation and confirmation check these conditions atomically.
+
+When a mentorship becomes PAUSED, SUSPENDED, COMPLETED or ENDED, existing proposals remain PROPOSED but cannot be confirmed. Confirmation becomes available again only if the mentorship returns to ACTIVE; COMPLETED and ENDED are terminal. Both participants must also have ACTIVE accounts. This preserves pending proposals without creating a new session transition.
 
 | From → To | Who | Only if | Also happens |
 |---|---|---|---|
-| (new) → PROPOSED | Either participant | Mentorship is ACTIVE | The other participant is notified |
-| PROPOSED → SCHEDULED | The other participant | — | Both participants are notified; counted as an agreed session in admin insights (D-13) |
+| (new) → PROPOSED | Either participant | Mentorship and both accounts are ACTIVE; for one-off, no pending proposal and no previously confirmed session | The other participant is notified |
+| PROPOSED → SCHEDULED | The other participant | Mentorship and both accounts are ACTIVE; one-off allowance has not been consumed | Both participants are notified; counted as an agreed session in admin insights (D-13) |
 | PROPOSED → DECLINED | The other participant | — | The proposer is notified |
 | PROPOSED → CANCELLED | The proposer | — | — |
 | SCHEDULED → COMPLETED | Either participant | The scheduled time has passed | Opens feedback for 14 days (D-07); for a one-off mentorship, System completes the mentorship |
 | SCHEDULED → MISSED | Either participant | The scheduled time has passed | — |
 | SCHEDULED → CANCELLED | Either participant | Before the scheduled time | The other participant is notified |
 
+<!-- /coderabbit-ai-generated:v1 -->
+
 ### Account verification (students and mentors)
 
 Until an account is VERIFIED, a student can't send requests and a mentor doesn't appear in search (R5, D-11).
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f0d411f09154bc1d645e8e26edfbb2c7283d5e98cc1fa2a2f990c013935c7d0d -->
 
 | From → To | Who | Only if |
 |---|---|---|
 | PENDING → VERIFIED | Admin | — |
 | PENDING → REJECTED | Admin | A reason is given |
-| REJECTED → PENDING | The user | After editing their profile |
+| REJECTED → PENDING | The user via /me/resubmit-verification | After saving a profile edit since rejection; clears rejection_reason and returns the account to the admin queue |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### User account
 

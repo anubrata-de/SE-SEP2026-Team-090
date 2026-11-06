@@ -221,14 +221,21 @@ erDiagram
 
 ### Integrity constraints
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d8064f77048f53f6d2f8ea4a2338743fe98c0e93402374a50caf063f07b44daf -->
+
 | Constraint | Enforced by | Why it matters |
 |---|---|---|
 | One PENDING request per student–mentor pair | Partial unique index on (student_id, mentor_id) where status = PENDING | R2. Works in both PostgreSQL and SQLite |
 | One mentorship per accepted request | Unique request_id on MENTORSHIP | Stops an accept being processed twice |
+| One-off allowance | In one transaction, lock the MENTORSHIP row on proposal creation and confirmation; reject creation if any PROPOSED row or any non-null confirmed_at exists; reject confirmation if another confirmed row exists | Declined/unconfirmed cancelled rows do not consume the allowance. Keep historical SESSION rows and confirmed_at after cancellation or MISSED; at most one session can ever be agreed |
 | One feedback per participant per session | Unique (session_id, given_by) on FEEDBACK | R8 |
 | Mentor capacity and the student's pending limit | Application code, inside one transaction that locks the mentor's profile row | R1 and R3 can't be pure database constraints. **Without the lock, two accepts at the same moment can both pass the capacity check** |
 | Tags come only from the admin list | Foreign keys to TAG | Matching depends on everyone using the same vocabulary |
 | Audit rows never change | No update or delete endpoints; optionally a database trigger | R11 |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 
@@ -244,6 +251,10 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 
 ### Accounts and roles (E1)
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:770d9558c8f3851c7a25e9f9c33e9125d8630128ef3bc2b7d6b9aae1fd11bf67 -->
+
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
 | POST | /auth/register | Guest | Create a student account (IITM email), awaiting admin verification | New; D-11 |
@@ -253,9 +264,12 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 | GET | /me | Any | Current user and role | New |
 | PATCH | /me | Any | Update name or password | New |
 | POST | /me/deactivate | Student, mentor | Deactivate own account | R10 |
+| POST | /me/resubmit-verification | Student, mentor, own | After a saved profile edit following rejection, atomically REJECTED → PENDING, clear rejection_reason and return the account to /admin/verification-queue; 409 if not REJECTED or no profile edit since rejection. Profile updates alone do not change verification status | D-11; PRODUCT.md §3 |
 | GET | /admin/verification-queue | Admin | List students and mentors awaiting verification | D-11; course note |
 | POST | /admin/users/{id}/verify | Admin | PENDING → VERIFIED | R5, D-11 |
 | POST | /admin/users/{id}/reject | Admin | PENDING → REJECTED, with a reason | D-11 |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Profiles (E2)
 
@@ -289,19 +303,25 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 
 ### Mentorships, sessions and feedback (E5)
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0409b8e7741da45d10ae6f09fec8ab07588dfafd50b7255d381be0eb26298310 -->
+
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
 | GET | /mentorships | Participants | List own mentorships, filtered by status | US-07 |
-| GET | /mentorships/{id} | Participants; admin sees details without content | View one mentorship | US-07; R9 |
+| GET | /mentorships/{id} | Participants; admin | Participants view own mentorship; admin receives only mentorship_status and agreed_session_count (non-null confirmed_at), with no session records, meet_link, agenda, shared_notes or message content | US-07; R9, D-12 |
 | POST | /mentorships/{id}/pause, /resume, /complete, /end | Participants, own | Lifecycle actions; end needs a reason | US-07 |
 | GET, POST | /mentorships/{id}/messages | Participants, own | Read or post in the thread (closed once completed or ended) | US-06; R7 |
-| GET, POST | /mentorships/{id}/sessions | Participants, own | List sessions, or propose one (one only for one-off) | New; D-13 |
-| POST | /sessions/{id}/confirm, /decline | The other participant | PROPOSED → SCHEDULED (both notified) or DECLINED | New; R15, D-13 |
+| GET, POST | /mentorships/{id}/sessions | Participants, own | List sessions, or propose only while mentorship and both accounts are ACTIVE. For one-off, 409 if any proposal is pending or any session was ever confirmed; declined/unconfirmed cancelled proposals permit retry | New; D-13 |
+| POST | /sessions/{id}/confirm, /decline | The other participant | PROPOSED → SCHEDULED (both notified) or DECLINED. Confirm requires mentorship and both accounts ACTIVE and an unused one-off allowance; otherwise 409. Non-ACTIVE mentorships retain pending proposals per PRODUCT.md §3 | New; R15, D-13 |
 | PATCH | /sessions/{id} | Participants, own | Edit agenda, Meet link or shared notes | New |
 | POST | /sessions/{id}/complete, /missed, /cancel | Participants, own | Session lifecycle actions | New |
 | POST | /sessions/{id}/feedback | Participants, own | Give a rating within 14 days of completion | New; R8, D-07 |
 | GET | /me/feedback-summary | Mentor | Own average rating, shown only after 3 ratings | New; D-07 |
 | — | Scheduled job | System | Nudge after 30 days without activity; flag after 60 | D-08 |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Admin insights, safety and audit (E6)
 
