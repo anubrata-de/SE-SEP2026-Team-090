@@ -1,6 +1,6 @@
 # Product Design: Student Mentoring & Career Support Platform
 
-> **Status:** Draft for team review, 4 Nov 2026. Proposed by Samyabrata Roy (backend).
+> **Status:** Draft for team review, 4 Nov 2026. Proposed by Samyabrata Roy (backend). Updated 4 Nov with team decisions D-10 to D-14.
 > **How to review:** comment on the pull request that adds this file. Decisions move from **Proposed** to **Team-agreed** after review, and to **Client-confirmed** after the TA (our client) signs off.
 > **Built from:** problem statement Option 2, our Milestone 1 report (US-01 to US-11, Q-01 to Q-08), and the course's 22 Oct note on administrator requirements.
 
@@ -20,8 +20,8 @@
 | Role | Who | How they get the role |
 |---|---|---|
 | Guest | Anyone not logged in | Sees the landing, login and register pages only |
-| Student | IITM BS student (mentee) | Signs up with an IITM email |
-| Mentor | Alumni and recent graduates | Applies; an admin verifies them |
+| Student | IITM BS student (mentee) | Signs up with an IITM email; an admin verifies them (D-11) |
+| Mentor | Recent graduates and alumni only; current students can't mentor (D-10) | Applies; an admin verifies them (D-11) |
 | Admin | Program team | Created by a setup script; never signs up |
 | System | Scheduled background jobs | Expires requests, sends reminders, computes match scores, writes the audit log |
 
@@ -31,6 +31,10 @@ One account has exactly one role.
 
 ✓ allowed · **Own** only their own records · — not allowed
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:af105f16c6158a9b48e5098e0d8113824b1aee752e88de8ee116d9ac90c8458c -->
+
 | Action | Student | Mentor | Admin | Source / rule |
 |---|---|---|---|---|
 | **Profiles** | | | | |
@@ -38,7 +42,7 @@ One account has exactly one role.
 | Write mentor profile (expertise, capacity, availability) | — | Own | — | US-03, US-08 |
 | View mentor profiles | Verified only | Own | All | R5 |
 | View student profiles | Own | Students who requested them, and own mentees (limited fields) | All | |
-| Verify mentors; hide or suspend a profile | — | — | ✓ | Course note, 22 Oct |
+| Verify students and mentors; hide or suspend a profile | — | — | ✓ | D-11; course note, 22 Oct |
 | **Discovery and requests** | | | | |
 | Search mentors; see suggestions with reasons | ✓ | — | ✓ | US-01, US-10 |
 | Send a structured request | ✓ | — | — | US-04; R1, R2, R6 |
@@ -48,7 +52,7 @@ One account has exactly one role.
 | **Mentorship** | | | | |
 | Pause, resume, complete or end a mentorship | Own | Own | Suspend only | US-07 |
 | Message thread | Own | Own | Counts only | US-06; R9 |
-| Schedule or log a session; shared notes | Own | Own | Sees that it happened, not what was said | R9 |
+| Propose, confirm or decline a session; shared notes | Own | Own | Count of agreed sessions only | R9, R15 |
 | Give feedback | Own | Own | — | R8 |
 | See feedback | What they gave | Average only, after 3 ratings | All | D-07 |
 | **Safety and admin** | | | | |
@@ -59,6 +63,10 @@ One account has exactly one role.
 | Insights dashboard and CSV export | — | Own stats | ✓ | US-09, US-11; course note, 22 Oct |
 | View the audit log | — | — | Read-only | R11 |
 
+For `GET /mentorships/{id}`, the admin response contains only `mentorship_status` and `agreed_session_count` (sessions with a non-null confirmed_at). No session records or other fields are returned: `meet_link`, `agenda`, `shared_notes` and all message content are omitted (R9, D-12).
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 **Checking the role is not enough.** Every endpoint checks two things: the caller's role, and that the record belongs to the caller. Example: Mentor B accepting a request sent to Mentor A returns 403. Each of these checks becomes a test case in Milestone 3.
 
 ---
@@ -67,26 +75,33 @@ One account has exactly one role.
 
 | Entity | What it is | Key fields | Belongs to |
 |---|---|---|---|
-| User | One account, one role | email, name, role, account_status | — |
+| User | One account, one role | email, name, role, account_status, verification_status | — |
 | StudentProfile | The student's situation | level, expected_graduation, pathways, interests, skills | User (1:1) |
-| MentorProfile | What the mentor offers | graduation_year, current_role, organisation, pathways, expertise, experience, modes_offered, capacity, accepting_requests, verification_status | User (1:1) |
+| MentorProfile | What the mentor offers | graduation_year, current_role, organisation, pathways, expertise, experience, modes_offered, capacity, accepting_requests | User (1:1) |
 | Tag | Admin-controlled vocabulary | type (pathway / domain / skill), name | Many-to-many with both profiles |
 | MentoringRequest | A student asking one mentor | decision_type, already_tried, question, mode, status, expires_at, decline_reason | Student → Mentor |
 | Mentorship | Created when a request is accepted | mode (one-off / ongoing), status, started_at, ended_at, end_reason | One accepted request |
 | Message | Asynchronous thread, not live chat | sender, body, created_at | Mentorship |
-| Session | One call | scheduled_at, meet_link, agenda, shared_notes, status | Mentorship |
+| Session | One call, agreed by both participants | scheduled_at, meet_link, agenda, shared_notes, status, proposed_by, confirmed_at | Mentorship |
 | Feedback | Rating after a session | rating (1–5), comment, given_by | Session (one per participant) |
-| Report | A safety complaint | reason, status, admin_action | Reporter, reported user, optional mentorship |
+| Report | A safety complaint, with no message content attached (D-12) | reason, status, admin_action | Reporter, reported user, optional mentorship |
+| Block | One user blocking another | blocker, blocked, created_at | Two users |
 | Notification | In-app alert | type, payload, read_at | User |
 | AuditLog | Every status change | actor (user or SYSTEM), entity, entity_id, from_status, to_status, reason, created_at | Any entity |
 | Setting | Admin-editable rule values | key, value | — |
 
 **Design choices**
 
-- A one-off call is a mentorship with exactly one session, so both modes share one flow instead of two systems.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ec511ce80a73df9c847f952ff55d3ad6bca8d45af9399b22f2b43e282f52de28 -->
+
+- A one-off call is a mentorship with at most one agreed session, so both modes share one flow. Declined or cancelled unconfirmed proposals do not consume that allowance; proposal history is retained.
 - Match scores are not stored. They are computed from tags when a student searches, so they never go stale.
 - `accepting_requests` is an on/off field, not a status. Making it a status would multiply states ("verified-and-paused", "verified-and-full").
 - Tags come from admin-managed lists, not free text, so "ML" and "Machine Learning" don't become different skills.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 
@@ -153,21 +168,41 @@ After COMPLETED or ENDED, the message thread stays readable but closed to new me
 
 ### Session
 
-A session can be created only while the mentorship is ACTIVE. A one-off mentorship allows exactly one session.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ed14750951e7ff7a86b7f21cee1f2af627bb96dfa66f65863d2017de5a350791 -->
+
+A session can be proposed only while the mentorship is ACTIVE. A session is agreed only when the other participant confirms it (D-13). A one-off mentorship permits at most one agreed session: a fresh proposal is allowed only when no proposal is pending and no session has ever been confirmed. DECLINED and unconfirmed CANCELLED proposals remain terminal history rows and do not consume the allowance. Once confirmed, the allowance stays consumed even if that session is later cancelled or missed; confirmed_at is retained. Creation and confirmation check these conditions atomically.
+
+When a mentorship becomes PAUSED, SUSPENDED, COMPLETED or ENDED, existing proposals remain PROPOSED but cannot be confirmed. Confirmation becomes available again only if the mentorship returns to ACTIVE; COMPLETED and ENDED are terminal. Both participants must also have ACTIVE accounts. This preserves pending proposals without creating a new session transition.
 
 | From → To | Who | Only if | Also happens |
 |---|---|---|---|
+| (new) → PROPOSED | Either participant | Mentorship and both accounts are ACTIVE; for one-off, no pending proposal and no previously confirmed session | The other participant is notified |
+| PROPOSED → SCHEDULED | The other participant | Mentorship and both accounts are ACTIVE; one-off allowance has not been consumed | Both participants are notified; counted as an agreed session in admin insights (D-13) |
+| PROPOSED → DECLINED | The other participant | — | The proposer is notified |
+| PROPOSED → CANCELLED | The proposer | — | — |
 | SCHEDULED → COMPLETED | Either participant | The scheduled time has passed | Opens feedback for 14 days (D-07); for a one-off mentorship, System completes the mentorship |
 | SCHEDULED → MISSED | Either participant | The scheduled time has passed | — |
-| SCHEDULED → CANCELLED | Either participant | Before the scheduled time | — |
+| SCHEDULED → CANCELLED | Either participant | Before the scheduled time | The other participant is notified |
 
-### Mentor verification
+<!-- /coderabbit-ai-generated:v1 -->
+
+### Account verification (students and mentors)
+
+Until an account is VERIFIED, a student can't send requests and a mentor doesn't appear in search (R5, D-11).
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f0d411f09154bc1d645e8e26edfbb2c7283d5e98cc1fa2a2f990c013935c7d0d -->
 
 | From → To | Who | Only if |
 |---|---|---|
 | PENDING → VERIFIED | Admin | — |
 | PENDING → REJECTED | Admin | A reason is given |
-| REJECTED → PENDING | Mentor | After editing their profile |
+| REJECTED → PENDING | The user via /me/resubmit-verification | After saving a profile edit since rejection; clears rejection_reason and returns the account to the admin queue |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### User account
 
@@ -193,16 +228,17 @@ A session can be created only while the mentorship is ACTIVE. A one-off mentorsh
 | R2 | At most one pending request per student–mentor pair, and none while they already have an ACTIVE or PAUSED mentorship. After a decline or expiry, the same mentor can't be requested again for 30 days. | D-03 |
 | R3 | A mentor's ACTIVE plus PAUSED mentorships never exceed their capacity (1–5, default 2). | D-04 |
 | R4 | A student has at most 2 ongoing mentorships. One-off calls don't count. | D-05 |
-| R5 | Only verified mentors with active accounts can receive requests. Mentors who are full or not accepting still appear in search with a label, but the request button is disabled. | |
+| R5 | Only verified mentors with active accounts can receive requests, and only verified students can send them. Mentors who are full or not accepting still appear in search with a label, but the request button is disabled. | D-11 |
 | R6 | A request needs a decision type, "what I've already tried", and a question of 50–600 characters. | D-06 |
 | R7 | Contact details never leave the server. The message thread and session Meet links are the only channels. | |
 | R8 | Feedback is one per participant per COMPLETED session, given within 14 days, and can't be edited. A mentor sees their average only once they have at least 3 ratings. | D-07 |
-| R9 | Admins see counts and dates, never the content of messages or notes, except messages attached to a report, for that report only. | |
+| R9 | Admins see counts and statuses, never the content of messages or notes, with no exceptions. | D-12 |
 | R10 | Suspending a user cancels their pending requests and suspends their ACTIVE or PAUSED mentorships. Deactivating cancels their pending requests and ends their mentorships. | |
 | R11 | Every status change writes one AuditLog row. Nobody can edit or delete AuditLog rows, including admins. | |
 | R12 | A mentorship with no message or session for 30 days nudges both participants; at 60 days it is flagged as stale on the admin dashboard. It is never ended automatically. | D-08 |
 | R13 | Any transition not listed in section 3 is refused with HTTP 409. Example: accepting an EXPIRED request. | |
 | R14 | Every number in these rules is an admin-editable Setting, not a hard-coded constant. | D-09 |
+| R15 | A session counts as agreed only when the other participant confirms it. Both participants are then notified, and admins see it only as a count. | D-13 |
 
 R13 makes the test list finite: each row in section 3 needs one "allowed" test, and each combination that isn't listed needs one "refused" test.
 
@@ -210,14 +246,14 @@ R13 makes the test list finite: each row in section 3 needs one "allowed" test, 
 
 ## 5. Open questions for the client
 
-| ID | Question | Our proposal |
-|---|---|---|
-| OQ-1 | Who counts as a mentor: only graduates, or also Degree-level students with work experience? | Graduates only |
-| OQ-2 | How are mentors verified? (M1 Q-01) | An admin checks each application against alumni records |
-| OQ-3 | Can a student have more than one ongoing mentor at a time? | Up to 2 (D-05) |
-| OQ-4 | Can a graduate's student account become a mentor account? | Yes: an admin converts it after graduation, and the student history stays read-only |
-| OQ-5 | Are the numbers in D-01 to D-08 acceptable? | As proposed |
-| OQ-6 | What may admins see? (M1 Q-06) | Counts and dates; content only for reported messages (R9) |
+| ID | Question | Answer or proposal | Status |
+|---|---|---|---|
+| OQ-1 | Who counts as a mentor: only graduates, or also Degree-level students with work experience? | Graduates only (D-10) | Team-agreed |
+| OQ-2 | How are mentors verified? (M1 Q-01) | An admin verifies every mentor, and every student too (D-11) | Team-agreed |
+| OQ-3 | Can a student have more than one ongoing mentor at a time? | We propose up to 2 (D-05) | Open: asking the TA |
+| OQ-4 | Can a graduate's student account become a mentor account? | We propose an admin converts it after graduation, and the student history stays read-only | Open: asking the TA |
+| OQ-5 | Are the numbers in D-01 to D-08 acceptable? | D-01, D-02, D-04 and D-07 agreed; D-03, D-05, D-06 and D-08 still proposed | Partly agreed: asking the TA |
+| OQ-6 | What may admins see? (M1 Q-06) | Counts and statuses only, never message content (D-12) | Team-agreed |
 
 ---
 
@@ -229,12 +265,17 @@ Every decision gets a row here. Code that implements a decision references its I
 
 | ID | Date | Decision | Why | Rejected | Status |
 |---|---|---|---|---|---|
-| D-01 | 2026-11-04 | At most 3 pending requests per student | If a mentor accepts about half the time (to be measured), 3 requests give an 88% chance of at least one acceptance; 5 give 97% but put 67% more load on mentors | 1; 5 or more | Proposed |
-| D-02 | 2026-11-04 | Requests expire after 7 days; the mentor is reminded on days 3 and 6 | Alumni reply when they have time (M1); a week always includes a weekend | 3 days; 14 days | Proposed |
+| D-01 | 2026-11-04 | At most 3 pending requests per student | If a mentor accepts about half the time (to be measured), 3 requests give an 88% chance of at least one acceptance; 5 give 97% but put 67% more load on mentors | 1; 5 or more | Team-agreed (4 Nov) |
+| D-02 | 2026-11-04 | Requests expire after 7 days; the mentor is reminded on days 3 and 6 | Alumni reply when they have time (M1); a week always includes a weekend | 3 days; 14 days | Team-agreed (4 Nov) |
 | D-03 | 2026-11-04 | After a decline or expiry, the same mentor can't be requested again for 30 days | Protects mentors from repeated requests | No block | Proposed |
-| D-04 | 2026-11-04 | Mentor capacity is 1–5, default 2; ACTIVE and PAUSED mentorships both count | Mentor time is the scarcest resource, and most people keep the default | Default 3; no cap | Proposed |
+| D-04 | 2026-11-04 | Mentor capacity is 1–5, default 2, and mentors change it from their own dashboard; ACTIVE and PAUSED mentorships both count | Mentor time is the scarcest resource, and most people keep the default | Default 3; default 5; no cap | Team-agreed (4 Nov) |
 | D-05 | 2026-11-04 | At most 2 ongoing mentorships per student; one-off calls don't count | Fair share of scarce mentors | Unlimited; exactly 1 | Proposed |
 | D-06 | 2026-11-04 | A request needs a decision type, "what I've already tried", and a 50–600 character question | Alumni find vague requests hard to answer (M1) | A single free-text box | Proposed |
-| D-07 | 2026-11-04 | Feedback within 14 days of a session; a mentor sees their average only after 3 ratings | Students rate honestly only if they can't be identified | Showing individual ratings | Proposed |
+| D-07 | 2026-11-04 | Feedback within 14 days of a session; a mentor sees their average only after 3 ratings | Students rate honestly only if they can't be identified | Showing individual ratings | Team-agreed (4 Nov) |
 | D-08 | 2026-11-04 | No activity for 30 days: nudge both; 60 days: flag as stale for admins; never end automatically | Answers M1 Q-04 without surprising users | Auto-pause; auto-end | Proposed |
 | D-09 | 2026-11-04 | Every number above is an admin-editable setting | These are estimates; the client must be able to tune them | Hard-coded constants | Proposed |
+| D-10 | 2026-11-04 | Mentors are recent graduates and alumni only; current Degree students can't mentor | Answers OQ-1 | Degree students with work experience | Team-agreed (4 Nov) |
+| D-11 | 2026-11-04 | An admin verifies every mentor and every student before they can receive or send requests | Keeps unverified accounts out of the mentoring flow. **Watch:** every student sign-up waits for an admin, so the queue can grow quickly | Auto-approving accounts with an IITM email | Team-agreed (4 Nov) |
+| D-12 | 2026-11-04 | Admins see counts and statuses, never message or note content, with no exceptions | Privacy: students and mentors can speak freely. **Trade-off:** admins handling a report rely on the reporter's description alone | Showing messages attached to a safety report | Team-agreed (4 Nov) |
+| D-13 | 2026-11-04 | A session needs both participants to agree; once it's agreed, both are notified and admins see it as a count | Avoids sessions booked by one side only, and gives admins an activity signal without seeing content | Sessions booked by one participant | Team-agreed (4 Nov) |
+| D-14 | 2026-11-04 | The frontend is React 18 + TypeScript (strict), with Vite, React Router, TanStack Query and Tailwind CSS | Typed statuses catch mismatches with this design at build time, and Vite provides the `VITE_USE_MOCKS` switch for M2 | Vue 3 | Team-agreed (4 Nov) |
