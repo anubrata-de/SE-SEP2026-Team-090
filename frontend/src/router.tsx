@@ -1,0 +1,60 @@
+import { createBrowserRouter, type RouteObject } from 'react-router';
+import { GuestOnly, RequireAuth } from '@/auth/guards';
+import { Shell } from '@/components/layout/Shell';
+import { LandingPage } from '@/pages/LandingPage';
+import { NotFoundPage, RouteErrorPage } from '@/pages/ErrorPages';
+import { NotificationsPage } from '@/pages/NotificationsPage';
+import { ApplyPage } from '@/pages/auth/ApplyPage';
+import { LoginPage } from '@/pages/auth/LoginPage';
+import { PendingPage } from '@/pages/auth/PendingPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
+
+/** Pages for verified students. */
+const studentRoutes: RouteObject[] = [];
+
+/** Pages for verified mentors. */
+const mentorRoutes: RouteObject[] = [];
+
+/** Pages both participants share. */
+const participantRoutes: RouteObject[] = [];
+
+/** Admin pages. */
+const adminRoutes: RouteObject[] = [];
+
+/** Profile pages, open to unverified users so they can fix and resubmit (D-11). */
+const profileRoutes: RouteObject[] = [];
+
+export const router = createBrowserRouter([
+  {
+    errorElement: <RouteErrorPage />,
+    children: [
+      { path: '/', element: <LandingPage /> },
+      {
+        element: <GuestOnly />,
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/register', element: <RegisterPage /> },
+          { path: '/apply', element: <ApplyPage /> },
+        ],
+      },
+      {
+        element: <RequireAuth verified={false} />,
+        children: [
+          {
+            element: <Shell />,
+            children: [
+              { path: '/pending', element: <PendingPage /> },
+              { path: '/notifications', element: <NotificationsPage /> },
+              ...profileRoutes,
+              { element: <RequireAuth roles={['STUDENT']} />, children: studentRoutes },
+              { element: <RequireAuth roles={['MENTOR']} />, children: mentorRoutes },
+              { element: <RequireAuth roles={['STUDENT', 'MENTOR']} />, children: participantRoutes },
+              { element: <RequireAuth roles={['ADMIN']} />, children: adminRoutes },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]);
