@@ -242,7 +242,7 @@ erDiagram
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:4419a19bf4aaccb2c5aa9df857442bfab89893a5b6864e24afe9488877729f7c -->
+<!-- coderabbit-ai-generated-section:v1:73baa2641a74580b2d225a58e9ab2a47a538fe2487ef6460669cf68ceb5b25be -->
 
 | Constraint | Enforced by | Why it matters |
 |---|---|---|
@@ -251,6 +251,7 @@ erDiagram
 | One feedback per participant per session | Unique (session_id, given_by) on FEEDBACK | R8 |
 | Mentor capacity and the student's pending limit | Application code: serialize the pending-limit check and request insertion by student in one transaction (student profile row lock or equivalent isolation), including requests to different mentors. Serialize capacity checks and transitions into ACTIVE by mentor in one transaction (mentor profile row lock or equivalent isolation). Every capacity change must reject a proposed capacity below the combined count of existing ACTIVE and PAUSED mentorships (R3). Perform the count check and capacity update in the same transaction, using the same mentor profile row lock or equivalent isolation as transitions into ACTIVE | R1 and R3 can't be pure database constraints. Concurrent requests must not exceed R1; concurrent accepts or reinstatements must not exceed R3 |
 | Request creation and acceptance respect existing mentorships | Both operations acquire the same student–mentor-pair lock or equivalent isolation before checking R2. Hold it through the existing-mentorship check and all writes: request insertion for creation; request acceptance and mentorship creation for acceptance. Recheck after acquiring the lock and commit atomically | Prevents a request from being inserted based on a stale check while acceptance creates an ACTIVE mentorship; preserves the ACTIVE, PAUSED and SUSPENDED restrictions in R2 |
+| Request cooldown | Creation, decline and expiry acquire the same student–mentor-pair lock used by creation and acceptance, or equivalent isolation, and hold it through commit. Creation checks the 30-day cooldown (D-03) after acquiring the lock and before inserting the request; decline and expiry record the status change that starts the cooldown in the same transaction | Prevents a new request from bypassing R2 after a concurrent decline or expiry |
 | Tags come only from the admin list | Foreign keys to TAG | Matching depends on everyone using the same vocabulary |
 | Audit rows never change | No update or delete endpoints; optionally a database trigger | R11 |
 
