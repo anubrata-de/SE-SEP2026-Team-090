@@ -32,7 +32,7 @@
 | 13 | Profile management and safety reports for admins | Course note, 22 Oct; M1 Q-07 | Yes | M | Hide or suspend profiles; report queue with an action recorded. Reports carry no message content (D-12) | E6, S2 |
 | 14 | APIs with validation, error handling and access control | Common expectations | Yes | M | One action endpoint per transition (section 3); Swagger YAML each sprint | All |
 | 15 | Records and history | Common expectations | Yes | S | Append-only AuditLog written from Sprint 1 (R11) | E6, from S1 |
-| 16 | Automated tests | Common expectations | Yes | M | pytest; one "allowed" and one "refused" test per transition (R13) | All |
+| 16 | Automated tests | Common expectations | Yes | M | pytest; one "allowed" and one "refused" test per listed transition, plus a "refused" test for every unlisted state pair (R13) | All |
 | 17 | Security and data integrity | Common expectations | Yes, with care | M | Password hashing, input validation, no contact details in any response (R7). **Risk:** one user acting on another user's records, so write ownership tests | E1, S1 |
 | 18 | Usable interface for three roles | Common expectations | Yes, if kept small | L | About 18 pages shared between two frontend people. **This is the biggest delivery risk** | All |
 | 19 | Log in with an IITM Google account | Nice to have | Possible | M | Needs Google sign-in set up. Start with email and password restricted to IITM email domains | E1, later |

@@ -27,7 +27,7 @@ AI design tools produce screens, not a working app with routing and mock data, s
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:d3a20cafa6c15efdf274e23871e06c0f87f717a87f1457187f883d812096ecf5 -->
+<!-- coderabbit-ai-generated-section:v1:30444f2a69dd2955dfec96e976f1767f94f86d1a8b37d989a96b5b08a02a4c66 -->
 
 | Priority | Route | Page | Role |
 |---|---|---|---|
@@ -39,7 +39,7 @@ AI design tools produce screens, not a working app with routing and mock data, s
 | P0 | `/mentors/:id` | Mentor profile and the structured request form | Student |
 | P0 | `/student/requests` | My requests, with statuses and expiry countdown | Student |
 | P0 | `/mentor/requests` | Request inbox: accept, decline with reason, refer | Mentor |
-| P0 | `/mentorships/:id` | Mentorship: message thread, sessions (propose, confirm, decline), feedback; report the other participant and block/unblock them | Student, mentor |
+| P0 | `/mentorships/:id` | Mentorship: message thread, sessions (propose, confirm, decline, cancel, complete, mark missed), feedback; report the other participant and block/unblock them | Student, mentor |
 | P1 | `/student/profile` | Mentoring needs, pathways, interests, skills | Student |
 | P1 | `/mentor` | Mentor dashboard: load against capacity, upcoming sessions, average rating | Mentor |
 | P1 | `/mentor/profile` | Mentor profile, capacity (1–5, default 2) and accepting-requests switch (D-04) | Mentor |
@@ -64,14 +64,14 @@ These come from PRODUCT.md §3 and §4. If a screen can't show one of these, the
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:84521a8d95aea0f8e17da81b32ded78e93822064027e4eef740526ca0a8c21c5 -->
+<!-- coderabbit-ai-generated-section:v1:d2db2bc7b37ab815be308c71317b42d6b469a563ca9c4d9a55691d4f771ae9a6 -->
 
 - **Request:** PENDING (with "expires in N days"), ACCEPTED, DECLINED (with the reason), WITHDRAWN, EXPIRED, CANCELLED.
 - **Request form:** decision type (a pathway from a dropdown), "What I've already tried", a question of 50–600 characters with a live counter, and the mode (one-off call or ongoing). Disable sending when the student already has 3 pending requests, and say why (D-01, D-06).
 - **Mentor card:** verified mentors only. Show a "Full" or "Not accepting requests" label, with the request button disabled and the reason shown (R5).
 - **Mentorship:** ACTIVE, PAUSED, COMPLETED, ENDED, SUSPENDED. The thread is read-only once COMPLETED or ENDED.
 
-- **Session:** PROPOSED only while the mentorship and both accounts are ACTIVE (the other participant sees Confirm and Decline), SCHEDULED, DECLINED, COMPLETED (feedback form open for 14 days), MISSED, CANCELLED (D-13). Disable Confirm while the mentorship or either account is non-ACTIVE; retain pending proposals until resumption. For one-off, re-enable Propose after decline or unconfirmed cancellation only when ACTIVE with no pending proposal and no previously confirmed session. Keep history visible; once confirmed, never re-enable Propose, including after cancellation or MISSED.
+- **Session:** PROPOSED only while the mentorship and both accounts are ACTIVE (the other participant sees Confirm and Decline), SCHEDULED, DECLINED, COMPLETED (feedback form open for 14 days), MISSED, CANCELLED (D-13). Disable Confirm while the mentorship or either account is non-ACTIVE; retain pending proposals until resumption. Allow the proposer to cancel a PROPOSED session; for SCHEDULED sessions, either participant may cancel before the scheduled time or mark complete or missed after it. For one-off, re-enable Propose after decline or unconfirmed cancellation only when ACTIVE with no pending proposal and no previously confirmed session. Keep history visible; once confirmed, never re-enable Propose, including after cancellation or MISSED.
 - **Verification retry:** rejected students and mentors see the rejection reason on their profile page, save corrections, then use Resubmit for verification. Call /me/resubmit-verification, clear the displayed reason on success and navigate to /pending; the mock admin queue includes them again.
 - **Participant safety:** on /mentorships/:id, Report opens a written-description form without message attachments and calls POST /reports; show confirmation and add an OPEN report to the mock admin queue. Block/unblock calls POST/DELETE /blocks/{user_id}; persist the pair in mock memory and update the control label. Admin report resolution remains on /admin/reports.
 - **Mentor rating:** the average appears only once there are at least 3 ratings (D-07).
