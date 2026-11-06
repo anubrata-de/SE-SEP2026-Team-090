@@ -223,7 +223,7 @@ erDiagram
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:d8064f77048f53f6d2f8ea4a2338743fe98c0e93402374a50caf063f07b44daf -->
+<!-- coderabbit-ai-generated-section:v1:9112625da25ecb7c129449b0b126674372cccbda5c7c78b7f5ec0aa1c57f86e2 -->
 
 | Constraint | Enforced by | Why it matters |
 |---|---|---|
@@ -231,9 +231,12 @@ erDiagram
 | One mentorship per accepted request | Unique request_id on MENTORSHIP | Stops an accept being processed twice |
 | One-off allowance | In one transaction, lock the MENTORSHIP row on proposal creation and confirmation; reject creation if any PROPOSED row or any non-null confirmed_at exists; reject confirmation if another confirmed row exists | Declined/unconfirmed cancelled rows do not consume the allowance. Keep historical SESSION rows and confirmed_at after cancellation or MISSED; at most one session can ever be agreed |
 | One feedback per participant per session | Unique (session_id, given_by) on FEEDBACK | R8 |
-| Mentor capacity and the student's pending limit | Application code, inside one transaction that locks the mentor's profile row | R1 and R3 can't be pure database constraints. **Without the lock, two accepts at the same moment can both pass the capacity check** |
+| Student's pending limit | For request creation, lock the student's USER row before counting PENDING requests and inserting, and hold the lock until commit. Use PostgreSQL READ COMMITTED with `SELECT ... FOR UPDATE`, or SQLite `BEGIN IMMEDIATE` before any reads. If both student and mentor rows are locked, always lock the student first | R1: requests to different mentors must share the same lock; the pairwise unique index alone cannot enforce the limit |
+| Mentor capacity | Keep the mentor profile lock in the same transaction for capacity checks on request creation and acceptance. On SQLite, `BEGIN IMMEDIATE` serializes writers before the check | R3: concurrent accepts must not both pass the capacity check |
 | Tags come only from the admin list | Foreign keys to TAG | Matching depends on everyone using the same vocabulary |
 | Audit rows never change | No update or delete endpoints; optionally a database trigger | R11 |
+
+For R1, test two concurrent requests from a student with two pending requests to different mentors: exactly one new request succeeds. Exercise this against PostgreSQL as well as the local SQLite test database.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
