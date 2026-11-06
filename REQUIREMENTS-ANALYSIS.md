@@ -15,6 +15,10 @@
 
 **Scale:** Effort S = under 2 days for one person, M = 2–5 days, L = more than a week. Epics are E1–E7 in Jira; Sprint 1 = M3 (8–22 Nov), Sprint 2 = M4 (23 Nov – 6 Dec).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8e0c69dbee7d8b62f9e60ad30a09838403c5a45676d42299f878f61f63d0b30d -->
+
 | # | Requirement | Source | Feasible? | Effort | How we'll do it, and the main risk | Epic, sprint |
 |---|---|---|---|---|---|---|
 | 1 | Students describe their mentoring needs | Brief; US-02 | Yes | S | Profile form using admin-managed tags | E2, S1 |
@@ -35,8 +39,10 @@
 | 16 | Automated tests | Common expectations | Yes | M | pytest; one "allowed" and one "refused" test per transition (R13) | All |
 | 17 | Security and data integrity | Common expectations | Yes, with care | M | Password hashing, input validation, no contact details in any response (R7). **Risk:** one user acting on another user's records, so write ownership tests | E1, S1 |
 | 18 | Usable interface for three roles | Common expectations | Yes, if kept small | L | About 18 pages shared between two frontend people. **This is the biggest delivery risk** | All |
-| 19 | Log in with an IITM Google account | Nice to have | Possible | M | Needs Google sign-in set up. Start with email and password restricted to IITM email domains | E1, later |
+| 19 | Log in with an IITM Google account | Nice to have | Possible | M | Needs Google sign-in set up. Start with email and password restricted to IITM email domains, with proof of email ownership (email verification or an equivalent verified identity control) required before student access is granted | E1, later |
 | 20 | Email notifications | Nice to have | Possible | M | Needs an email service. Start with in-app notifications | Later |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Technical constraints
 
@@ -65,6 +71,10 @@ Log each of these in the PRODUCT.md decision log once the team agrees:
 
 This is the detailed version of the table in PRODUCT.md §2, written for the M2 database design. If the two ever disagree, fix both in the same pull request.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e13208d1b4ee7dc0a2f624d2c11f10af95f09cff1feaa6315c9ef52371a0df77 -->
+
 ```mermaid
 erDiagram
     USER {
@@ -81,6 +91,7 @@ erDiagram
         string level "FOUNDATION, DIPLOMA or DEGREE"
         string expected_graduation
         text summary
+        bool is_hidden "default false"
     }
     MENTOR_PROFILE {
         int user_id PK, FK
@@ -91,6 +102,7 @@ erDiagram
         string modes_offered "ONE_OFF, ONGOING or BOTH"
         int capacity "1 to 5, default 2"
         bool accepting_requests
+        bool is_hidden "default false"
         string verification_status "PENDING, VERIFIED or REJECTED"
         string rejection_reason
         int verified_by FK
@@ -222,18 +234,26 @@ erDiagram
     USER |o--o{ AUDIT_LOG : "acts in"
 ```
 
+<!-- /coderabbit-ai-generated:v1 -->
+
 **Gap found:** blocking a user is in the PRODUCT.md permission matrix, but **BLOCK** and **REPORT_MESSAGE** are missing from PRODUCT.md §2. Add them there too.
 
 ### Integrity constraints
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:24cfae4273b27d42df84b2169f17f5b49999cef09e4c93e3c520e8366468c17d -->
 
 | Constraint | Enforced by | Why it matters |
 |---|---|---|
 | One PENDING request per student–mentor pair | Partial unique index on (student_id, mentor_id) where status = PENDING | R2. Works in both PostgreSQL and SQLite |
 | One mentorship per accepted request | Unique request_id on MENTORSHIP | Stops an accept being processed twice |
 | One feedback per participant per session | Unique (session_id, given_by) on FEEDBACK | R8 |
-| Mentor capacity and the student's pending limit | Application code, inside one transaction that locks the mentor's profile row | R1 and R3 can't be pure database constraints. **Without the lock, two accepts at the same moment can both pass the capacity check** |
+| Mentor capacity and the student's pending limit | Application code: serialize the pending-limit check and request insertion by student in one transaction (student profile row lock or equivalent isolation), including requests to different mentors. Serialize capacity checks and transitions into ACTIVE by mentor in one transaction (mentor profile row lock or equivalent isolation) | R1 and R3 can't be pure database constraints. Concurrent requests must not exceed R1; concurrent accepts or reinstatements must not exceed R3 |
 | Tags come only from the admin list | Foreign keys to TAG | Matching depends on everyone using the same vocabulary |
 | Audit rows never change | No update or delete endpoints; optionally a database trigger | R11 |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 
@@ -249,9 +269,13 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 
 ### Accounts and roles (E1)
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f315f6a5804f74738ec3a78054220358cd0dca651364bb1a83e43f237105b6b4 -->
+
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
-| POST | /auth/register | Guest | Create a student account (IITM email) | New |
+| POST | /auth/register | Guest | Register with an IITM email; grant student access only after proof of email ownership via email verification or an equivalent verified identity control | New |
 | POST | /auth/mentor-applications | Guest | Create a mentor account with a PENDING profile | New |
 | POST | /auth/login | Guest | Log in | New |
 | POST | /auth/logout | Any | Log out | New |
@@ -262,23 +286,40 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 | POST | /admin/mentors/{id}/verify | Admin | PENDING → VERIFIED | R5 |
 | POST | /admin/mentors/{id}/reject | Admin | PENDING → REJECTED, with a reason | |
 
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0ae49843abef8ca2b32632eb8f77142c8a8cdcdbb16bf9c85c38b42937c56814 -->
+
 ### Profiles (E2)
 
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
 | GET, PUT | /me/student-profile | Student | Read or update own mentoring needs and tags | US-02 |
 | GET, PUT | /me/mentor-profile | Mentor | Read or update own mentor profile and tags | US-03 |
+| POST | /me/mentor-profile/resubmit | Mentor, own | REJECTED → PENDING after editing own profile | New; mentor verification lifecycle |
 | PATCH | /me/mentor-profile/availability | Mentor | Set capacity and accepting-requests | US-08; D-04 |
 | GET | /students/{id} | Mentor (students who requested them, own mentees), admin | View a student profile, with limited fields for mentors | Permission matrix |
 | GET | /tags | Any logged-in user | List active tags by type | |
 
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0ab52d9b857872498cd6accdcd3a462206abb85041ccc864d07103c8dd0eb081 -->
+
 ### Discovery and matching (E3)
+
+Both profile types persist `is_hidden` (default false). Admin hide/unhide actions set this field to true/false. Mentor search and suggestions exclude hidden profiles; visible profiles retain the R5 verification, active-account and availability behavior. Hiding does not change verification or account status.
 
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
 | GET | /mentors | Student, admin | Search and filter verified mentors by pathway, domain, skill and mode | US-01; R5 |
 | GET | /mentors/{id} | Student, admin | View a mentor's profile, including whether they're full | US-01 |
 | GET | /mentors/suggestions | Student | Ranked suggestions, each with its reasons | US-10 |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Mentoring requests (E4)
 

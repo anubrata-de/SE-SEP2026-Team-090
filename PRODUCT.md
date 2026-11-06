@@ -25,7 +25,13 @@
 | Admin | Program team | Created by a setup script; never signs up |
 | System | Scheduled background jobs | Expires requests, sends reminders, computes match scores, writes the audit log |
 
-One account has exactly one role.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:483eb1a88f2a8fca295979f90632211cce5b8a1aa599140595efdfb4e8f4540f -->
+
+One account has exactly one role. Student access requires proof of ownership of the IITM email address through email verification or an equivalent verified identity control; a matching domain alone is insufficient.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Permission matrix
 
@@ -65,11 +71,15 @@ One account has exactly one role.
 
 ## 2. What the system stores
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:66fa6a8d68370388fb4a03e4919d2044b061a3f6c0bfb323207e8f4f13e25756 -->
+
 | Entity | What it is | Key fields | Belongs to |
 |---|---|---|---|
 | User | One account, one role | email, name, role, account_status | — |
-| StudentProfile | The student's situation | level, expected_graduation, pathways, interests, skills | User (1:1) |
-| MentorProfile | What the mentor offers | graduation_year, current_role, organisation, pathways, expertise, experience, modes_offered, capacity, accepting_requests, verification_status | User (1:1) |
+| StudentProfile | The student's situation | level, expected_graduation, pathways, interests, skills, is_hidden (default false) | User (1:1) |
+| MentorProfile | What the mentor offers | graduation_year, current_role, organisation, pathways, expertise, experience, modes_offered, capacity, accepting_requests, verification_status, is_hidden (default false) | User (1:1) |
 | Tag | Admin-controlled vocabulary | type (pathway / domain / skill), name | Many-to-many with both profiles |
 | MentoringRequest | A student asking one mentor | decision_type, already_tried, question, mode, status, expires_at, decline_reason | Student → Mentor |
 | Mentorship | Created when a request is accepted | mode (one-off / ongoing), status, started_at, ended_at, end_reason | One accepted request |
@@ -80,6 +90,8 @@ One account has exactly one role.
 | Notification | In-app alert | type, payload, read_at | User |
 | AuditLog | Every status change | actor (user or SYSTEM), entity, entity_id, from_status, to_status, reason, created_at | Any entity |
 | Setting | Admin-editable rule values | key, value | — |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **Design choices**
 
@@ -121,6 +133,10 @@ stateDiagram-v2
 
 Every status except PENDING is final. A mentor cannot undo an acceptance; ending things happens on the mentorship instead (answers M1 Q-03).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:993a371501afb8d30c93e0b8c61bd3b127b3984c0a9bcae99cf0f60360427486 -->
+
 ### Mentorship
 
 ```mermaid
@@ -134,8 +150,8 @@ stateDiagram-v2
     PAUSED --> ENDED: either participant, with reason
     ACTIVE --> SUSPENDED: admin, open report
     PAUSED --> SUSPENDED: admin, open report
-    SUSPENDED --> ACTIVE: admin
-    SUSPENDED --> ENDED: admin
+    SUSPENDED --> ACTIVE: admin, under capacity (R3)
+    SUSPENDED --> ENDED: admin, or system on deactivation
     COMPLETED --> [*]
     ENDED --> [*]
 ```
@@ -145,11 +161,14 @@ stateDiagram-v2
 | ACTIVE → PAUSED, PAUSED → ACTIVE | Either participant | — |
 | ACTIVE or PAUSED → COMPLETED | Either participant; System for a one-off mentorship once its session is COMPLETED | — |
 | ACTIVE or PAUSED → ENDED | Either participant | A reason is given |
-| ACTIVE or PAUSED → ENDED | System | A participant deactivates their account (R10) |
+| ACTIVE, PAUSED or SUSPENDED → ENDED | System | A participant deactivates their account (R10) |
 | ACTIVE or PAUSED → SUSPENDED | Admin | There is an open report, or a participant is suspended (R10) |
-| SUSPENDED → ACTIVE or ENDED | Admin | — |
+| SUSPENDED → ACTIVE | Admin | Mentor is under capacity (R3) |
+| SUSPENDED → ENDED | Admin | — |
 
 After COMPLETED or ENDED, the message thread stays readable but closed to new messages. To start again, the student sends a new request (answers M1 Q-05).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Session
 
@@ -187,13 +206,17 @@ A session can be created only while the mentorship is ACTIVE. A one-off mentorsh
 
 ## 4. Rules that always hold
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f8fc46960fae358be0d3a54fe8817b70593d38b9be1ce5caf479e3fbc60ccc43 -->
+
 | ID | Rule | Decision |
 |---|---|---|
 | R1 | A student has at most 3 pending requests. | D-01 |
-| R2 | At most one pending request per student–mentor pair, and none while they already have an ACTIVE or PAUSED mentorship. After a decline or expiry, the same mentor can't be requested again for 30 days. | D-03 |
+| R2 | At most one pending request per student–mentor pair, and no new request or acceptance while they already have an ACTIVE, PAUSED or SUSPENDED mentorship. After a decline or expiry, the same mentor can't be requested again for 30 days. | D-03 |
 | R3 | A mentor's ACTIVE plus PAUSED mentorships never exceed their capacity (1–5, default 2). | D-04 |
 | R4 | A student has at most 2 ongoing mentorships. One-off calls don't count. | D-05 |
-| R5 | Only verified mentors with active accounts can receive requests. Mentors who are full or not accepting still appear in search with a label, but the request button is disabled. | |
+| R5 | Only verified mentors with active accounts can receive requests. Search and suggestions exclude hidden profiles. Visible mentors who are full or not accepting still appear in search with a label, but the request button is disabled. | |
 | R6 | A request needs a decision type, "what I've already tried", and a question of 50–600 characters. | D-06 |
 | R7 | Contact details never leave the server. The message thread and session Meet links are the only channels. | |
 | R8 | Feedback is one per participant per COMPLETED session, given within 14 days, and can't be edited. A mentor sees their average only once they have at least 3 ratings. | D-07 |
@@ -203,6 +226,8 @@ A session can be created only while the mentorship is ACTIVE. A one-off mentorsh
 | R12 | A mentorship with no message or session for 30 days nudges both participants; at 60 days it is flagged as stale on the admin dashboard. It is never ended automatically. | D-08 |
 | R13 | Any transition not listed in section 3 is refused with HTTP 409. Example: accepting an EXPIRED request. | |
 | R14 | Every number in these rules is an admin-editable Setting, not a hard-coded constant. | D-09 |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 R13 makes the test list finite: each row in section 3 needs one "allowed" test, and each combination that isn't listed needs one "refused" test.
 
