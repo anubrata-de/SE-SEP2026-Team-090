@@ -153,6 +153,8 @@ export interface MentorDetail extends MentorCard {
   rating: RatingSummary;
   median_reply_days: number | null;
   request_eligibility: Eligibility;
+  /** R4: the calling student already has the most ongoing mentorships allowed. */
+  ongoing_limit_reached: boolean;
 }
 
 export interface MentorSearchParams {
@@ -401,7 +403,8 @@ export interface ResponseTimeInsight {
 
 export interface UnmetDemandRow {
   tag: Tag;
-  requests: number;
+  /** Verified students whose profile lists this pathway or domain. */
+  students: number;
   mentors_total: number;
   mentors_with_room: number;
 }

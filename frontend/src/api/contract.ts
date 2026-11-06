@@ -69,7 +69,7 @@ export interface MentorApplicationInput {
   organisation: string;
   experience: string;
   modes_offered: ModesOffered;
-  tag_ids: number[];
+  /** D-10: only graduates can mentor. */
   confirms_graduate: boolean;
 }
 

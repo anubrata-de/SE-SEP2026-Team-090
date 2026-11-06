@@ -1,0 +1,319 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiError } from '@/api/errors';
+import { mockApi as api } from './api';
+import { clock } from './clock';
+import { getDb, resetDb } from './core';
+import { DEMO_PASSWORD } from './seed';
+
+const AARAV = 'aarav.sen@ds.study.iitm.ac.in';
+const MEERA = 'meera.iyer@alumni.example.com';
+const ADMIN = 'admin@example.com';
+
+const idOf = (email: string) => {
+  const user = getDb().users.find((u) => u.email === email);
+  if (!user) throw new Error(`No seed user ${email}`);
+  return user.id;
+};
+const idByName = (name: string) => {
+  const user = getDb().users.find((u) => u.name === name);
+  if (!user) throw new Error(`No seed user ${name}`);
+  return user.id;
+};
+const as = (email: string) => api.login({ email, password: DEMO_PASSWORD });
+const asName = (name: string) => as(getDb().users.find((u) => u.name === name)?.email ?? '');
+const inDays = (days: number) => new Date(clock.now().getTime() + days * 86_400_000).toISOString();
+
+async function expectApiError(promise: Promise<unknown>, status: number, code: string) {
+  const error = await promise.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error).toMatchObject({ status, code });
+}
+
+const QUESTION = 'What should I prepare for backend interviews, and how did you decide which companies to apply to first?';
+
+/** Aarav asks Imran for a one-off call and Imran accepts: a fresh ACTIVE one-off mentorship. */
+async function freshOneOff() {
+  await as(AARAV);
+  const imran = idByName('Imran Qureshi');
+  const request = await api.createRequest({
+    mentor_id: imran,
+    decision_tag_id: getDb().tags.find((t) => t.name === 'Job')!.id,
+    already_tried: 'Read two interview guides and practised problems.',
+    question: QUESTION,
+    mode: 'ONE_OFF',
+  });
+  await asName('Imran Qureshi');
+  const accepted = await api.acceptRequest(request.id);
+  expect(accepted.status).toBe('ACCEPTED');
+  return { mentorshipId: accepted.mentorship_id!, imranEmail: getDb().users.find((u) => u.id === imran)!.email };
+}
+
+beforeEach(() => {
+  clock.reset();
+  resetDb();
+});
+
+describe('one-off sessions (D-13)', () => {
+  it('propose A, decline A, propose B, confirm B, complete B', async () => {
+    const { mentorshipId, imranEmail } = await freshOneOff();
+
+    await as(AARAV);
+    const a = await api.proposeSession(mentorshipId, { scheduled_at: inDays(2), duration_min: 45, agenda: 'Interview prep' });
+    await as(imranEmail);
+    await api.declineSession(a.id);
+    await as(AARAV);
+    const b = await api.proposeSession(mentorshipId, { scheduled_at: inDays(3), duration_min: 45, agenda: 'Interview prep, take two' });
+    await as(imranEmail);
+    await api.confirmSession(b.id);
+
+    clock.advanceDays(4);
+    await as(AARAV);
+    await api.completeSession(b.id);
+
+    const sessions = await api.listSessions(mentorshipId);
+    const sessionA = sessions.find((s) => s.id === a.id)!;
+    expect(sessionA.status).toBe('DECLINED');
+    expect(sessionA.confirmed_at).toBeNull();
+    expect(sessions.filter((s) => s.confirmed_at !== null)).toHaveLength(1);
+    expect(sessions.filter((s) => s.status === 'COMPLETED')).toHaveLength(1);
+    expect((await api.getMentorship(mentorshipId)).status).toBe('COMPLETED');
+  });
+
+  it('refuses a new proposal once a session was confirmed, even after cancel or missed', async () => {
+    const { mentorshipId, imranEmail } = await freshOneOff();
+    await as(AARAV);
+    const b = await api.proposeSession(mentorshipId, { scheduled_at: inDays(3), duration_min: 30, agenda: 'Call' });
+    await as(imranEmail);
+    await api.confirmSession(b.id);
+
+    await as(AARAV);
+    const before = getDb().sessions.length;
+    await expectApiError(api.proposeSession(mentorshipId, { scheduled_at: inDays(5), duration_min: 30, agenda: 'Another' }), 409, 'ONE_OFF_USED');
+    expect(getDb().sessions.length).toBe(before);
+    expect((await api.getMentorship(mentorshipId)).one_off_used).toBe(true);
+
+    await api.cancelSession(b.id);
+    const cancelled = (await api.listSessions(mentorshipId)).find((s) => s.id === b.id)!;
+    expect(cancelled.status).toBe('CANCELLED');
+    expect(cancelled.confirmed_at).not.toBeNull();
+    await expectApiError(api.proposeSession(mentorshipId, { scheduled_at: inDays(6), duration_min: 30, agenda: 'Retry' }), 409, 'ONE_OFF_USED');
+  });
+
+  it('keeps the allowance used after a MISSED session', async () => {
+    const { mentorshipId, imranEmail } = await freshOneOff();
+    await as(AARAV);
+    const b = await api.proposeSession(mentorshipId, { scheduled_at: inDays(1), duration_min: 30, agenda: 'Call' });
+    await as(imranEmail);
+    await api.confirmSession(b.id);
+    clock.advanceDays(2);
+    await api.markSessionMissed(b.id);
+    await as(AARAV);
+    await expectApiError(api.proposeSession(mentorshipId, { scheduled_at: inDays(3), duration_min: 30, agenda: 'Retry' }), 409, 'ONE_OFF_USED');
+  });
+
+  it("doesn't let concurrent proposals or confirmations bypass the allowance", async () => {
+    const { mentorshipId, imranEmail } = await freshOneOff();
+    await as(AARAV);
+    const results = await Promise.allSettled([
+      api.proposeSession(mentorshipId, { scheduled_at: inDays(2), duration_min: 30, agenda: 'One' }),
+      api.proposeSession(mentorshipId, { scheduled_at: inDays(3), duration_min: 30, agenda: 'Two' }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(rejected.reason).toMatchObject({ status: 409, code: 'PROPOSAL_PENDING' });
+
+    const proposal = (results.find((r) => r.status === 'fulfilled') as PromiseFulfilledResult<{ id: number }>).value;
+    await as(imranEmail);
+    const confirms = await Promise.allSettled([api.confirmSession(proposal.id), api.confirmSession(proposal.id)]);
+    expect(confirms.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(getDb().sessions.filter((s) => s.mentorship_id === mentorshipId && s.confirmed_at)).toHaveLength(1);
+  });
+});
+
+describe('sessions need an ACTIVE mentorship and ACTIVE accounts', () => {
+  const m1 = () => getDb().mentorships.find((m) => m.student_id === idOf(AARAV) && m.mentor_id === idOf(MEERA))!.id;
+  const pendingProposal = () => getDb().sessions.find((s) => s.mentorship_id === m1() && s.status === 'PROPOSED')!.id;
+
+  it('refuses propose and confirm while PAUSED', async () => {
+    await as(MEERA);
+    await api.pauseMentorship(m1());
+    await expectApiError(api.confirmSession(pendingProposal()), 409, 'NOT_ACTIVE');
+    await expectApiError(api.proposeSession(m1(), { scheduled_at: inDays(4), duration_min: 30, agenda: 'Catch up' }), 409, 'NOT_ACTIVE');
+  });
+
+  it('keeps a proposal through suspension and confirms it only after reinstatement', async () => {
+    await as(AARAV);
+    await api.createReport({ reported_user_id: idOf(MEERA), mentorship_id: m1(), reason: 'Testing the suspension flow with a long enough description.' });
+    await as(ADMIN);
+    expect((await api.suspendMentorshipAsAdmin(m1())).mentorship_status).toBe('SUSPENDED');
+
+    await as(MEERA);
+    await expectApiError(api.confirmSession(pendingProposal()), 409, 'NOT_ACTIVE');
+    expect(getDb().sessions.find((s) => s.id === pendingProposal())!.status).toBe('PROPOSED');
+
+    await as(ADMIN);
+    await api.reinstateMentorshipAsAdmin(m1());
+    await as(MEERA);
+    expect((await api.confirmSession(pendingProposal())).status).toBe('SCHEDULED');
+  });
+
+  it('refuses confirmation while a participant account is suspended', async () => {
+    const proposal = pendingProposal();
+    await as(ADMIN);
+    await api.suspendUser(idOf(AARAV));
+    expect(getDb().mentorships.find((m) => m.id === m1())!.status).toBe('SUSPENDED');
+    await api.reinstateMentorshipAsAdmin(m1());
+
+    await as(MEERA);
+    await expectApiError(api.confirmSession(proposal), 409, 'NOT_ACTIVE');
+
+    await as(ADMIN);
+    await api.reinstateUser(idOf(AARAV));
+    await as(MEERA);
+    expect((await api.confirmSession(proposal)).status).toBe('SCHEDULED');
+  });
+
+  it('refuses proposals on COMPLETED and ENDED mentorships', async () => {
+    await as(AARAV);
+    await api.completeMentorship(m1());
+    await expectApiError(api.proposeSession(m1(), { scheduled_at: inDays(4), duration_min: 30, agenda: 'More' }), 409, 'NOT_ACTIVE');
+    await expectApiError(api.postMessage(m1(), 'Hello again'), 409, 'THREAD_CLOSED');
+
+    const m2 = getDb().mentorships.find((m) => m.student_id === idOf(AARAV) && m.mode === 'ONE_OFF' && m.status === 'ACTIVE')!.id;
+    await api.endMentorship(m2, 'No longer needed');
+    await expectApiError(api.proposeSession(m2, { scheduled_at: inDays(4), duration_min: 30, agenda: 'More' }), 409, 'NOT_ACTIVE');
+  });
+});
+
+describe('participant safety', () => {
+  it.each([
+    ['student', AARAV, MEERA],
+    ['mentor', MEERA, AARAV],
+  ])('lets a %s report and block the other participant', async (_role, reporter, other) => {
+    const mentorship = getDb().mentorships.find((m) => m.student_id === idOf(AARAV) && m.mentor_id === idOf(MEERA))!.id;
+    await as(reporter);
+    const report = await api.createReport({ reported_user_id: idOf(other), mentorship_id: mentorship, reason: 'Asked for my phone number after I said no, twice.' });
+    expect(report.status).toBe('OPEN');
+    expect(Object.keys(report)).not.toContain('messages');
+
+    await api.blockUser(idOf(other));
+    expect((await api.getMentorship(mentorship)).blocked_by_me).toBe(true);
+    await expectApiError(api.postMessage(mentorship, 'Hi'), 409, 'BLOCKED');
+    await api.unblockUser(idOf(other));
+    expect((await api.getMentorship(mentorship)).blocked_by_me).toBe(false);
+
+    await as(ADMIN);
+    const reports = await api.listReports({ status: 'OPEN' });
+    expect(reports.some((r) => r.id === report.id)).toBe(true);
+  });
+});
+
+describe('verification retry (D-11)', () => {
+  it('student: reject, edit, resubmit', async () => {
+    await asName('Diya Reddy');
+    await expectApiError(api.resubmitVerification(), 409, 'NO_EDIT_SINCE_REJECTION');
+    const profile = await api.getStudentProfile();
+    await api.updateStudentProfile({ level: 'DEGREE', expected_graduation: profile.expected_graduation, summary: 'Corrected level', tag_ids: [] });
+    const me = await api.resubmitVerification();
+    expect(me.verification_status).toBe('PENDING');
+    expect(me.rejection_reason).toBeNull();
+    await expectApiError(api.resubmitVerification(), 409, 'INVALID_TRANSITION');
+
+    await as(ADMIN);
+    expect((await api.getVerificationQueue()).some((q) => q.user.id === me.id && q.resubmitted)).toBe(true);
+  });
+
+  it('mentor: reject, edit, resubmit', async () => {
+    await asName('Tarun Bhat');
+    await expectApiError(api.resubmitVerification(), 409, 'NO_EDIT_SINCE_REJECTION');
+    const p = await api.getMentorProfile();
+    await api.updateMentorProfile({
+      graduation_year: 2024,
+      current_role: p.current_role,
+      organisation: p.organisation,
+      experience: 'Analytics consulting for retail and banking clients since graduating.',
+      modes_offered: p.modes_offered,
+      tag_ids: [],
+    });
+    expect((await api.resubmitVerification()).verification_status).toBe('PENDING');
+    await as(ADMIN);
+    expect((await api.getVerificationQueue({ role: 'MENTOR' })).some((q) => q.user.name === 'Tarun Bhat')).toBe(true);
+  });
+});
+
+describe('admin privacy (R9, D-12)', () => {
+  it('returns only mentorship_status and agreed_session_count', async () => {
+    const m1 = getDb().mentorships.find((m) => m.student_id === idOf(AARAV) && m.mentor_id === idOf(MEERA))!.id;
+    await as(ADMIN);
+    const view = await api.getMentorshipAsAdmin(m1);
+    expect(Object.keys(view).sort()).toEqual(['agreed_session_count', 'mentorship_status']);
+    expect(view).toEqual({ mentorship_status: 'ACTIVE', agreed_session_count: 2 });
+    await expectApiError(api.getMentorship(m1), 403, 'FORBIDDEN');
+  });
+
+  it('never returns another user’s email (R7)', async () => {
+    await as(AARAV);
+    const payload = JSON.stringify([
+      await api.listMentors({ page_size: 50 }),
+      await api.listRequests(),
+      await api.listMentorships(),
+    ]);
+    expect(payload).not.toMatch(/@alumni\.example\.com/);
+    await as(ADMIN);
+    expect(JSON.stringify(await api.listUsers({ page_size: 100 }))).not.toMatch(/@/);
+  });
+});
+
+describe('request rules', () => {
+  it('limits pending requests to 3 (R1)', async () => {
+    await as(AARAV);
+    const decision = getDb().tags.find((t) => t.name === 'Higher studies')!.id;
+    await api.createRequest({ mentor_id: idByName('Imran Qureshi'), decision_tag_id: decision, already_tried: 'Shortlisted programmes.', question: QUESTION, mode: 'ONE_OFF' });
+    await expectApiError(
+      api.createRequest({ mentor_id: idByName('Sana Kapoor'), decision_tag_id: decision, already_tried: 'Shortlisted programmes.', question: QUESTION, mode: 'ONE_OFF' }),
+      409,
+      'PENDING_LIMIT',
+    );
+  });
+
+  it('validates the question length (D-06)', async () => {
+    await as(AARAV);
+    await expectApiError(
+      api.createRequest({ mentor_id: idByName('Imran Qureshi'), decision_tag_id: getDb().tags.find((t) => t.name === 'Job')!.id, already_tried: 'Tried things already.', question: 'Too short', mode: 'ONE_OFF' }),
+      400,
+      'VALIDATION',
+    );
+  });
+
+  it('blocks re-requesting for 30 days after a decline (D-03)', async () => {
+    await as(AARAV);
+    const detail = await api.getMentor(idByName('Arjun Menon'));
+    expect(detail.request_eligibility).toMatchObject({ allowed: false, code: 'COOLDOWN' });
+  });
+
+  it('refuses an accept over capacity (R3) and from another mentor (403)', async () => {
+    const request = getDb().requests.find((r) => r.student_id === idOf(AARAV) && r.mentor_id === idByName('Rohan Das') && r.status === 'PENDING')!;
+    await asName('Rohan Das');
+    await expectApiError(api.acceptRequest(request.id), 409, 'MENTOR_FULL');
+    await as(MEERA);
+    await expectApiError(api.acceptRequest(request.id), 403, 'FORBIDDEN');
+  });
+
+  it('expires requests after 7 days and refuses accepting them (D-02, R13)', async () => {
+    const request = getDb().requests.find((r) => r.student_id === idOf(AARAV) && r.mentor_id === idByName('Kavya Nair'))!;
+    clock.advanceDays(8);
+    await as(AARAV);
+    expect((await api.getRequest(request.id)).status).toBe('EXPIRED');
+    await asName('Kavya Nair');
+    await expectApiError(api.acceptRequest(request.id), 409, 'INVALID_TRANSITION');
+  });
+
+  it('hides a mentor average until 3 ratings (D-07)', async () => {
+    await as(AARAV);
+    expect((await api.getMentor(idByName('Sana Kapoor'))).rating).toMatchObject({ count: 2, average: null });
+    expect((await api.getMentor(idOf(MEERA))).rating).toMatchObject({ count: 7, average: 4.6 });
+  });
+});
