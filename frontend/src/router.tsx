@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { Outlet, ScrollRestoration, createBrowserRouter, type RouteObject } from 'react-router';
 import { GuestOnly, RequireAuth } from '@/auth/guards';
 import { Shell } from '@/components/layout/Shell';
 import { LandingPage } from '@/pages/LandingPage';
@@ -8,9 +8,19 @@ import { ApplyPage } from '@/pages/auth/ApplyPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { PendingPage } from '@/pages/auth/PendingPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { FindMentorsPage } from '@/pages/student/FindMentorsPage';
+import { MentorProfilePage } from '@/pages/student/MentorProfilePage';
+import { MyRequestsPage } from '@/pages/student/MyRequestsPage';
+import { StudentDashboard } from '@/pages/student/StudentDashboard';
+import { StudentProfilePage } from '@/pages/student/StudentProfilePage';
 
 /** Pages for verified students. */
-const studentRoutes: RouteObject[] = [];
+const studentRoutes: RouteObject[] = [
+  { path: '/student', element: <StudentDashboard /> },
+  { path: '/mentors', element: <FindMentorsPage /> },
+  { path: '/mentors/:id', element: <MentorProfilePage /> },
+  { path: '/student/requests', element: <MyRequestsPage /> },
+];
 
 /** Pages for verified mentors. */
 const mentorRoutes: RouteObject[] = [];
@@ -22,10 +32,25 @@ const participantRoutes: RouteObject[] = [];
 const adminRoutes: RouteObject[] = [];
 
 /** Profile pages, open to unverified users so they can fix and resubmit (D-11). */
-const profileRoutes: RouteObject[] = [];
+const profileRoutes: RouteObject[] = [
+  {
+    element: <RequireAuth roles={['STUDENT']} verified={false} />,
+    children: [{ path: '/student/profile', element: <StudentProfilePage /> }],
+  },
+];
+
+function Root() {
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
+}
 
 export const router = createBrowserRouter([
   {
+    element: <Root />,
     errorElement: <RouteErrorPage />,
     children: [
       { path: '/', element: <LandingPage /> },

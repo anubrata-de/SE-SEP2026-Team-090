@@ -701,9 +701,7 @@ export const mockApi: Api = {
         .filter((u) => availability(d, mentorProfileRow(d, u.id)) === 'OPEN' && !relationship(d, student.id, u.id) && !isBlockedPair(d, student.id, u.id))
         .map((u): MentorSuggestion => {
           const { score, reasons } = matchScore(d, student.id, u.id);
-          const p = mentorProfileRow(d, u.id);
-          const free = p.capacity - placesUsed(d, u.id);
-          return { ...mentorCard(d, u.id, student), score, reasons: [...reasons, `${free} of ${p.capacity} places free`].slice(0, 4) };
+          return { ...mentorCard(d, u.id, student), score, reasons: reasons.slice(0, 4) };
         })
         .filter((s) => s.score > 0)
         .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))

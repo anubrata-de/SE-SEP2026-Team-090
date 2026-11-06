@@ -4,7 +4,7 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner';
 function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      position="top-right"
+      position="bottom-right"
       closeButton
       richColors
       className="toaster group"

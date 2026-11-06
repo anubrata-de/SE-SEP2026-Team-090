@@ -14,15 +14,7 @@ interface PageHeaderProps {
 export function PageHeader({ title, description, actions, back, className }: PageHeaderProps) {
   return (
     <div className={cn('flex flex-col gap-4', className)}>
-      {back && (
-        <Link
-          to={back.to}
-          className="inline-flex w-fit items-center gap-1.5 rounded-md text-[15px] font-semibold text-primary hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          {back.label}
-        </Link>
-      )}
+      {back && <BackLink to={back.to} label={back.label} />}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <h1 className="text-[28px] font-bold leading-tight sm:text-[32px]">{title}</h1>
@@ -31,6 +23,18 @@ export function PageHeader({ title, description, actions, back, className }: Pag
         {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
       </div>
     </div>
+  );
+}
+
+export function BackLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex w-fit items-center gap-1.5 rounded-md text-[15px] font-semibold text-primary hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      {label}
+    </Link>
   );
 }
 
