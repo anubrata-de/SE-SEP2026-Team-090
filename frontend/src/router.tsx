@@ -11,6 +11,8 @@ import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { MentorDashboard } from '@/pages/mentor/MentorDashboard';
 import { MentorInboxPage } from '@/pages/mentor/MentorInboxPage';
 import { MentorProfileEditPage } from '@/pages/mentor/MentorProfileEditPage';
+import { MentorshipPage } from '@/pages/mentorship/MentorshipPage';
+import { MentorshipsPage } from '@/pages/mentorship/MentorshipsPage';
 import { FindMentorsPage } from '@/pages/student/FindMentorsPage';
 import { MentorProfilePage } from '@/pages/student/MentorProfilePage';
 import { MyRequestsPage } from '@/pages/student/MyRequestsPage';
@@ -32,7 +34,10 @@ const mentorRoutes: RouteObject[] = [
 ];
 
 /** Pages both participants share. */
-const participantRoutes: RouteObject[] = [];
+const participantRoutes: RouteObject[] = [
+  { path: '/mentorships', element: <MentorshipsPage /> },
+  { path: '/mentorships/:id', element: <MentorshipPage /> },
+];
 
 /** Admin pages. */
 const adminRoutes: RouteObject[] = [];

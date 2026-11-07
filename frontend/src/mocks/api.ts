@@ -1003,6 +1003,7 @@ export const mockApi: Api = {
       if (s.proposed_by === user.id) forbidden(`Only ${firstName(d, otherParticipant(m, user.id))} can confirm a session you proposed.`);
       if (s.status !== 'PROPOSED') conflict('INVALID_TRANSITION', `This session is already ${s.status.toLowerCase()}.`);
       requireSessionsOpen(d, m);
+      if (isBlockedPair(d, m.student_id, m.mentor_id)) conflict('BLOCKED', "You can't book sessions with this person.");
       if (m.mode === 'ONE_OFF' && d.sessions.some((x) => x.mentorship_id === m.id && x.id !== s.id && x.confirmed_at !== null)) {
         conflict('ONE_OFF_USED', 'This one-off mentorship already has its agreed session.');
       }
