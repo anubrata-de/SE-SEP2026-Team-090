@@ -1,0 +1,119 @@
+import type {
+  AccountStatus,
+  AdminAction,
+  Availability,
+  DeclineReason,
+  Mode,
+  ModesOffered,
+  MentorshipStatus,
+  ReportStatus,
+  RequestStatus,
+  Role,
+  SessionStatus,
+  StudentLevel,
+  TagType,
+  VerificationStatus,
+} from '@/types';
+
+export type BadgeTone = 'default' | 'success' | 'warning' | 'destructive' | 'neutral';
+
+interface Display {
+  label: string;
+  tone: BadgeTone;
+}
+
+export const REQUEST_STATUS: Record<RequestStatus, Display> = {
+  PENDING: { label: 'Pending', tone: 'default' },
+  ACCEPTED: { label: 'Accepted', tone: 'success' },
+  DECLINED: { label: 'Declined', tone: 'destructive' },
+  WITHDRAWN: { label: 'Withdrawn', tone: 'neutral' },
+  EXPIRED: { label: 'Expired', tone: 'warning' },
+  CANCELLED: { label: 'Cancelled', tone: 'neutral' },
+};
+
+export const MENTORSHIP_STATUS: Record<MentorshipStatus, Display> = {
+  ACTIVE: { label: 'Active', tone: 'success' },
+  PAUSED: { label: 'Paused', tone: 'warning' },
+  COMPLETED: { label: 'Completed', tone: 'neutral' },
+  ENDED: { label: 'Ended', tone: 'neutral' },
+  SUSPENDED: { label: 'Suspended', tone: 'destructive' },
+};
+
+export const SESSION_STATUS: Record<SessionStatus, Display> = {
+  PROPOSED: { label: 'Proposed', tone: 'warning' },
+  SCHEDULED: { label: 'Scheduled · agreed by both', tone: 'success' },
+  DECLINED: { label: 'Declined', tone: 'destructive' },
+  COMPLETED: { label: 'Completed', tone: 'neutral' },
+  MISSED: { label: 'Missed', tone: 'warning' },
+  CANCELLED: { label: 'Cancelled', tone: 'neutral' },
+};
+
+export const VERIFICATION_STATUS: Record<VerificationStatus, Display> = {
+  PENDING: { label: 'Pending verification', tone: 'warning' },
+  VERIFIED: { label: 'Verified', tone: 'success' },
+  REJECTED: { label: 'Not verified', tone: 'destructive' },
+};
+
+export const ACCOUNT_STATUS: Record<AccountStatus, Display> = {
+  ACTIVE: { label: 'Active', tone: 'success' },
+  SUSPENDED: { label: 'Suspended', tone: 'destructive' },
+  DEACTIVATED: { label: 'Deactivated', tone: 'neutral' },
+};
+
+export const REPORT_STATUS: Record<ReportStatus, Display> = {
+  OPEN: { label: 'Open', tone: 'warning' },
+  RESOLVED: { label: 'Resolved', tone: 'neutral' },
+};
+
+export const AVAILABILITY: Record<Availability, Display> = {
+  OPEN: { label: 'Open', tone: 'success' },
+  FULL: { label: 'Full', tone: 'warning' },
+  NOT_ACCEPTING: { label: 'Not accepting', tone: 'neutral' },
+};
+
+export const MODE_LABEL: Record<Mode, string> = {
+  ONE_OFF: 'One-off call',
+  ONGOING: 'Ongoing mentorship',
+};
+
+export const MODE_SHORT: Record<Mode, string> = {
+  ONE_OFF: 'One-off',
+  ONGOING: 'Ongoing',
+};
+
+export const MODES_OFFERED_LABEL: Record<ModesOffered, string> = {
+  ONE_OFF: 'One-off calls',
+  ONGOING: 'Ongoing mentorship',
+  BOTH: 'One-off calls and ongoing mentorship',
+};
+
+export const LEVEL_LABEL: Record<StudentLevel, string> = {
+  FOUNDATION: 'Foundation level',
+  DIPLOMA: 'Diploma level',
+  DEGREE: 'Degree level',
+};
+
+export const DECLINE_REASON_LABEL: Record<DeclineReason, string> = {
+  OUTSIDE_EXPERIENCE: 'Outside my experience',
+  NO_TIME: 'No time right now',
+  NOT_A_FIT: 'Not a good fit',
+  OTHER: 'Other',
+};
+
+export const ADMIN_ACTION_LABEL: Record<AdminAction, string> = {
+  NONE: 'No action',
+  WARNING: 'Warning',
+  SUSPENSION: 'Suspension',
+};
+
+export const ROLE_LABEL: Record<Role, string> = {
+  STUDENT: 'Student',
+  MENTOR: 'Mentor',
+  ADMIN: 'Admin',
+};
+
+export const TAG_TYPE_LABEL: Record<TagType, string> = {
+  PATHWAY: 'Pathways',
+  DOMAIN: 'Domains',
+  SKILL: 'Skills',
+};

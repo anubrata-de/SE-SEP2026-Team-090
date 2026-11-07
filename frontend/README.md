@@ -1,0 +1,120 @@
+# Mentor Connect: frontend (Milestone 2)
+
+The frontend for Team 090's Student Mentoring & Career Support Platform. Every page is connected with working navigation, and all data comes from a **mock API that enforces the same rules the backend will** (PRODUCT.md §3 and §4). No backend is needed to run it.
+
+**Stack (D-14):** React 18, TypeScript (strict), Vite, React Router 7, TanStack Query, Tailwind CSS, [shadcn/ui](https://ui.shadcn.com) components on Radix primitives, [lucide-react](https://lucide.dev) icons and Sonner toasts.
+
+## Run it
+
+You need **Node.js 20.19 or newer** (tested on Node 24) and npm 10 or newer.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. **Mock mode is on by default**, so you can log in straight away.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server on port 5173 |
+| `npm run build` | Type-check, then build to `dist/` (must pass with no TypeScript errors before zipping) |
+| `npm run preview` | Serve the built `dist/` locally |
+| `npm run typecheck` | Type-check only |
+| `npm test` | Run the mock API's acceptance tests (Vitest) |
+
+## Demo logins
+
+The log-in page has one-click buttons for each role. Every demo account uses the password **`demo1234`**.
+
+| Role | Email | What you'll see |
+|---|---|---|
+| Student | `aarav.sen@ds.study.iitm.ac.in` | Pending requests, an ongoing and a one-off mentorship, booked and proposed sessions, feedback to give |
+| Mentor | `meera.iyer@alumni.example.com` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
+| Admin | `admin@example.com` | Insights, 17 accounts to verify, 2 open reports, settings, audit log |
+| Pending student | `neha.bose@ds.study.iitm.ac.in` | The "waiting for an admin" page |
+| Rejected mentor | `tarun.bhat@alumni.example.com` | The rejection reason, then edit profile and resubmit |
+
+All people in the mock data are generated. Names are random combinations and no record describes a real person.
+
+Your changes are kept in this browser's local storage, so the demo survives a reload. Use **Reset demo data** in the page footer to start again from the original sample data.
+
+## Things to try
+
+1. **Student:** Find mentors, filter by pathway, open a suggested mentor and send a request. The question counter enforces 50 to 600 characters, and sending is disabled with the reason once you have 3 pending requests (D-01, D-06).
+2. **Student:** Open the one-off mentorship with Vikram Rao. His first proposal was declined, so you can propose again; once you do, Propose locks until he replies (D-13).
+3. **Mentor:** Accept, decline with a reason, or refer a request to another mentor. Lower your capacity or switch off "Accepting new requests" and watch the student side change (D-04, R5).
+4. **Admin:** Verify or reject accounts, resolve a report (its mentorship shows only status and agreed-session count), change a rule setting, then find the change in the audit log.
+5. **Rejected mentor:** Resubmit is disabled until you save a profile change (D-11).
+
+## Pages
+
+All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 404 page.
+
+| Route | Page | Role |
+|---|---|---|
+| `/` | Landing page | Anyone |
+| `/login`, `/register`, `/apply` | Log in (with demo role switcher), student sign-up, mentor application | Guest |
+| `/pending` | Waiting for verification, or rejected with a reason and Resubmit | Student, mentor |
+| `/student`, `/mentors`, `/mentors/:id`, `/student/requests`, `/student/profile` | Dashboard, search and suggestions, mentor profile with request form, my requests, profile | Student |
+| `/mentor`, `/mentor/requests`, `/mentor/profile` | Dashboard, request inbox, profile with capacity | Mentor |
+| `/mentorships`, `/mentorships/:id` | Mentorship list; thread, sessions, feedback, report and block | Student, mentor |
+| `/notifications` | Notifications | Any logged-in user |
+| `/admin`, `/admin/verification`, `/admin/users`, `/admin/reports`, `/admin/tags`, `/admin/settings`, `/admin/audit-log` | Insights, verification queue, users, safety reports, tags, rule settings, audit log | Admin |
+
+Unverified students and mentors can only reach the pending, profile and notification pages. Each role's pages load on demand.
+
+## How data flows
+
+```
+page ──► src/api/index.ts ──► VITE_USE_MOCKS !== "false" ? src/mocks (in-browser) : src/api/http.ts (/api/v1)
+```
+
+- `src/api/contract.ts` declares one typed function per capability in REQUIREMENTS-ANALYSIS.md §3. The mock layer and the HTTP client both implement it, so screens don't change when the backend arrives.
+- Every status is a TypeScript string union from PRODUCT.md §3 (`src/types/status.ts`).
+- Failures are thrown as `ApiError` with the HTTP status and a code such as `PENDING_LIMIT`, `MENTOR_FULL` or `ONE_OFF_USED`, and screens show the message.
+- The mock handlers (`src/mocks/api.ts`) apply the rules: the pending, capacity and ongoing limits, the 30-day cooldown, expiry with reminders, allowed transitions only (409 otherwise), ACTIVE-only and one-off session rules, R10 knock-on effects, verification retry, and the admin allowlist. A short artificial delay makes loading states visible.
+- `src/mocks/api.test.ts` covers the acceptance scenarios in DESIGN.md, including concurrent proposals and confirmations.
+
+### Switching to the real backend (Sprint 1)
+
+Create `frontend/.env.local`:
+
+```bash
+VITE_USE_MOCKS=false
+VITE_API_BASE_URL=/api/v1
+```
+
+See `.env.example` for every option. Requests are sent with cookies (`credentials: 'include'`).
+
+## Project layout
+
+```
+src/
+  api/          contract, HTTP client, ApiError, the mock/HTTP switch
+  mocks/        seed data, in-memory database, rule-enforcing handlers, tests
+  types/        statuses and API shapes
+  auth/         session context and route guards
+  components/
+    ui/         shadcn/ui components, new-york style for Tailwind 3 (components.json is set up for the shadcn CLI)
+    layout/     header, navigation, notification bell, demo footer
+    ...         shared pieces: status badges, cards, bar chart, form fields
+  pages/        one folder per area: auth, student, mentor, mentorship, admin
+  lib/          formatting, labels, query helpers, rule values for copy
+```
+
+Styling is Tailwind utilities and shadcn/ui only. The one stylesheet, `src/index.css`, holds the Tailwind directives and the shadcn theme tokens.
+
+## Design source
+
+The visual design comes from the team's **Claude Design** canvas "Mentor Connect UI": log in, waiting for verification, student dashboard, find a mentor, mentor profile and request form, my requests, mentor request inbox, mentorship, admin insights and admin verification. The other pages (landing, sign-up, mentor application, profiles, mentor dashboard, notifications, and the remaining admin pages) were built in the same visual language. Record this split in the M2 report, as DESIGN.md asks.
+
+## Notes for the backend
+
+Building against the API list surfaced four gaps to settle before Sprint 1:
+
+1. **Referrals:** mentors need to list other mentors to refer a student (US-05), but `GET /mentors` is student and admin only. The mock allows mentors and leaves out the caller.
+2. **Read-all notifications:** the UI calls `POST /me/notifications/read-all`, which isn't in the list yet.
+3. **Rule values for copy:** students see "2 of 3 allowed", but only admins can read settings. The UI uses PRODUCT.md's defaults (`src/lib/rules.ts`) while the API enforces the live values. A small public settings endpoint would fix this.
+4. **Admin mentorship view:** `getMentorshipAsAdmin` calls the same `GET /mentorships/{id}` and expects only `mentorship_status` and `agreed_session_count`.
