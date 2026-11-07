@@ -76,6 +76,7 @@ page ──► src/api/index.ts ──► VITE_USE_MOCKS !== "false" ? src/mocks
 - Failures are thrown as `ApiError` with the HTTP status and a code such as `PENDING_LIMIT`, `MENTOR_FULL` or `ONE_OFF_USED`, and screens show the message.
 - The mock handlers (`src/mocks/api.ts`) apply the rules: the pending, capacity and ongoing limits, the 30-day cooldown, expiry with reminders, allowed transitions only (409 otherwise), ACTIVE-only and one-off session rules, R10 knock-on effects, verification retry, and the admin allowlist. A short artificial delay makes loading states visible.
 - `src/mocks/api.test.ts` covers the acceptance scenarios in DESIGN.md, including concurrent proposals and confirmations.
+- [src/mocks/README.md](src/mocks/README.md) documents the mock in full: every function, the rules and error codes, the scheduled jobs, saved data and the sample data.
 
 ### Switching to the real backend (Sprint 1)
 
