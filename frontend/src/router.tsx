@@ -1,71 +1,61 @@
+import type { ComponentType } from 'react';
 import { Outlet, ScrollRestoration, createBrowserRouter, type RouteObject } from 'react-router';
 import { GuestOnly, RequireAuth } from '@/auth/guards';
 import { Shell } from '@/components/layout/Shell';
+import { FullPageSpinner } from '@/components/QueryState';
 import { LandingPage } from '@/pages/LandingPage';
 import { NotFoundPage, RouteErrorPage } from '@/pages/ErrorPages';
 import { NotificationsPage } from '@/pages/NotificationsPage';
-import { AdminAuditLogPage } from '@/pages/admin/AdminAuditLogPage';
-import { AdminInsightsPage } from '@/pages/admin/AdminInsightsPage';
-import { AdminReportsPage } from '@/pages/admin/AdminReportsPage';
-import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage';
-import { AdminTagsPage } from '@/pages/admin/AdminTagsPage';
-import { AdminUsersPage } from '@/pages/admin/AdminUsersPage';
-import { AdminVerificationPage } from '@/pages/admin/AdminVerificationPage';
 import { ApplyPage } from '@/pages/auth/ApplyPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { PendingPage } from '@/pages/auth/PendingPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
-import { MentorDashboard } from '@/pages/mentor/MentorDashboard';
-import { MentorInboxPage } from '@/pages/mentor/MentorInboxPage';
-import { MentorProfileEditPage } from '@/pages/mentor/MentorProfileEditPage';
-import { MentorshipPage } from '@/pages/mentorship/MentorshipPage';
-import { MentorshipsPage } from '@/pages/mentorship/MentorshipsPage';
-import { FindMentorsPage } from '@/pages/student/FindMentorsPage';
-import { MentorProfilePage } from '@/pages/student/MentorProfilePage';
-import { MyRequestsPage } from '@/pages/student/MyRequestsPage';
-import { StudentDashboard } from '@/pages/student/StudentDashboard';
-import { StudentProfilePage } from '@/pages/student/StudentProfilePage';
+
+/** Loads a page module only when its route is first visited, so each role downloads only its own screens. */
+function page<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string) {
+  return async () => ({ Component: (await load())[name] as ComponentType });
+}
 
 /** Pages for verified students. */
 const studentRoutes: RouteObject[] = [
-  { path: '/student', element: <StudentDashboard /> },
-  { path: '/mentors', element: <FindMentorsPage /> },
-  { path: '/mentors/:id', element: <MentorProfilePage /> },
-  { path: '/student/requests', element: <MyRequestsPage /> },
+  { path: '/student', lazy: page(() => import('@/pages/student/StudentDashboard'), 'StudentDashboard') },
+  { path: '/mentors', lazy: page(() => import('@/pages/student/FindMentorsPage'), 'FindMentorsPage') },
+  { path: '/mentors/:id', lazy: page(() => import('@/pages/student/MentorProfilePage'), 'MentorProfilePage') },
+  { path: '/student/requests', lazy: page(() => import('@/pages/student/MyRequestsPage'), 'MyRequestsPage') },
 ];
 
 /** Pages for verified mentors. */
 const mentorRoutes: RouteObject[] = [
-  { path: '/mentor', element: <MentorDashboard /> },
-  { path: '/mentor/requests', element: <MentorInboxPage /> },
+  { path: '/mentor', lazy: page(() => import('@/pages/mentor/MentorDashboard'), 'MentorDashboard') },
+  { path: '/mentor/requests', lazy: page(() => import('@/pages/mentor/MentorInboxPage'), 'MentorInboxPage') },
 ];
 
 /** Pages both participants share. */
 const participantRoutes: RouteObject[] = [
-  { path: '/mentorships', element: <MentorshipsPage /> },
-  { path: '/mentorships/:id', element: <MentorshipPage /> },
+  { path: '/mentorships', lazy: page(() => import('@/pages/mentorship/MentorshipsPage'), 'MentorshipsPage') },
+  { path: '/mentorships/:id', lazy: page(() => import('@/pages/mentorship/MentorshipPage'), 'MentorshipPage') },
 ];
 
 /** Admin pages. */
 const adminRoutes: RouteObject[] = [
-  { path: '/admin', element: <AdminInsightsPage /> },
-  { path: '/admin/verification', element: <AdminVerificationPage /> },
-  { path: '/admin/users', element: <AdminUsersPage /> },
-  { path: '/admin/reports', element: <AdminReportsPage /> },
-  { path: '/admin/tags', element: <AdminTagsPage /> },
-  { path: '/admin/settings', element: <AdminSettingsPage /> },
-  { path: '/admin/audit-log', element: <AdminAuditLogPage /> },
+  { path: '/admin', lazy: page(() => import('@/pages/admin/AdminInsightsPage'), 'AdminInsightsPage') },
+  { path: '/admin/verification', lazy: page(() => import('@/pages/admin/AdminVerificationPage'), 'AdminVerificationPage') },
+  { path: '/admin/users', lazy: page(() => import('@/pages/admin/AdminUsersPage'), 'AdminUsersPage') },
+  { path: '/admin/reports', lazy: page(() => import('@/pages/admin/AdminReportsPage'), 'AdminReportsPage') },
+  { path: '/admin/tags', lazy: page(() => import('@/pages/admin/AdminTagsPage'), 'AdminTagsPage') },
+  { path: '/admin/settings', lazy: page(() => import('@/pages/admin/AdminSettingsPage'), 'AdminSettingsPage') },
+  { path: '/admin/audit-log', lazy: page(() => import('@/pages/admin/AdminAuditLogPage'), 'AdminAuditLogPage') },
 ];
 
 /** Profile pages, open to unverified users so they can fix and resubmit (D-11). */
 const profileRoutes: RouteObject[] = [
   {
     element: <RequireAuth roles={['STUDENT']} verified={false} />,
-    children: [{ path: '/student/profile', element: <StudentProfilePage /> }],
+    children: [{ path: '/student/profile', lazy: page(() => import('@/pages/student/StudentProfilePage'), 'StudentProfilePage') }],
   },
   {
     element: <RequireAuth roles={['MENTOR']} verified={false} />,
-    children: [{ path: '/mentor/profile', element: <MentorProfileEditPage /> }],
+    children: [{ path: '/mentor/profile', lazy: page(() => import('@/pages/mentor/MentorProfileEditPage'), 'MentorProfileEditPage') }],
   },
 ];
 
@@ -82,6 +72,7 @@ export const router = createBrowserRouter([
   {
     element: <Root />,
     errorElement: <RouteErrorPage />,
+    hydrateFallbackElement: <FullPageSpinner />,
     children: [
       { path: '/', element: <LandingPage /> },
       {
