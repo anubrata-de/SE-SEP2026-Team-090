@@ -3,11 +3,13 @@ import type {
   AdminAction,
   AuditEntityType,
   Availability,
+  CareerKind,
   DeclineReason,
   Mode,
   ModesOffered,
   MentorshipStatus,
   NotificationType,
+  PerformanceBand,
   ReportStatus,
   RequestStatus,
   Role,
@@ -84,12 +86,27 @@ export interface StudentView extends TagGroups {
   summary: string;
 }
 
+/** One entry on a mentor's career path, shown as a timeline on their profile. */
+export interface CareerEntry {
+  kind: CareerKind;
+  /** The role ("Data analyst") or the programme ("MS Data Science"). */
+  title: string;
+  organisation: string;
+  start_year: number;
+  /** Null while this is still what they do. */
+  end_year: number | null;
+  /** Optional, up to 300 characters. Empty string when not given. */
+  summary: string;
+}
+
 export interface MentorProfile extends TagGroups {
   user_id: number;
   graduation_year: number;
   current_role: string;
   organisation: string;
   experience: string;
+  /** Newest first: current entries, then by end year and start year. */
+  career: CareerEntry[];
   modes_offered: ModesOffered;
   capacity: number;
   accepting_requests: boolean;
@@ -101,6 +118,8 @@ export interface MentorProfileInput {
   current_role: string;
   organisation: string;
   experience: string;
+  /** Replaces the whole career path when given; left unchanged when omitted. At most 8 entries. */
+  career?: CareerEntry[];
   modes_offered: ModesOffered;
   tag_ids: number[];
 }
@@ -150,6 +169,7 @@ export interface Eligibility {
 
 export interface MentorDetail extends MentorCard {
   experience: string;
+  career: CareerEntry[];
   rating: RatingSummary;
   median_reply_days: number | null;
   request_eligibility: Eligibility;
@@ -413,4 +433,45 @@ export interface FeedbackInsight {
   average: number | null;
   count: number;
   distribution: { rating: number; count: number }[];
+}
+
+/** A mentor's results for the period. Counts only, never message or note content (D-12). */
+export interface MentorPerformanceRow {
+  mentor: PersonSummary;
+  band: PerformanceBand;
+  /** Plain-language facts behind the band, e.g. "Average rating 4.6 from 7". */
+  reasons: string[];
+  /** Ratings from students. The average stays null below `min_count` ratings (D-07). */
+  rating: RatingSummary;
+  requests_received: number;
+  /** Accepted or declined before the request expired. */
+  requests_answered: number;
+  requests_expired: number;
+  /** answered / (answered + expired); null when neither happened. */
+  reply_rate: number | null;
+  median_reply_days: number | null;
+  sessions_completed: number;
+  sessions_missed: number;
+}
+
+/** A student's results for the period. Counts only (D-12). */
+export interface StudentPerformanceRow {
+  student: PersonSummary;
+  band: PerformanceBand;
+  reasons: string[];
+  sessions_completed: number;
+  sessions_missed: number;
+  /** completed / (completed + missed); null before any agreed session has happened. */
+  attendance: number | null;
+  /** Ratings mentors gave their sessions with this student. Average null below `min_count`. */
+  rating: RatingSummary;
+  /** Completed sessions this student has rated. */
+  feedback_given: number;
+}
+
+export interface PerformanceInsight {
+  mentors: MentorPerformanceRow[];
+  students: StudentPerformanceRow[];
+  /** Verified students left out because they have no mentorship yet. */
+  students_without_mentorship: number;
 }

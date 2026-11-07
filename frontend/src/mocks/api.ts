@@ -1,6 +1,7 @@
 import type { Api } from '@/api/contract';
 import type { ErrorCode } from '@/api/errors';
 import {
+  CAREER_KINDS,
   DECLINE_REASONS,
   MODES,
   MODES_OFFERED,
@@ -10,16 +11,24 @@ import {
   type AdminMentorshipView,
   type AdminUserRow,
   type AuditEntry,
+  type CareerEntry,
   type Eligibility,
   type InsightsPeriod,
   type MentorDetail,
+  type MentorPerformanceRow,
   type MentorSuggestion,
   type Paginated,
+  type PerformanceBand,
+  type PerformanceInsight,
+  type RatingSummary,
   type Report,
   type RequestStatus,
   type Settings,
+  type StudentPerformanceRow,
   type VerificationQueueItem,
 } from '@/types';
+import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/lib/career';
+import { HEALTH } from '@/lib/health';
 import { addDays, clock, daysBetween } from './clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from './db';
 import {
@@ -92,6 +101,34 @@ function validateTagIds(d: Db, ids: unknown): number[] {
     if (!tag || !tag.active) invalid('Pick tags from the list.', { tag_ids: 'unknown_tag' });
   }
   return unique as number[];
+}
+
+/** A career path from the profile form: up to 8 entries with sensible years. */
+function validateCareer(value: unknown): CareerEntry[] {
+  if (!Array.isArray(value)) invalid('The career path must be a list.', { career: 'invalid' });
+  if (value.length > CAREER_MAX_ENTRIES) invalid(`Add at most ${CAREER_MAX_ENTRIES} steps to your career path.`, { career: 'too_many' });
+  const thisYear = clock.now().getFullYear();
+  const entries = value.map((raw: Partial<CareerEntry>, i): CareerEntry => {
+    const field = `career.${i}`;
+    if (!raw || !CAREER_KINDS.includes(raw.kind as CareerEntry['kind'])) invalid('Choose work or study for each step.', { [`${field}.kind`]: 'required' });
+    const start = requireInt(raw.start_year, `${field}.start_year`, 'Start year', CAREER_EARLIEST_YEAR, thisYear);
+    const end = raw.end_year === null || raw.end_year === undefined ? null : requireInt(raw.end_year, `${field}.end_year`, 'End year', start, thisYear);
+    return {
+      kind: raw.kind as CareerEntry['kind'],
+      title: requireText(raw.title, `${field}.title`, 'Role or programme', 2, 80),
+      organisation: requireText(raw.organisation, `${field}.organisation`, 'Organisation', 2, 80),
+      start_year: start,
+      end_year: end,
+      summary: typeof raw.summary === 'string' ? requireText(raw.summary, `${field}.summary`, 'Summary', 0, 300) : '',
+    };
+  });
+  return sortCareer(entries);
+}
+
+/** The first step on a new mentor's path: what they do now, since they graduated. */
+function startingCareer(role: string, organisation: string, graduationYear: number): CareerEntry[] {
+  const kind = /\b(student|ms|msc|mba|phd|master)/i.test(role) ? 'STUDY' : 'WORK';
+  return [{ kind, title: role, organisation, start_year: graduationYear, end_year: null, summary: '' }];
 }
 
 function newUser(d: Db, role: 'STUDENT' | 'MENTOR', name: string, email: string, password: string): UserRow {
@@ -400,6 +437,150 @@ function feedbackInsight(d: Db, period?: InsightsPeriod) {
   };
 }
 
+// ---- Performance bands (admin insights) ------------------------------------------
+// Thresholds come from src/lib/health.ts, which the insights page also uses for its
+// colours and legend. Only counts and ratings are read, never message or note content (D-12).
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function ratingOf(ratings: number[], min: number): RatingSummary {
+  const average = ratings.length >= min ? round1(ratings.reduce((a, b) => a + b, 0) / ratings.length) : null;
+  return { count: ratings.length, average, min_count: min };
+}
+
+function median(values: number[]): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return round1(sorted.length % 2 ? (sorted[mid] as number) : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2);
+}
+
+function ratingFact(rating: RatingSummary): string {
+  if (rating.average !== null) return `Average rating ${rating.average.toFixed(1)} from ${count(rating.count, 'rating')}`;
+  if (rating.count) return `${count(rating.count, 'rating')} so far, too few for an average`;
+  return 'No ratings yet';
+}
+
+function mentorBand(rating: RatingSummary, answered: number, resolved: number): { band: PerformanceBand; reasons: string[] } {
+  const hasRating = rating.average !== null;
+  const hasReplies = resolved >= HEALTH.minEvidence;
+  const lowRating = hasRating && (rating.average as number) < HEALTH.rating.low;
+  const lowReplies = hasReplies && answered / resolved < HEALTH.replyRate.low;
+  const rated = ratingFact(rating);
+  const replied = resolved ? `Answered ${answered} of ${count(resolved, 'request')} before expiry` : 'No requests answered or expired yet';
+  // The fact that decided the band comes first.
+  const reasons = lowReplies && !lowRating ? [replied, rated] : [rated, replied];
+  if (!hasRating && !hasReplies) return { band: 'NEW', reasons };
+  if (lowRating || lowReplies) return { band: 'LOW', reasons };
+  const high =
+    hasRating && (rating.average as number) >= HEALTH.rating.good && (!hasReplies || answered / resolved >= HEALTH.replyRate.good);
+  return { band: high ? 'HIGH' : 'STEADY', reasons };
+}
+
+function studentBand(rating: RatingSummary, completed: number, missed: number): { band: PerformanceBand; reasons: string[] } {
+  const held = completed + missed;
+  const hasRating = rating.average !== null;
+  const hasSessions = held >= HEALTH.minEvidence;
+  const attendance = held ? completed / held : 0;
+  const lowAttendance = hasSessions && attendance < HEALTH.attendance.low;
+  const lowRating = hasRating && (rating.average as number) < HEALTH.rating.low;
+  const attended = held ? `Attended ${completed} of ${count(held, 'agreed session')}` : 'No agreed sessions due yet';
+  const rated = ratingFact(rating);
+  const reasons = lowRating && !lowAttendance ? [rated, attended] : [attended, rated];
+  if (!hasSessions && !hasRating) return { band: 'NEW', reasons };
+  if (lowAttendance || lowRating) return { band: 'LOW', reasons };
+  const strongRating = hasRating && (rating.average as number) >= HEALTH.rating.good;
+  const high =
+    hasSessions &&
+    attendance >= HEALTH.attendance.good &&
+    (!hasRating || strongRating) &&
+    (held >= HEALTH.highSessions || strongRating);
+  return { band: high ? 'HIGH' : 'STEADY', reasons };
+}
+
+const BAND_ORDER: Record<PerformanceBand, number> = { HIGH: 0, LOW: 1, STEADY: 2, NEW: 3 };
+
+function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
+  const start = periodStart(period);
+  const min = d.settings.rating_min_count;
+  const mentorshipById = new Map(d.mentorships.map((m) => [m.id, m]));
+  const sessionById = new Map(d.sessions.map((s) => [s.id, s]));
+  // Agreed sessions that were due in the period and either happened or were missed.
+  const due = d.sessions.filter((s) => s.scheduled_at >= start && (s.status === 'COMPLETED' || s.status === 'MISSED'));
+  const feedback = d.feedback.filter((f) => f.created_at >= start);
+  const counted = (u: UserRow) => u.verification_status === 'VERIFIED' && u.account_status !== 'DEACTIVATED';
+
+  const sessionsOf = (userId: number, side: 'mentor_id' | 'student_id') =>
+    due.filter((s) => mentorshipById.get(s.mentorship_id)?.[side] === userId);
+  /** Ratings the other participant gave on this user's sessions. */
+  const ratingsOf = (userId: number, side: 'mentor_id' | 'student_id') =>
+    feedback
+      .filter((f) => {
+        const session = sessionById.get(f.session_id);
+        return f.given_by !== userId && session !== undefined && mentorshipById.get(session.mentorship_id)?.[side] === userId;
+      })
+      .map((f) => f.rating);
+
+  const mentors = d.users
+    .filter((u) => u.role === 'MENTOR' && counted(u))
+    .map((u): MentorPerformanceRow => {
+      const received = d.requests.filter((r) => r.mentor_id === u.id && r.created_at >= start);
+      const answered = received.filter((r) => (r.status === 'ACCEPTED' || r.status === 'DECLINED') && r.decided_at);
+      const expired = received.filter((r) => r.status === 'EXPIRED').length;
+      const resolved = answered.length + expired;
+      const sessions = sessionsOf(u.id, 'mentor_id');
+      const rating = ratingOf(ratingsOf(u.id, 'mentor_id'), min);
+      return {
+        mentor: person(d, u.id),
+        ...mentorBand(rating, answered.length, resolved),
+        rating,
+        requests_received: received.length,
+        requests_answered: answered.length,
+        requests_expired: expired,
+        reply_rate: resolved ? answered.length / resolved : null,
+        median_reply_days: median(answered.map((r) => daysBetween(r.created_at, r.decided_at as string))),
+        sessions_completed: sessions.filter((s) => s.status === 'COMPLETED').length,
+        sessions_missed: sessions.filter((s) => s.status === 'MISSED').length,
+      };
+    })
+    .sort(
+      (a, b) =>
+        BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
+        (b.rating.average ?? 0) - (a.rating.average ?? 0) ||
+        (b.reply_rate ?? 0) - (a.reply_rate ?? 0) ||
+        a.mentor.name.localeCompare(b.mentor.name),
+    );
+
+  const verifiedStudents = d.users.filter((u) => u.role === 'STUDENT' && counted(u));
+  const withMentorship = verifiedStudents.filter((u) => d.mentorships.some((m) => m.student_id === u.id));
+  const students = withMentorship
+    .map((u): StudentPerformanceRow => {
+      const sessions = sessionsOf(u.id, 'student_id');
+      const completed = sessions.filter((s) => s.status === 'COMPLETED');
+      const missed = sessions.length - completed.length;
+      const rating = ratingOf(ratingsOf(u.id, 'student_id'), min);
+      return {
+        student: person(d, u.id),
+        ...studentBand(rating, completed.length, missed),
+        sessions_completed: completed.length,
+        sessions_missed: missed,
+        attendance: sessions.length ? completed.length / sessions.length : null,
+        rating,
+        feedback_given: completed.filter((s) => d.feedback.some((f) => f.session_id === s.id && f.given_by === u.id)).length,
+      };
+    })
+    .sort(
+      (a, b) =>
+        BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
+        (b.attendance ?? 0) - (a.attendance ?? 0) ||
+        b.sessions_completed - a.sessions_completed ||
+        a.student.name.localeCompare(b.student.name),
+    );
+
+  return { mentors, students, students_without_mentorship: verifiedStudents.length - withMentorship.length };
+}
+
 // ---- The mock API -----------------------------------------------------------------
 
 export const mockApi: Api = {
@@ -436,6 +617,7 @@ export const mockApi: Api = {
         current_role: role,
         organisation: org,
         experience,
+        career: startingCareer(role, org, year),
         modes_offered: input.modes_offered,
         capacity: d.settings.default_capacity,
         accepting_requests: true,
@@ -580,6 +762,7 @@ export const mockApi: Api = {
       p.current_role = requireText(input.current_role, 'current_role', 'Current role', 2, 80);
       p.organisation = requireText(input.organisation, 'organisation', 'Organisation', 2, 80);
       p.experience = requireText(input.experience, 'experience', 'Experience', 20, 1000);
+      if (input.career !== undefined) p.career = validateCareer(input.career);
       if (!MODES_OFFERED.includes(input.modes_offered)) invalid('Choose what you can offer.', { modes_offered: 'required' });
       p.modes_offered = input.modes_offered;
       p.tag_ids = validateTagIds(d, input.tag_ids);
@@ -645,7 +828,8 @@ export const mockApi: Api = {
         if (params.mode && p.modes_offered !== 'BOTH' && p.modes_offered !== params.mode) return false;
         if (words.length) {
           const tagNames = p.tag_ids.map((id) => d.tags.find((t) => t.id === id)?.name ?? '');
-          const haystack = [u.name, p.current_role, p.organisation, p.experience, ...tagNames].join(' ').toLowerCase();
+          const career = p.career.flatMap((c) => [c.title, c.organisation]);
+          const haystack = [u.name, p.current_role, p.organisation, p.experience, ...career, ...tagNames].join(' ').toLowerCase();
           if (!words.every((w) => haystack.includes(w))) return false;
         }
         return true;
@@ -685,6 +869,7 @@ export const mockApi: Api = {
       return {
         ...mentorCard(d, mentorId, viewer),
         experience: p.experience,
+        career: sortCareer(p.career),
         rating: ratingSummary(d, mentorId),
         median_reply_days: medianReplyDays(d, mentorId),
         request_eligibility:
@@ -1345,6 +1530,7 @@ export const mockApi: Api = {
   getResponseTimes: (params) => handle((d) => adminOnly(d, () => responseTimes(d, params?.period))),
   getUnmetDemand: () => handle((d) => adminOnly(d, () => unmetDemand(d))),
   getFeedbackInsights: (params) => handle((d) => adminOnly(d, () => feedbackInsight(d, params?.period))),
+  getPerformance: (params) => handle((d) => adminOnly(d, () => performance(d, params?.period))),
 
   exportInsightsCsv: (params) =>
     handle((d) => {
@@ -1353,6 +1539,7 @@ export const mockApi: Api = {
       const load = mentorLoad(d);
       const times = responseTimes(d, params?.period);
       const fb = feedbackInsight(d, params?.period);
+      const perf = performance(d, params?.period);
       const lines: (string | number)[][] = [
         ['section', 'metric', 'value'],
         ['funnel', 'requests sent', f.requests],
@@ -1367,6 +1554,8 @@ export const mockApi: Api = {
         ['activity', 'stale mentorships', load.stale_mentorships],
         ...load.rows.map((r) => ['mentor load', r.mentor.name, `${r.places_used}/${r.capacity}`]),
         ...unmetDemand(d).map((u) => ['unmet demand', u.tag.name, u.students]),
+        ...perf.mentors.map((r) => ['mentor performance', r.mentor.name, r.band]),
+        ...perf.students.map((r) => ['student performance', r.student.name, r.band]),
       ];
       return lines.map((row) => row.map(csvEscape).join(',')).join('\n');
     }),

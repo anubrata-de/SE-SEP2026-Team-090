@@ -317,3 +317,107 @@ describe('request rules', () => {
     expect((await api.getMentor(idOf(MEERA))).rating).toMatchObject({ count: 7, average: 4.6 });
   });
 });
+
+describe('mentor career path', () => {
+  const profileInput = async () => {
+    const p = await api.getMentorProfile();
+    return {
+      graduation_year: p.graduation_year,
+      current_role: p.current_role,
+      organisation: p.organisation,
+      experience: p.experience,
+      modes_offered: p.modes_offered,
+      tag_ids: [...p.pathways, ...p.domains, ...p.skills].map((t) => t.id),
+    };
+  };
+  const step = { kind: 'WORK' as const, title: 'Analyst', organisation: 'Bank', start_year: 2024, end_year: null, summary: '' };
+
+  it('saves the path newest first and shows it to students', async () => {
+    await as(MEERA);
+    const saved = await api.updateMentorProfile({
+      ...(await profileInput()),
+      career: [
+        { kind: 'STUDY', title: 'MS Data Science', organisation: 'University in Germany', start_year: 2023, end_year: 2025, summary: '' },
+        { kind: 'WORK', title: 'Machine learning engineer', organisation: 'Health-tech company', start_year: 2025, end_year: null, summary: 'Models in production.' },
+      ],
+    });
+    expect(saved.career.map((c) => c.title)).toEqual(['Machine learning engineer', 'MS Data Science']);
+    await as(AARAV);
+    expect((await api.getMentor(idOf(MEERA))).career.map((c) => c.title)).toEqual(['Machine learning engineer', 'MS Data Science']);
+  });
+
+  it('keeps the path when the field is left out', async () => {
+    await as(MEERA);
+    const before = (await api.getMentorProfile()).career;
+    expect(before.length).toBeGreaterThan(1);
+    expect((await api.updateMentorProfile(await profileInput())).career).toEqual(before);
+  });
+
+  it('refuses an end year before the start, and more than 8 steps', async () => {
+    await as(MEERA);
+    const input = await profileInput();
+    await expectApiError(api.updateMentorProfile({ ...input, career: [{ ...step, start_year: 2024, end_year: 2022 }] }), 400, 'VALIDATION');
+    await expectApiError(api.updateMentorProfile({ ...input, career: Array.from({ length: 9 }, () => step) }), 400, 'VALIDATION');
+  });
+
+  it('starts a new mentor with their current role', async () => {
+    await api.applyAsMentor({
+      name: 'Test Mentor', email: 'test.mentor@example.com', password: DEMO_PASSWORD, graduation_year: 2024,
+      current_role: 'MS Statistics student', organisation: 'University in India',
+      experience: 'Happy to talk about statistics programmes in India.', modes_offered: 'BOTH', confirms_graduate: true,
+    });
+    await as('test.mentor@example.com');
+    expect((await api.getMentorProfile()).career).toEqual([
+      { kind: 'STUDY', title: 'MS Statistics student', organisation: 'University in India', start_year: 2024, end_year: null, summary: '' },
+    ]);
+  });
+});
+
+describe('admin performance insights', () => {
+  const ORDER = { HIGH: 0, LOW: 1, STEADY: 2, NEW: 3 } as const;
+
+  it('bands mentors on ratings and replies, highlighted bands first', async () => {
+    await as(ADMIN);
+    const { mentors } = await api.getPerformance();
+    const row = (name: string) => mentors.find((r) => r.mentor.name === name);
+    expect(row('Meera Iyer')).toMatchObject({ band: 'HIGH', rating: { count: 7, average: 4.6 }, reply_rate: 1 });
+    expect(row('Priya Sharma')).toMatchObject({ band: 'LOW', requests_answered: 0, requests_expired: 2, reply_rate: 0 });
+    expect(row('Sana Kapoor')).toMatchObject({ band: 'NEW', rating: { count: 2, average: null } });
+    expect(mentors.some((r) => r.band === 'LOW' && r.rating.average !== null && r.rating.average < 3.5)).toBe(true);
+    const order = mentors.map((r) => ORDER[r.band]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('bands students on attendance and mentor ratings', async () => {
+    await as(ADMIN);
+    const { students } = await api.getPerformance();
+    // Rohan's mentee held one session and missed one.
+    expect(students.find((r) => r.sessions_completed === 1 && r.sessions_missed === 1)).toMatchObject({ band: 'LOW', attendance: 0.5 });
+    expect(students.find((r) => r.student.name === 'Aarav Sen')).toMatchObject({ band: 'NEW', sessions_completed: 1, feedback_given: 0 });
+    const high = students.filter((r) => r.band === 'HIGH');
+    expect(high.length).toBeGreaterThan(0);
+    expect(high.every((r) => r.attendance === 1)).toBe(true);
+  });
+
+  it('narrows to the period', async () => {
+    await as(ADMIN);
+    const all = (await api.getPerformance({ period: 'all' })).mentors.find((r) => r.mentor.name === 'Meera Iyer');
+    const recent = (await api.getPerformance({ period: '30d' })).mentors.find((r) => r.mentor.name === 'Meera Iyer');
+    expect(recent!.rating.count).toBeLessThan(all!.rating.count);
+  });
+
+  it('is admin-only and carries no message, note or feedback text (D-12, R7)', async () => {
+    await as(AARAV);
+    await expectApiError(api.getPerformance(), 403, 'FORBIDDEN');
+    await as(ADMIN);
+    const json = JSON.stringify(await api.getPerformance());
+    const db = getDb();
+    for (const m of db.messages) expect(json).not.toContain(m.body);
+    for (const s of db.sessions) {
+      expect(json).not.toContain(s.agenda);
+      if (s.shared_notes) expect(json).not.toContain(s.shared_notes);
+    }
+    for (const f of db.feedback) if (f.comment) expect(json).not.toContain(f.comment);
+    expect(json).not.toContain('@');
+  });
+});

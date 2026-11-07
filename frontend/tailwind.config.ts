@@ -44,10 +44,12 @@ const config: Config = {
         success: {
           DEFAULT: 'hsl(var(--success))',
           soft: 'hsl(var(--success-soft))',
+          mark: 'hsl(var(--success-mark))',
         },
         warning: {
           DEFAULT: 'hsl(var(--warning))',
           soft: 'hsl(var(--warning-soft))',
+          mark: 'hsl(var(--warning-mark))',
         },
         muted: {
           DEFAULT: 'hsl(var(--muted))',

@@ -14,9 +14,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { HEALTH, HEALTH_LABEL, higherIsBetter, lowerIsBetter } from '@/lib/health';
 import { REQUEST_STATUS } from '@/lib/labels';
+import type { Tone } from '@/lib/tone';
 import { useTitle } from '@/lib/useTitle';
 import { REQUEST_STATUSES, type InsightsPeriod } from '@/types';
+import { PerformancePanel } from './PerformancePanel';
 
 const PERIODS: { value: InsightsPeriod; label: string }[] = [
   { value: '30d', label: 'Last 30 days' },
@@ -25,6 +28,9 @@ const PERIODS: { value: InsightsPeriod; label: string }[] = [
 ];
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+
+/** StatCard props for a judged number: its colour-key tone and the word for it. */
+const health = (tone: Tone | undefined) => (tone ? { tone, toneLabel: HEALTH_LABEL[tone] } : {});
 
 export function AdminInsightsPage() {
   useTitle('Insights');
@@ -93,18 +99,26 @@ export function AdminInsightsPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Requests sent" icon={Send} value={f ? f.requests : '–'} />
-        <StatCard label="Accepted" icon={Percent} value={f ? `${pct(f.accepted, f.requests)}%` : '–'} suffix={f ? `${f.accepted} requests` : undefined} />
+        <StatCard
+          label="Accepted"
+          icon={Percent}
+          value={f ? `${pct(f.accepted, f.requests)}%` : '–'}
+          suffix={f ? `${f.accepted} requests` : undefined}
+          {...health(f && f.requests ? higherIsBetter(f.accepted / f.requests, HEALTH.acceptance) : undefined)}
+        />
         <StatCard
           label="Median reply"
           icon={Clock}
           value={times.data?.median_days != null ? times.data.median_days.toFixed(1) : '–'}
           suffix={times.data?.median_days != null ? 'days' : undefined}
+          {...health(times.data?.median_days != null ? lowerIsBetter(times.data.median_days, HEALTH.replyDays) : undefined)}
         />
         <StatCard
           label="Average rating"
           icon={Star}
           value={feedback.data?.average != null ? feedback.data.average.toFixed(1) : '–'}
           suffix={feedback.data ? `from ${feedback.data.count} ratings` : undefined}
+          {...health(feedback.data?.average != null ? higherIsBetter(feedback.data.average, HEALTH.rating) : undefined)}
         />
       </div>
 
@@ -145,6 +159,8 @@ export function AdminInsightsPage() {
           </QueryView>
         </CardContent>
       </Card>
+
+      <PerformancePanel period={period} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

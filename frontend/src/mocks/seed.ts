@@ -1,5 +1,6 @@
 import type {
   AuditEntityType,
+  CareerEntry,
   DeclineReason,
   Mode,
   ModesOffered,
@@ -130,7 +131,16 @@ interface MentorSpec {
   capacity?: number;
   accepting?: boolean;
   tags?: string[];
+  /** Defaults to one current step: the role and organisation above, since graduating. */
+  career?: CareerEntry[];
 }
+
+const work = (title: string, organisation: string, start: number, end: number | null, summary = ''): CareerEntry => ({
+  kind: 'WORK', title, organisation, start_year: start, end_year: end, summary,
+});
+const study = (title: string, organisation: string, start: number, end: number | null, summary = ''): CareerEntry => ({
+  kind: 'STUDY', title, organisation, start_year: start, end_year: end, summary,
+});
 
 export function createSeed(): Db {
   const rand = mulberry32(90);
@@ -326,6 +336,9 @@ export function createSeed(): Db {
       current_role: spec.role,
       organisation: spec.org,
       experience: spec.experience,
+      career: spec.career ?? [
+        (/\b(student|ms|msc|phd)\b/i.test(spec.role) ? study : work)(spec.role, spec.org, spec.year, null),
+      ],
       modes_offered: spec.modes ?? 'BOTH',
       capacity: spec.capacity ?? 2,
       accepting_requests: spec.accepting ?? true,
@@ -339,51 +352,88 @@ export function createSeed(): Db {
     name: 'Meera Iyer', year: 2023, role: 'Machine learning engineer', org: 'Health-tech company',
     experience: "Did an MS in Data Science in Germany after the BS, then moved into ML engineering. Happy to talk through shortlisting universities, statements of purpose and whether to work first.",
     capacity: 2, tags: ['Higher studies', 'Job', 'Data science', 'Statistics', 'Machine learning', 'University applications', 'Interview prep'],
+    career: [
+      work('Machine learning engineer', 'Health-tech company', 2025, null, 'Build and monitor models that flag at-risk patients for follow-up.'),
+      study('MS Data Science', 'University in Germany', 2023, 2025, 'Thesis on forecasting hospital demand. Worked part-time as a research assistant.'),
+      work('Data science intern', 'Analytics startup', 2022, 2023, 'Final-year internship alongside the BS.'),
+    ],
   });
   const rohan = addMentor({
     name: 'Rohan Das', year: 2023, role: 'MSc Statistics student', org: 'University in India',
     experience: 'Worked a year as an analyst before starting an MSc in Statistics. Can help with entrance exams, research interests and funding in India.',
     modes: 'ONGOING', capacity: 2, tags: ['Higher studies', 'Research', 'Data science', 'Statistics', 'Python'],
+    career: [
+      study('MSc Statistics', 'University in India', 2024, null, 'Second year, focusing on survey methods.'),
+      work('Data analyst', 'Market research firm', 2023, 2024, 'Cleaned and analysed consumer survey data before going back to study.'),
+    ],
   });
   const kavya = addMentor({
     name: 'Kavya Nair', year: 2024, role: 'Data analyst', org: 'E-commerce company',
     experience: 'Got my first analyst role in the final term of the BS. I can help with SQL interview rounds, case questions and building a portfolio.',
     capacity: 3, tags: ['Job', 'Analytics', 'Data science', 'SQL', 'Interview prep', 'Data visualization', 'Resume review'],
+    career: [
+      work('Data analyst', 'E-commerce company', 2024, null, 'Own the weekly sales and returns dashboards for two categories.'),
+      work('Analytics intern', 'Retail startup', 2023, 2024, 'Got the offer from this internship in the final term of the BS.'),
+    ],
   });
   const sana = addMentor({
     name: 'Sana Kapoor', year: 2024, role: 'MS Data Science student', org: 'University in Germany',
     experience: "Worked a year as a data analyst before applying for a master's. Happy to talk through shortlisting universities, funding, and whether to work first.",
     capacity: 2, tags: ['Higher studies', 'Job', 'Data science', 'Statistics', 'Machine learning', 'University applications'],
+    career: [
+      study('MS Data Science', 'University in Germany', 2025, null),
+      work('Data analyst', 'Logistics company', 2024, 2025, 'Worked a year to save for the master\'s and decide on a specialisation.'),
+    ],
   });
   const ananya = addMentor({
     name: 'Ananya Pillai', year: 2025, role: 'Research assistant', org: 'University research lab',
     experience: 'Joined a research lab straight after the BS. Can help with approaching professors, reading papers and writing a research statement.',
     capacity: 3, tags: ['Research', 'Data science', 'AI research', 'Machine learning', 'Research writing', 'Deep learning'],
+    career: [
+      work('Research assistant', 'University research lab', 2025, null, 'Machine learning for low-resource languages. Co-author on one workshop paper.'),
+    ],
   });
   const vikram = addMentor({
     name: 'Vikram Rao', year: 2024, role: 'Data engineer', org: 'E-commerce company',
     experience: 'Data engineer working on pipelines and warehousing. Can help with backend and data engineering interviews, and system design basics.',
     capacity: 4, tags: ['Job', 'Higher studies', 'Software engineering', 'Data science', 'Python', 'SQL', 'System design'],
+    career: [
+      work('Data engineer', 'E-commerce company', 2025, null, 'Batch and streaming pipelines for the orders warehouse.'),
+      work('Junior backend developer', 'SaaS company', 2024, 2025),
+    ],
   });
   const sneha = addMentor({
     name: 'Sneha Kulkarni', year: 2023, role: 'PhD student, statistics', org: 'University in the US',
     experience: 'PhD applications, GRE and choosing advisors. Taking a break from new mentees this term.',
     modes: 'ONGOING', capacity: 2, accepting: false, tags: ['Research', 'Higher studies', 'Statistics', 'Research writing'],
+    career: [
+      study('PhD, Statistics', 'University in the US', 2024, null),
+      work('Research intern', 'Public health institute', 2023, 2024),
+    ],
   });
   const imran = addMentor({
     name: 'Imran Qureshi', year: 2025, role: 'MS Computer Science student', org: 'University in Canada',
     experience: 'Applied to MS programmes in Canada and the US in my final term. Happy to review shortlists and timelines.',
     capacity: 2, tags: ['Higher studies', 'Software engineering', 'System design', 'University applications'],
+    career: [study('MS Computer Science', 'University in Canada', 2025, null, 'Distributed systems track.')],
   });
   const arjun = addMentor({
     name: 'Arjun Menon', year: 2022, role: 'Co-founder', org: 'Ed-tech startup',
     experience: 'Started a small ed-tech company with two batchmates. I can talk about validating ideas and early hiring, less so about funding.',
     modes: 'ONE_OFF', capacity: 2, tags: ['Startup', 'Entrepreneurship', 'Fundraising'],
+    career: [
+      work('Co-founder', 'Ed-tech startup', 2023, null, 'Practice tests for school students. Team of six.'),
+      work('Product analyst', 'Ed-tech company', 2022, 2023),
+    ],
   });
   const priya = addMentor({
     name: 'Priya Sharma', year: 2023, role: 'Business analyst', org: 'Consulting firm',
     experience: 'Business analyst in consulting. Can help with case interviews and moving from analytics into consulting.',
     capacity: 2, tags: ['Job', 'Analytics', 'SQL', 'Interview prep'],
+    career: [
+      work('Business analyst', 'Consulting firm', 2024, null),
+      work('Data analyst', 'Insurance company', 2023, 2024),
+    ],
   });
   const nikhil = addMentor({
     name: 'Nikhil Joshi', year: 2024, role: 'Research fellow', org: 'Public policy lab',
@@ -782,6 +832,10 @@ export function createSeed(): Db {
   addRequest({ student: g5, mentor: kavya, decision: 'Job', mode: 'ONE_OFF', status: 'WITHDRAWN', createdDaysAgo: 13, decidedAfterDays: 1 });
   addRequest({ student: yash, mentor: priya, decision: 'Job', mode: 'ONE_OFF', status: 'CANCELLED', createdDaysAgo: 12, decidedAfterDays: 3 });
   addRequest({ student: om, mentor: vikram, decision: 'Job', mode: 'ONGOING', status: 'DECLINED', createdDaysAgo: 8, decidedAfterDays: 0.4, decline: { reason: 'NOT_A_FIT' } });
+
+  // Two more low ratings for gm2 (3 in all, average 2.0), so admin insights show a mentor
+  // flagged on ratings. Added last so the random draws above stay the same.
+  pastMentorship(gm2, g16, 'ONGOING', 'COMPLETED', 80, [2, 3], false);
 
   // ---- Reports (no message content attached, D-12) -------------------------
   const addReport = (reporter: number, reported: number, mentorship: number | null, reason: string, createdDaysAgo: number, resolved?: { action: 'NONE' | 'WARNING' | 'SUSPENSION'; daysAgo: number }) => {

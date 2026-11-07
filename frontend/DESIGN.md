@@ -80,6 +80,25 @@ These come from PRODUCT.md §3 and §4. If a screen can't show one of these, the
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+## Colour key
+
+Every status, stat and marker uses one of five tones, so a colour means the same thing on every page. The tones live in `src/lib/tone.ts` and each status's tone in `src/lib/labels.ts`.
+
+| Tone | Means | Examples |
+|---|---|---|
+| Green | Working: agreed, active, verified, on track | ACTIVE mentorship, SCHEDULED session, VERIFIED, mentor has room, High band |
+| Blue | Waiting for a reply | PENDING request, PROPOSED session you sent, Steady band |
+| Amber | On hold or needs attention | PAUSED, Full, a proposal waiting for *you*, request expiring within 2 days, pending verification, Watch |
+| Red | Refused or failed | DECLINED, REJECTED, MISSED, SUSPENDED, Needs support band |
+| Grey | Finished or no longer relevant | COMPLETED, ENDED, WITHDRAWN, CANCELLED, Not enough data |
+
+Rules:
+
+- **Colour is never the only signal.** Badges carry their label, stat cards carry a word ("On track", "Watch", "Needs attention"), and calendar markers have a legend and full text for screen readers.
+- **A card that stands for one record** (request, mentorship, session) gets a 4px left edge in its tone.
+- **Stat cards get a tone only when the number is judged**: a limit reached, a reply due, or an admin metric against the thresholds in `src/lib/health.ts`. Plain counts stay uncoloured.
+- **Dots and edges use the `-mark` shades** (`success-mark`, `warning-mark`), which keep at least 3:1 contrast on white. Text uses the darker `success` and `warning` tokens.
+
 ## Mock API layer
 
 <!-- coderabbit-ai-generated:v1 -->

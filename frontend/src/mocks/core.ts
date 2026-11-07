@@ -17,6 +17,7 @@ import type {
   Tag,
   TagGroups,
 } from '@/types';
+import { sortCareer } from '@/lib/career';
 import { addDays, clock, daysBetween } from './clock';
 import {
   clearPersisted,
@@ -352,6 +353,7 @@ export function mentorProfileView(d: Db, userId: number): MentorProfile {
     current_role: p.current_role,
     organisation: p.organisation,
     experience: p.experience,
+    career: sortCareer(p.career),
     modes_offered: p.modes_offered,
     capacity: p.capacity,
     accepting_requests: p.accepting_requests,

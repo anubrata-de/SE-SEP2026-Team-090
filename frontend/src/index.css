@@ -30,8 +30,11 @@
     --destructive-text: 3 72.2% 36.7%;
     --success: 159 76.9% 23.7%;
     --success-soft: 154 41.2% 93.3%;
+    /* Mid-tone marks for dots, edges and calendar markers: at least 3:1 against white. */
+    --success-mark: 161 94% 30%;
     --warning: 33 91.7% 28.2%;
     --warning-soft: 38 87.1% 93.9%;
+    --warning-mark: 32 95% 44%;
     --avatar: 217 37.1% 93.1%;
     --avatar-foreground: 214 21% 23.3%;
     --ink: 214 28.6% 11%;

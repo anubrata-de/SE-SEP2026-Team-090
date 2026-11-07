@@ -55,7 +55,7 @@ Each handler checks the caller's role (403 `FORBIDDEN`). Pending and rejected us
 ### Saved data
 
 - The database is stored under the local-storage key `mentor-connect.mock-db`.
-- `DB_VERSION` in [db.ts](db.ts) is `1`. Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
+- `DB_VERSION` in [db.ts](db.ts) is `2` (raised for the mentor career path). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
 - **Reset demo data**, in the page footer in mock mode, calls `resetDb()`. It clears the saved copy, rebuilds the seed, empties the query cache and opens the log-in page. From the browser console, `localStorage.removeItem('mentor-connect.mock-db')` followed by a reload does the same.
 - If local storage isn't available (a private window, or the quota is full), the mock runs in memory and starts fresh on every reload.
 - Each tab loads its own copy when it opens and saves the whole database after every call, so two open tabs overwrite each other's changes. Use one tab.
@@ -156,7 +156,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
 | `register(input)` | `POST /auth/register` | Guest | Student sign-up. Checks name (2 to 80), an IITM student email (`@ds.study.iitm.ac.in` or `@study.iitm.ac.in`), a password of 8 or more, level and expected graduation. Creates a PENDING student with an empty profile and logs them in |
-| `applyAsMentor(input)` | `POST /auth/mentor-applications` | Guest | Mentor application. Any valid email; `confirms_graduate` must be true (D-10); graduation year from 2021 to this year; role and organisation 2 to 80; experience 20 to 1000; modes offered. Starts at the default capacity, accepting requests, and logs in as PENDING |
+| `applyAsMentor(input)` | `POST /auth/mentor-applications` | Guest | Mentor application. Any valid email; `confirms_graduate` must be true (D-10); graduation year from 2021 to this year; role and organisation 2 to 80; experience 20 to 1000; modes offered. Starts at the default capacity, accepting requests, with a career path of one current step (the role and organisation, since the graduation year; a role naming a student, MS, MSc or PhD counts as study), and logs in as PENDING |
 | `login(input)` | `POST /auth/login` | Guest | Email is not case-sensitive. Suspended and deactivated accounts get 403 |
 | `logout()` | `POST /auth/logout` | Anyone | |
 | `getMe()` | `GET /me` | Logged in | The only response that contains an email (R7). `can_resubmit` turns true once a rejected user saves a profile change |
@@ -173,8 +173,8 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 |---|---|---|---|
 | `getStudentProfile()` | `GET /me/student-profile` | Student | Tags come grouped into `pathways`, `domains` and `skills` |
 | `updateStudentProfile(input)` | `PUT /me/student-profile` | Student | Level, expected graduation, summary (cut to 600) and tag ids (active tags only; duplicates dropped). Counts as a profile edit |
-| `getMentorProfile()` | `GET /me/mentor-profile` | Mentor | Includes `capacity`, `places_used` and `accepting_requests` |
-| `updateMentorProfile(input)` | `PUT /me/mentor-profile` | Mentor | The application's checks, plus tag ids. Counts as a profile edit |
+| `getMentorProfile()` | `GET /me/mentor-profile` | Mentor | Includes `capacity`, `places_used`, `accepting_requests` and `career` |
+| `updateMentorProfile(input)` | `PUT /me/mentor-profile` | Mentor | The application's checks, plus tag ids and an optional `career`. Counts as a profile edit. See [Career path](#career-path) |
 | `updateAvailability(input)` | `PATCH /me/mentor-profile/availability` | Mentor | `capacity` from 1 to `max_capacity`, and `accepting_requests`. Capacity may go below the places in use: existing mentorships carry on and the mentor shows as full. Not a profile edit |
 | `getStudent(id)` | `GET /students/{id}` | Mentor, admin | A mentor sees only students who sent them a request or share a mentorship with them (403 otherwise). No email |
 | `listTags(params)` | `GET /tags` | Logged in | Active tags sorted by name, filtered by `type` |
@@ -184,16 +184,20 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
 | `listMentors(params)` | `GET /mentors` | Student, admin, mentor | See below |
-| `getMentor(id)` | `GET /mentors/{id}` | Student, admin | The card plus `experience`, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
+| `getMentor(id)` | `GET /mentors/{id}` | Student, admin | The card plus `experience`, `career`, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
 | `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 3 mentors who are accepting requests, have a free place and share at least one tag with the student. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a `score` and up to 4 `reasons` |
 
 `listMentors` details:
 
 - **Who appears:** only mentors who are verified, active and not hidden (R5). Mentors who are full or not accepting still appear, labelled through `availability`. A mentor calling it doesn't see themselves; mentors may call it at all only so they can refer a student (gap 1 in [frontend/README.md](../../README.md#notes-for-the-backend)).
-- **Filters:** `q` (every word must appear in the name, role, organisation, experience or tag names); `pathway`, `domain` and `skill` (tag ids); `mode` (mentors who offer both match either mode).
+- **Filters:** `q` (every word must appear in the name, role, organisation, experience, career titles and organisations, or tag names); `pathway`, `domain` and `skill` (tag ids); `mode` (mentors who offer both match either mode).
 - **Sort:** `best` (default) lists open mentors, then full, then not accepting, then by match score and name. `free` puts most free places first. `recent` puts the most recent graduates first.
 - **Pages:** 9 per page by default, at most 100.
 - **Relationship:** for a student, each card's `relationship` is a pending request, a mentorship or a cooldown end date, or `null`.
+
+#### Career path
+
+A mentor's `career` is a list of steps shown as a timeline on their profile, newest first. Each step has `kind` (`WORK` or `STUDY`), `title` (2 to 80), `organisation` (2 to 80), `start_year` (2015 to this year), `end_year` (null while current, otherwise from the start year to this year) and `summary` (0 to 300). `updateMentorProfile` replaces the whole list when `career` is given and leaves it alone when it's left out. More than 8 steps, or any invalid step, returns 400 `VALIDATION` with the field named, such as `career.0.end_year`. The list is stored and returned sorted: current steps first, then by end year, then by start year (`sortCareer` in [../lib/career.ts](../lib/career.ts)). The BS graduation isn't a step; the profile page adds it from `graduation_year`.
 
 The match score is 3 for each shared pathway, 2 for each shared domain and 1 for each shared skill, worked out from the current profiles on every call (US-10).
 
@@ -299,7 +303,14 @@ Every admin function returns 403 for any other role. The admin mentorship functi
 | `getResponseTimes(params)` | `GET /admin/insights/response-times` | Median days to accept or decline, and counts under 1 day, 1 to 3 days, 3 days or more, and expired with no reply |
 | `getUnmetDemand(params)` | `GET /admin/insights/unmet-demand` | Pathway and domain tags that verified students chose but where no mentor with that tag has a free place, with the student count. Ignores `period`; it is always the current state |
 | `getFeedbackInsights(params)` | `GET /admin/insights/feedback` | The number of ratings, the average and the count for each rating from 5 to 1, from both students and mentors |
-| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value` |
+| `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. See below |
+| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band |
+
+`getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../lib/health.ts](../lib/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
+
+- **Mentors:** `LOW` if students' average is under 3.5, or the mentor answered under 50% of requests before they expired (with at least 2 answered or expired). `HIGH` if the average is 4.5 or more and, once there are 2 or more, at least 80% were answered. `NEW` with neither an average nor 2 answered-or-expired requests. Otherwise `STEADY`.
+- **Students:** `LOW` if they attended under 75% of at least 2 due sessions, or mentors' average for their sessions is under 3.5. `HIGH` if attendance is 90% or more, any mentors' average is 4.5 or more, and there were 3 or more due sessions or such an average. `NEW` with fewer than 2 due sessions and no average. Otherwise `STEADY`. A missed session doesn't say who missed it, so it counts against the student's attendance and is shown, but not banded, for the mentor.
+- Rows come highlighted bands first (`HIGH`, then `LOW`), then `STEADY`, then `NEW`. `students_without_mentorship` counts the verified students left out.
 
 ### Notifications
 
@@ -363,10 +374,10 @@ The log-in page has buttons for the five demo accounts in [frontend/README.md](.
 |---|---|
 | Users | 91: 1 admin; 30 mentors (24 active and verified, 1 hidden, 1 deactivated, 3 pending, 1 rejected); 60 students (44 active and verified, 1 suspended, 14 pending, 1 rejected) |
 | Tags | 4 pathways, 10 domains (Blockchain is inactive), 12 skills |
-| Requests | 38: 7 pending, 18 accepted, 5 declined, 4 expired, 2 withdrawn, 2 cancelled |
-| Mentorships | 18: 9 active, 1 paused, 1 suspended, 6 completed, 1 ended |
-| Sessions | 27: 20 completed, 1 scheduled, 3 proposed, 1 declined, 1 missed, 1 cancelled |
-| Other | 7 messages, 31 feedback ratings, 4 reports (2 open), 10 notifications, 339 audit rows |
+| Requests | 39: 7 pending, 19 accepted, 5 declined, 4 expired, 2 withdrawn, 2 cancelled |
+| Mentorships | 19: 9 active, 1 paused, 1 suspended, 7 completed, 1 ended |
+| Sessions | 29: 22 completed, 1 scheduled, 3 proposed, 1 declined, 1 missed, 1 cancelled |
+| Other | 7 messages, 33 feedback ratings, 4 reports (2 open), 10 notifications, 349 audit rows |
 
 The people the demo story uses:
 
@@ -376,10 +387,11 @@ The people the demo story uses:
 | Neha Bose | Student (demo login) | Waiting for verification |
 | Diya Reddy | Student | Rejected |
 | Yash Mishra | Student | Suspended |
-| Meera Iyer | Mentor (demo login) | 1 of 2 places used, two requests waiting, a session to confirm, 7 student ratings averaging 4.6 |
+| Meera Iyer | Mentor (demo login) | 1 of 2 places used, two requests waiting, a session to confirm, 7 student ratings averaging 4.6, a three-step career path. Banded High |
 | Vikram Rao | Mentor | 2 of 4 places used; Aarav's one-off call, where the first proposal was declined |
 | Rohan Das | Mentor | Full (2 of 2), with one mentorship quiet for over 60 days (stale) |
-| Ananya Pillai | Mentor | Full (3 of 3), with ratings |
+| Ananya Pillai | Mentor | Full (3 of 3), with ratings. Banded High |
+| Priya Sharma | Mentor | Two requests expired without a reply, so she is banded Needs support |
 | Imran Qureshi | Mentor | 1 of 2 places used; the tests use him for a fresh one-off mentorship |
 | Sana Kapoor | Mentor | A paused mentorship and only 2 ratings, so her average is hidden |
 | Kunal Chopra | Mentor | A mentorship suspended while an admin reviews a report |
@@ -388,11 +400,13 @@ The people the demo story uses:
 | Kabir Shah, Riya Thomas, Harsh Mehta | Mentors | Waiting for verification |
 | Tarun Bhat | Mentor (demo login) | Rejected, so the edit-then-resubmit flow can be tried |
 
+The named mentors have career paths of one to three steps; everyone else has one current step. One generated mentor gets three low ratings (average 2.0), and Rohan's mentee missed one of two sessions, so the performance insight has a mentor and a student to flag. The extra ratings are added at the end of the seed so the random draws before them stay the same.
+
 The generated mentors leave out the Product management, Quantitative finance and Public policy domains on purpose, so the unmet-demand insight has rows to show.
 
 ## Tests
 
-`npm test` runs [api.test.ts](api.test.ts): 20 tests that call `mockApi` directly. Before each test, the clock and the database are reset.
+`npm test` runs [api.test.ts](api.test.ts): 28 tests that call `mockApi` directly. Before each test, the clock and the database are reset.
 
 | Group | Covers |
 |---|---|
@@ -402,6 +416,8 @@ The generated mentors leave out the Product management, Quantitative finance and
 | Verification retry (D-11) | Reject, edit, resubmit, for a student and for a mentor |
 | Admin privacy (R7, R9, D-12) | The admin mentorship view has only status and agreed-session count; no response carries another user's email |
 | Request rules | Pending limit (R1), question length (D-06), 30-day cooldown (D-03), capacity and another mentor's request (R3), expiry and accepting an expired request (D-02, R13), rating average hidden below 3 (D-07) |
+| Mentor career path | Saved and shown newest first; kept when left out; end before start and more than 8 steps refused; a new mentor starts with their current role |
+| Admin performance insights | Mentor and student bands on the seed, highlighted bands first, the period filter, admin-only, and no message, note, agenda or feedback text (D-12, R7) |
 
 To write a test, log in with `mockApi.login({ email, password: DEMO_PASSWORD })`, move time with `clock.advanceDays(n)`, and check failures by `status` and `code`, as the `expectApiError` helper does.
 

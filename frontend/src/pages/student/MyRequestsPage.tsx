@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { QueryView } from '@/components/QueryState';
-import { StatusBadge } from '@/components/StatusBadge';
+import { StatusBadge, statusTone } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -15,7 +15,9 @@ import { formatDay, inDays } from '@/lib/format';
 import { DECLINE_REASON_LABEL, MODE_SHORT } from '@/lib/labels';
 import { useAction } from '@/lib/query';
 import { RULES } from '@/lib/rules';
+import { toneEdge } from '@/lib/tone';
 import { useTitle } from '@/lib/useTitle';
+import { cn } from '@/lib/utils';
 import type { MentoringRequest, RequestStatus } from '@/types';
 
 const GROUPS: { value: string; label: string; statuses: RequestStatus[] | null }[] = [
@@ -100,7 +102,7 @@ function Outcome({ request }: { request: MentoringRequest }) {
 function RequestItem({ request }: { request: MentoringRequest }) {
   return (
     <li>
-      <Card className="flex flex-col gap-3 px-5 py-4 sm:px-6">
+      <Card className={cn('flex flex-col gap-3 px-5 py-4 sm:px-6', toneEdge(statusTone({ kind: 'request', status: request.status })))}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <PersonAvatar name={request.mentor.name} />

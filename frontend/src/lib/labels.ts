@@ -14,8 +14,10 @@ import type {
   TagType,
   VerificationStatus,
 } from '@/types';
+import type { Tone } from './tone';
 
-export type BadgeTone = 'default' | 'success' | 'warning' | 'destructive' | 'neutral';
+/** Status colours follow the colour key in src/lib/tone.ts. */
+export type BadgeTone = Tone;
 
 interface Display {
   label: string;
@@ -40,11 +42,11 @@ export const MENTORSHIP_STATUS: Record<MentorshipStatus, Display> = {
 };
 
 export const SESSION_STATUS: Record<SessionStatus, Display> = {
-  PROPOSED: { label: 'Proposed', tone: 'warning' },
+  PROPOSED: { label: 'Proposed', tone: 'default' },
   SCHEDULED: { label: 'Scheduled · agreed by both', tone: 'success' },
   DECLINED: { label: 'Declined', tone: 'destructive' },
   COMPLETED: { label: 'Completed', tone: 'neutral' },
-  MISSED: { label: 'Missed', tone: 'warning' },
+  MISSED: { label: 'Missed', tone: 'destructive' },
   CANCELLED: { label: 'Cancelled', tone: 'neutral' },
 };
 

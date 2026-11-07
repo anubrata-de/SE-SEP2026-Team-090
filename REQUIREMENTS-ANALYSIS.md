@@ -153,6 +153,16 @@ erDiagram
         int proposed_by FK
         datetime confirmed_at
     }
+    CAREER_STEP {
+        int id PK
+        int mentor_id FK
+        string kind "WORK or STUDY"
+        string title
+        string organisation
+        int start_year
+        int end_year "null while current"
+        text summary "up to 300; at most 8 steps per mentor"
+    }
     FEEDBACK {
         int id PK
         int session_id FK
@@ -205,6 +215,7 @@ erDiagram
 
     USER ||--o| STUDENT_PROFILE : has
     USER ||--o| MENTOR_PROFILE : has
+    MENTOR_PROFILE ||--o{ CAREER_STEP : "career path"
     USER ||--o{ PROFILE_TAG : "is tagged"
     TAG ||--o{ PROFILE_TAG : "tags"
     USER ||--o{ MENTORING_REQUEST : "sends or receives"
@@ -284,7 +295,7 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
 | GET, PUT | /me/student-profile | Student | Read or update own mentoring needs and tags | US-02 |
-| GET, PUT | /me/mentor-profile | Mentor | Read or update own mentor profile and tags | US-03 |
+| GET, PUT | /me/mentor-profile | Mentor | Read or update own mentor profile, tags and career path | US-03 |
 | PATCH | /me/mentor-profile/availability | Mentor | Set capacity and accepting-requests | US-08; D-04 |
 | GET | /students/{id} | Mentor (students who requested them, own mentees), admin | View a student profile, with limited fields for mentors | Permission matrix |
 | GET | /tags | Any logged-in user | List active tags by type | |
@@ -351,6 +362,7 @@ Both profile types persist `is_hidden` (default false). Admin hide/unhide action
 | GET | /admin/insights/response-times | Admin | Time from request to decision | US-11 |
 | GET | /admin/insights/unmet-demand | Admin | Pathways students ask about that no mentor covers | US-11 |
 | GET | /admin/insights/feedback | Admin | Rating distribution and averages | Course note |
+| GET | /admin/insights/performance | Admin | Mentors and students banded high, steady, needs support or not enough data, from ratings, replies and attendance; counts only | New; mentor UI review; D-07, D-12 |
 | GET | /admin/insights/export | Admin | Download insights as CSV | US-11 |
 | GET | /admin/audit-log | Admin | Read-only audit history, filtered by record and date | R11 |
 
@@ -361,4 +373,4 @@ Both profile types persist `is_hidden` (default false). Admin hide/unhide action
 | GET | /me/notifications | Any logged-in user | List own notifications | New |
 | POST | /me/notifications/{id}/read | Any logged-in user, own | Mark one as read | New |
 
-**What the "New" rows tell us:** 18 of the 54 capabilities above have no M1 user story behind them, mostly accounts, sessions, feedback, safety and notifications. They need stories in Jira before Sprint 1 planning on 8 Nov, or the M3 YAML won't be able to map them to user stories.
+**What the "New" rows tell us:** 19 of the 55 capabilities above have no M1 user story behind them, mostly accounts, sessions, feedback, safety and notifications. They need stories in Jira before Sprint 1 planning on 8 Nov, or the M3 YAML won't be able to map them to user stories.

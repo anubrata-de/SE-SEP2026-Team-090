@@ -23,6 +23,7 @@ import { daysUntil, formatDay } from '@/lib/format';
 import { DECLINE_REASON_LABEL, LEVEL_LABEL, MODE_LABEL } from '@/lib/labels';
 import { useAction } from '@/lib/query';
 import { RULES } from '@/lib/rules';
+import { toneEdge } from '@/lib/tone';
 import { useTitle } from '@/lib/useTitle';
 import type { MentoringRequest, MentorProfile } from '@/types';
 
@@ -43,7 +44,7 @@ function PendingCard({ request, profile }: { request: MentoringRequest; profile:
   });
 
   return (
-    <Card className="flex flex-col gap-4 px-5 py-5 sm:px-6">
+    <Card className={`flex flex-col gap-4 px-5 py-5 sm:px-6 ${toneEdge(days <= 2 ? 'warning' : 'default')}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <PersonAvatar name={request.student.name} />

@@ -3,13 +3,14 @@ import { Check, ExternalLink, NotebookPen, Star, X } from 'lucide-react';
 import { api } from '@/api';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { Spinner } from '@/components/QueryState';
-import { StatusBadge } from '@/components/StatusBadge';
+import { StatusBadge, statusTone } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate, formatDateTime, isPast } from '@/lib/format';
 import { useAction } from '@/lib/query';
+import { toneEdge } from '@/lib/tone';
 import { cn } from '@/lib/utils';
 import type { Mentorship, Session } from '@/types';
 
@@ -110,11 +111,13 @@ export function SessionItem({ session, mentorship, viewerId }: { session: Sessio
   const label =
     session.status === 'PROPOSED' ? (mine ? `Proposed · waiting for ${first}` : 'Proposed · waiting for you') : undefined;
   const faded = ['DECLINED', 'CANCELLED', 'MISSED'].includes(session.status);
+  // Amber when it's the viewer's move; otherwise the status colour.
+  const tone = session.status === 'PROPOSED' && !mine ? 'warning' : statusTone({ kind: 'session', status: session.status });
 
   return (
-    <Card className={cn('flex flex-col gap-3 px-5 py-4', faded && 'bg-background')}>
+    <Card className={cn('flex flex-col gap-3 px-5 py-4', toneEdge(tone), faded && 'bg-background')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge kind="session" status={session.status} label={label} />
+        <StatusBadge kind="session" status={session.status} label={label} tone={tone} />
         <span className="text-sm text-muted-foreground">{session.duration_min} min</span>
       </div>
       <span className={cn('text-[17px] font-semibold', faded && 'text-muted-foreground line-through decoration-1')}>

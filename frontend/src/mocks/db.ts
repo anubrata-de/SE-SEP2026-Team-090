@@ -2,6 +2,7 @@ import type {
   AccountStatus,
   AdminAction,
   AuditEntityType,
+  CareerEntry,
   DeclineReason,
   Mode,
   ModesOffered,
@@ -52,6 +53,8 @@ export interface MentorProfileRow {
   current_role: string;
   organisation: string;
   experience: string;
+  /** Stored newest first (see sortCareer in core.ts). */
+  career: CareerEntry[];
   modes_offered: ModesOffered;
   capacity: number;
   accepting_requests: boolean;
@@ -184,7 +187,7 @@ export interface Db {
   settings: Settings;
 }
 
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 const STORAGE_KEY = 'mentor-connect.mock-db';
 
 function storage(): Storage | null {

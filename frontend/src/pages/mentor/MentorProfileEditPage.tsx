@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { QueryView, Spinner } from '@/components/QueryState';
 import { TagPicker } from '@/components/TagPicker';
 import { CapacityPanel } from '@/components/mentors/CapacityPanel';
+import { CareerEditor } from '@/components/mentors/CareerEditor';
 import { AccountCard } from '@/components/profile/AccountCard';
 import { VerificationBanner } from '@/components/profile/VerificationBanner';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { MODES_OFFERED_LABEL } from '@/lib/labels';
 import { useAction } from '@/lib/query';
 import { useTitle } from '@/lib/useTitle';
-import { MODES_OFFERED, type MentorProfile, type ModesOffered, type Tag } from '@/types';
+import { MODES_OFFERED, type CareerEntry, type MentorProfile, type ModesOffered, type Tag } from '@/types';
 
 const THIS_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: THIS_YEAR - 2020 }, (_, i) => String(THIS_YEAR - i));
@@ -30,6 +31,7 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
   const [role, setRole] = useState(profile.current_role);
   const [org, setOrg] = useState(profile.organisation);
   const [experience, setExperience] = useState(profile.experience);
+  const [career, setCareer] = useState<CareerEntry[]>(profile.career);
   const [modes, setModes] = useState<ModesOffered>(profile.modes_offered);
   const [tagIds, setTagIds] = useState<number[]>([...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -41,6 +43,7 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
         current_role: role.trim(),
         organisation: org.trim(),
         experience: experience.trim(),
+        career,
         modes_offered: modes,
         tag_ids: tagIds,
       }),
@@ -97,6 +100,7 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
           <Field id="experience" label="How you can help" error={errors.experience} hint="Shown on your profile.">
             <Textarea rows={4} maxLength={1000} value={experience} onChange={(e) => setExperience(e.target.value)} />
           </Field>
+          <CareerEditor value={career} onChange={setCareer} />
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-semibold">What you offer</legend>
             <RadioGroup value={modes} onValueChange={(v) => setModes(v as ModesOffered)} className="flex flex-wrap gap-x-6 gap-y-2">

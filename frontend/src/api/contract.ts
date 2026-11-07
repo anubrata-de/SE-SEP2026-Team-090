@@ -27,6 +27,7 @@ import type {
   ModesOffered,
   Notification,
   Paginated,
+  PerformanceInsight,
   ProposeSessionInput,
   RatingSummary,
   Report,
@@ -160,6 +161,7 @@ export interface Api {
   getResponseTimes(params?: { period?: InsightsPeriod }): Promise<ResponseTimeInsight>;
   getUnmetDemand(params?: { period?: InsightsPeriod }): Promise<UnmetDemandRow[]>;
   getFeedbackInsights(params?: { period?: InsightsPeriod }): Promise<FeedbackInsight>;
+  getPerformance(params?: { period?: InsightsPeriod }): Promise<PerformanceInsight>;
   exportInsightsCsv(params?: { period?: InsightsPeriod }): Promise<string>;
   getAuditLog(params?: AuditSearchParams): Promise<Paginated<AuditEntry>>;
 

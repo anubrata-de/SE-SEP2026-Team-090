@@ -9,17 +9,19 @@ import { MentorshipRow } from '@/components/MentorshipRow';
 import { PageHeader, SectionHeader } from '@/components/PageHeader';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { LoadingBlock, QueryView } from '@/components/QueryState';
+import { SessionCalendar } from '@/components/SessionCalendar';
 import { SessionSummary } from '@/components/SessionSummary';
 import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { useUpcomingSessions } from '@/hooks/useUpcomingSessions';
+import { useMentorshipSessions, useUpcomingSessions } from '@/hooks/useUpcomingSessions';
 import { daysUntil, greeting } from '@/lib/format';
 import { MODE_LABEL } from '@/lib/labels';
 import { useAction } from '@/lib/query';
 import { RULES } from '@/lib/rules';
+import { toneEdge } from '@/lib/tone';
 import { useTitle } from '@/lib/useTitle';
 import type { MentoringRequest } from '@/types';
 
@@ -28,7 +30,7 @@ function PendingRequestCard({ request }: { request: MentoringRequest }) {
   const first = request.mentor.name.split(' ')[0];
   const days = daysUntil(request.expires_at);
   return (
-    <Card className="flex flex-col gap-3 px-6 py-5">
+    <Card className={`flex flex-col gap-3 px-6 py-5 ${toneEdge('default')}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <PersonAvatar name={request.mentor.name} />
@@ -70,6 +72,7 @@ export function StudentDashboard() {
   const mentorships = useQuery({ queryKey: ['mentorships', {}], queryFn: () => api.listMentorships() });
   const profile = useQuery({ queryKey: ['student-profile'], queryFn: () => api.getStudentProfile() });
   const upcoming = useUpcomingSessions(mentorships.data);
+  const allSessions = useMentorshipSessions(mentorships.data);
 
   const pending = requests.data?.filter((r) => r.status === 'PENDING') ?? [];
   const open = mentorships.data?.filter((m) => m.status === 'ACTIVE' || m.status === 'PAUSED') ?? [];
@@ -78,6 +81,7 @@ export function StudentDashboard() {
     ({ session }) => session.status === 'SCHEDULED' && new Date(session.scheduled_at).getTime() - Date.now() < 7 * 86_400_000,
   ).length;
   const waiting = upcoming.items.filter(({ session }) => session.status === 'PROPOSED').length;
+  const needsMe = upcoming.items.filter(({ session }) => session.status === 'PROPOSED' && session.proposed_by.id !== me.id).length;
   const looking = profile.data ? [...profile.data.pathways, ...profile.data.domains].map((t) => t.name).join(', ') : '';
   const needsProfile = profile.data && profile.data.pathways.length === 0;
 
@@ -108,13 +112,38 @@ export function StudentDashboard() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Pending requests" icon={Send} value={requests.data ? pending.length : '–'} suffix={`of ${RULES.pendingLimit} allowed`} />
-        <StatCard label="Ongoing mentorships" icon={HeartHandshake} value={mentorships.data ? ongoing : '–'} suffix={`of ${RULES.ongoingLimit} allowed`} />
+        <StatCard
+          label="Pending requests"
+          icon={Send}
+          value={requests.data ? pending.length : '–'}
+          suffix={`of ${RULES.pendingLimit} allowed`}
+          {...(pending.length >= RULES.pendingLimit
+            ? { tone: 'warning' as const, toneLabel: 'Limit reached' }
+            : pending.length
+              ? { tone: 'default' as const, toneLabel: 'Waiting for replies' }
+              : {})}
+        />
+        <StatCard
+          label="Ongoing mentorships"
+          icon={HeartHandshake}
+          value={mentorships.data ? ongoing : '–'}
+          suffix={`of ${RULES.ongoingLimit} allowed`}
+          {...(ongoing >= RULES.ongoingLimit
+            ? { tone: 'warning' as const, toneLabel: 'At the limit' }
+            : ongoing
+              ? { tone: 'success' as const, toneLabel: 'Active' }
+              : {})}
+        />
         <StatCard
           label="Sessions this week"
           icon={CalendarClock}
           value={upcoming.isPending ? '–' : weekAhead}
           suffix={`agreed${waiting ? `, ${waiting} waiting` : ''}`}
+          {...(needsMe
+            ? { tone: 'warning' as const, toneLabel: `${needsMe} to confirm` }
+            : weekAhead
+              ? { tone: 'success' as const, toneLabel: 'Booked' }
+              : {})}
         />
       </div>
 
@@ -149,8 +178,9 @@ export function StudentDashboard() {
         </section>
 
         <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-4" aria-labelledby="sessions-heading">
-          <h2 id="sessions-heading" className="text-xl font-bold">
-            Sessions
+          <SessionCalendar items={allSessions.items} viewerId={me.id} isPending={allSessions.isPending} />
+          <h2 id="sessions-heading" className="mt-2 text-xl font-bold">
+            Next sessions
           </h2>
           {upcoming.isPending || mentorships.isPending ? (
             <LoadingBlock rows={1} />

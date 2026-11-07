@@ -77,7 +77,7 @@ For `GET /mentorships/{id}`, the admin response contains only `mentorship_status
 |---|---|---|---|
 | User | One account, one role | email, name, role, account_status, verification_status | — |
 | StudentProfile | The student's situation | level, expected_graduation, pathways, interests, skills, is_hidden (default false) | User (1:1) |
-| MentorProfile | What the mentor offers | graduation_year, current_role, organisation, pathways, expertise, experience, modes_offered, capacity, accepting_requests, is_hidden (default false) | User (1:1) |
+| MentorProfile | What the mentor offers | graduation_year, current_role, organisation, pathways, expertise, experience, career path (up to 8 work or study steps), modes_offered, capacity, accepting_requests, is_hidden (default false) | User (1:1) |
 | Tag | Admin-controlled vocabulary | type (pathway / domain / skill), name | Many-to-many with both profiles |
 | MentoringRequest | A student asking one mentor | decision_type, already_tried, question, mode, status, expires_at, decline_reason | Student → Mentor |
 | Mentorship | Created when a request is accepted | mode (one-off / ongoing), status, started_at, ended_at, end_reason | One accepted request |

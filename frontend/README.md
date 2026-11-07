@@ -47,6 +47,9 @@ Your changes are kept in this browser's local storage, so the demo survives a re
 3. **Mentor:** Accept, decline with a reason, or refer a request to another mentor. Lower your capacity or switch off "Accepting new requests" and watch the student side change (D-04, R5).
 4. **Admin:** Verify or reject accounts, resolve a report (its mentorship shows only status and agreed-session count), change a rule setting, then find the change in the audit log.
 5. **Rejected mentor:** Resubmit is disabled until you save a profile change (D-11).
+6. **Student or mentor:** The dashboard calendar marks each session by colour: amber needs you, green is agreed, blue is waiting for the other person, grey was held, red was missed. Pick a day to see its sessions, or use the arrow keys.
+7. **Mentor:** Add a step to **Career path** on your profile. Students see it as a timeline, newest first, ending with your verified BS graduation.
+8. **Admin:** On Insights, the top numbers turn green, amber or red against targets, and **Who's doing well, and who needs support** bands every mentor and student. Filter by band, switch the period, and read the reasons under each name.
 
 ## Pages
 
@@ -102,10 +105,11 @@ src/
     layout/     header, navigation, notification bell, demo footer
     ...         shared pieces: status badges, cards, bar chart, form fields
   pages/        one folder per area: auth, student, mentor, mentorship, admin
-  lib/          formatting, labels, query helpers, rule values for copy
+  lib/          formatting, labels, query helpers, rule values for copy,
+                colour key (tone.ts), insight thresholds (health.ts), career sorting
 ```
 
-Styling is Tailwind utilities and shadcn/ui only. The one stylesheet, `src/index.css`, holds the Tailwind directives and the shadcn theme tokens.
+Styling is Tailwind utilities and shadcn/ui only. The one stylesheet, `src/index.css`, holds the Tailwind directives and the shadcn theme tokens. Colours follow one key, set out in [DESIGN.md](DESIGN.md#colour-key) and `src/lib/tone.ts`.
 
 ## Design source
 
@@ -119,3 +123,8 @@ Building against the API list surfaced four gaps to settle before Sprint 1:
 2. **Read-all notifications:** the UI calls `POST /me/notifications/read-all`, which isn't in the list yet.
 3. **Rule values for copy:** students see "2 of 3 allowed", but only admins can read settings. The UI uses PRODUCT.md's defaults (`src/lib/rules.ts`) while the API enforces the live values. A small public settings endpoint would fix this.
 4. **Admin mentorship view:** `getMentorshipAsAdmin` calls the same `GET /mentorships/{id}` and expects only `mentorship_status` and `agreed_session_count`.
+
+The mentor's UI review added two things the backend needs to build:
+
+5. **Career path:** `career` on the mentor profile (`GET`/`PUT /me/mentor-profile`, `GET /mentors/{id}`), stored as up to 8 steps per mentor. The rules are in [src/mocks/README.md](src/mocks/README.md#career-path).
+6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/lib/health.ts`; copy them so the page's legend stays true.

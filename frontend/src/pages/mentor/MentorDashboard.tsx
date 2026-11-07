@@ -8,6 +8,7 @@ import { MentorshipRow } from '@/components/MentorshipRow';
 import { PageHeader, SectionHeader } from '@/components/PageHeader';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { LoadingBlock, QueryView } from '@/components/QueryState';
+import { SessionCalendar } from '@/components/SessionCalendar';
 import { SessionSummary } from '@/components/SessionSummary';
 import { StatCard } from '@/components/StatCard';
 import { Alert } from '@/components/ui/alert';
@@ -15,8 +16,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { useUpcomingSessions } from '@/hooks/useUpcomingSessions';
+import { useMentorshipSessions, useUpcomingSessions } from '@/hooks/useUpcomingSessions';
 import { daysUntil, greeting } from '@/lib/format';
+import { HEALTH, higherIsBetter } from '@/lib/health';
 import { MODE_SHORT } from '@/lib/labels';
 import { useTitle } from '@/lib/useTitle';
 
@@ -28,12 +30,16 @@ export function MentorDashboard() {
   const rating = useQuery({ queryKey: ['feedback-summary'], queryFn: () => api.getFeedbackSummary() });
   const mentorships = useQuery({ queryKey: ['mentorships', {}], queryFn: () => api.listMentorships() });
   const upcoming = useUpcomingSessions(mentorships.data);
+  const allSessions = useMentorshipSessions(mentorships.data);
 
   const pending = (requests.data ?? []).filter((r) => r.status === 'PENDING').sort((a, b) => a.expires_at.localeCompare(b.expires_at));
   const open = mentorships.data?.filter((m) => m.status === 'ACTIVE' || m.status === 'PAUSED') ?? [];
   const toConfirm = upcoming.items.filter(({ session }) => session.status === 'PROPOSED' && session.proposed_by.id !== me.id).length;
   const p = profile.data;
   const needsTags = p && p.pathways.length === 0;
+  const nextExpiry = pending[0] ? Math.max(1, daysUntil(pending[0].expires_at)) : null;
+  const avg = rating.data?.average ?? null;
+  const ratingTone = avg !== null ? higherIsBetter(avg, HEALTH.rating) : undefined;
 
   return (
     <>
@@ -65,6 +71,11 @@ export function MentorDashboard() {
           icon={Users}
           value={p ? p.places_used : '–'}
           suffix={p ? `of ${p.capacity}` : undefined}
+          {...(p && p.accepting_requests
+            ? p.places_used >= p.capacity
+              ? { tone: 'warning' as const, toneLabel: 'Full' }
+              : { tone: 'success' as const, toneLabel: 'Room for more' }
+            : {})}
           footer={
             p && (
               <div className="flex flex-col gap-2 pt-1">
@@ -78,12 +89,26 @@ export function MentorDashboard() {
           label="Waiting for your reply"
           icon={Inbox}
           value={requests.data ? pending.length : '–'}
-          suffix={pending[0] ? `next expires in ${Math.max(1, daysUntil(pending[0].expires_at))}d` : undefined}
+          suffix={nextExpiry !== null ? `next expires in ${nextExpiry}d` : undefined}
+          {...(!requests.data
+            ? {}
+            : nextExpiry === null
+              ? { tone: 'success' as const, toneLabel: 'All caught up' }
+              : nextExpiry <= 2
+                ? { tone: 'warning' as const, toneLabel: 'Expiring' }
+                : { tone: 'default' as const, toneLabel: 'Waiting' })}
         />
-        <StatCard label="Sessions to confirm" icon={CalendarClock} value={upcoming.isPending ? '–' : toConfirm} />
+        <StatCard
+          label="Sessions to confirm"
+          icon={CalendarClock}
+          value={upcoming.isPending ? '–' : toConfirm}
+          {...(toConfirm ? { tone: 'warning' as const, toneLabel: 'Needs you' } : {})}
+        />
         <StatCard
           label="Average rating"
           icon={Star}
+          tone={ratingTone}
+          toneLabel={ratingTone && { success: 'Top rated', warning: 'Good', destructive: `Below ${HEALTH.rating.low}`, default: '', neutral: '' }[ratingTone]}
           value={rating.data?.average != null ? rating.data.average.toFixed(1) : '–'}
           suffix={
             rating.data
@@ -146,8 +171,9 @@ export function MentorDashboard() {
           </QueryView>
         </section>
 
-        <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
-          <h2 className="text-xl font-bold">Upcoming sessions</h2>
+        <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-4">
+          <SessionCalendar items={allSessions.items} viewerId={me.id} isPending={allSessions.isPending} />
+          <h2 className="mt-2 text-xl font-bold">Upcoming sessions</h2>
           {upcoming.isPending || mentorships.isPending ? (
             <LoadingBlock rows={1} />
           ) : upcoming.items.length ? (

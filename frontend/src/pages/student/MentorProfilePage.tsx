@@ -8,6 +8,7 @@ import { Field } from '@/components/Field';
 import { BackLink } from '@/components/PageHeader';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { QueryView, Spinner } from '@/components/QueryState';
+import { CareerTimeline } from '@/components/mentors/CareerTimeline';
 import { AvailabilityLine } from '@/components/mentors/MentorCard';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -282,8 +283,12 @@ export function MentorProfilePage() {
                 </div>
               </section>
               <section className="flex flex-col gap-2">
-                <h2 className="text-lg font-bold">Experience</h2>
+                <h2 className="text-lg font-bold">How {mentor.name.split(' ')[0]} can help</h2>
                 <p className="text-base leading-relaxed text-subtle">{mentor.experience}</p>
+              </section>
+              <section className="flex flex-col gap-4">
+                <h2 className="text-lg font-bold">Career path</h2>
+                <CareerTimeline entries={mentor.career} graduationYear={mentor.graduation_year} />
               </section>
               <section className="flex flex-col gap-2">
                 <h2 className="text-lg font-bold">Offers</h2>

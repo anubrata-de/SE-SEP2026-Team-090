@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
 import { CalendarClock } from 'lucide-react';
 import type { Mentorship, Session } from '@/types';
-import { StatusBadge } from '@/components/StatusBadge';
+import { StatusBadge, statusTone } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { formatDateTime, inDays } from '@/lib/format';
+import { toneEdge } from '@/lib/tone';
 
 /** A session card for dashboards: who, when, and whose move it is. */
 export function SessionSummary({ session, mentorship, viewerId }: { session: Session; mentorship: Mentorship; viewerId: number }) {
@@ -12,11 +13,14 @@ export function SessionSummary({ session, mentorship, viewerId }: { session: Ses
   const otherFirst = other.name.split(' ')[0];
   const mine = session.proposed_by.id === viewerId;
   const proposed = session.status === 'PROPOSED';
+  // Amber when it's the viewer's move, otherwise the status colour (blue while waiting on the other side).
+  const tone = proposed && !mine ? 'warning' : statusTone({ kind: 'session', status: session.status });
   return (
-    <Card className="flex flex-col gap-2.5 px-6 py-5">
+    <Card className={`flex flex-col gap-2.5 px-6 py-5 ${toneEdge(tone)}`}>
       <StatusBadge
         kind="session"
         status={session.status}
+        tone={tone}
         className="w-fit"
         label={proposed ? (mine ? `Proposed · waiting for ${otherFirst}` : 'Waiting for you to confirm') : undefined}
       />

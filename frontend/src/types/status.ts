@@ -54,6 +54,14 @@ export type StudentLevel = (typeof STUDENT_LEVELS)[number];
 export const DECLINE_REASONS = ['OUTSIDE_EXPERIENCE', 'NO_TIME', 'NOT_A_FIT', 'OTHER'] as const;
 export type DeclineReason = (typeof DECLINE_REASONS)[number];
 
+/** One step on a mentor's career path: a job, or a course of study after the BS. */
+export const CAREER_KINDS = ['WORK', 'STUDY'] as const;
+export type CareerKind = (typeof CAREER_KINDS)[number];
+
+/** How an admin insight rates a mentor or student. Derived from counts, never stored. */
+export const PERFORMANCE_BANDS = ['HIGH', 'STEADY', 'LOW', 'NEW'] as const;
+export type PerformanceBand = (typeof PERFORMANCE_BANDS)[number];
+
 /** Whether a mentor can take a new request right now (R5). Not a status: derived. */
 export type Availability = 'OPEN' | 'FULL' | 'NOT_ACCEPTING';
 

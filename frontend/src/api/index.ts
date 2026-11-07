@@ -78,6 +78,7 @@ export const {
   getResponseTimes,
   getUnmetDemand,
   getFeedbackInsights,
+  getPerformance,
   exportInsightsCsv,
   getAuditLog,
   listNotifications,
