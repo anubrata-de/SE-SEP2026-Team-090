@@ -32,7 +32,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const finish = (user: Me) => {
-    toast.success(`Welcome back, ${user.name.split(' ')[0]}`);
+    toast.success(`Welcome back, ${user.role === 'ADMIN' ? user.name : user.name.split(' ')[0]}`);
     navigate(from && from !== '/login' ? from : homePath(user), { replace: true });
   };
 

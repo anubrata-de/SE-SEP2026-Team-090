@@ -4,6 +4,13 @@ import { Shell } from '@/components/layout/Shell';
 import { LandingPage } from '@/pages/LandingPage';
 import { NotFoundPage, RouteErrorPage } from '@/pages/ErrorPages';
 import { NotificationsPage } from '@/pages/NotificationsPage';
+import { AdminAuditLogPage } from '@/pages/admin/AdminAuditLogPage';
+import { AdminInsightsPage } from '@/pages/admin/AdminInsightsPage';
+import { AdminReportsPage } from '@/pages/admin/AdminReportsPage';
+import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage';
+import { AdminTagsPage } from '@/pages/admin/AdminTagsPage';
+import { AdminUsersPage } from '@/pages/admin/AdminUsersPage';
+import { AdminVerificationPage } from '@/pages/admin/AdminVerificationPage';
 import { ApplyPage } from '@/pages/auth/ApplyPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { PendingPage } from '@/pages/auth/PendingPage';
@@ -40,7 +47,15 @@ const participantRoutes: RouteObject[] = [
 ];
 
 /** Admin pages. */
-const adminRoutes: RouteObject[] = [];
+const adminRoutes: RouteObject[] = [
+  { path: '/admin', element: <AdminInsightsPage /> },
+  { path: '/admin/verification', element: <AdminVerificationPage /> },
+  { path: '/admin/users', element: <AdminUsersPage /> },
+  { path: '/admin/reports', element: <AdminReportsPage /> },
+  { path: '/admin/tags', element: <AdminTagsPage /> },
+  { path: '/admin/settings', element: <AdminSettingsPage /> },
+  { path: '/admin/audit-log', element: <AdminAuditLogPage /> },
+];
 
 /** Profile pages, open to unverified users so they can fix and resubmit (D-11). */
 const profileRoutes: RouteObject[] = [
