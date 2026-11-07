@@ -25,7 +25,7 @@
 | Admin | Program team | Created by a setup script; never signs up |
 | System | Scheduled background jobs | Expires requests, sends reminders, computes match scores, writes the audit log |
 
-One account has exactly one role.
+One account has exactly one role. Student access requires proof of ownership of the IITM email address through email verification or an equivalent verified identity control; a matching domain alone is insufficient.
 
 ### Permission matrix
 
@@ -76,8 +76,8 @@ For `GET /mentorships/{id}`, the admin response contains only `mentorship_status
 | Entity | What it is | Key fields | Belongs to |
 |---|---|---|---|
 | User | One account, one role | email, name, role, account_status, verification_status | — |
-| StudentProfile | The student's situation | level, expected_graduation, pathways, interests, skills | User (1:1) |
-| MentorProfile | What the mentor offers | graduation_year, current_role, organisation, pathways, expertise, experience, modes_offered, capacity, accepting_requests | User (1:1) |
+| StudentProfile | The student's situation | level, expected_graduation, pathways, interests, skills, is_hidden (default false) | User (1:1) |
+| MentorProfile | What the mentor offers | graduation_year, current_role, organisation, pathways, expertise, experience, modes_offered, capacity, accepting_requests, is_hidden (default false) | User (1:1) |
 | Tag | Admin-controlled vocabulary | type (pathway / domain / skill), name | Many-to-many with both profiles |
 | MentoringRequest | A student asking one mentor | decision_type, already_tried, question, mode, status, expires_at, decline_reason | Student → Mentor |
 | Mentorship | Created when a request is accepted | mode (one-off / ongoing), status, started_at, ended_at, end_reason | One accepted request |
@@ -149,8 +149,8 @@ stateDiagram-v2
     PAUSED --> ENDED: either participant, with reason
     ACTIVE --> SUSPENDED: admin, open report
     PAUSED --> SUSPENDED: admin, open report
-    SUSPENDED --> ACTIVE: admin
-    SUSPENDED --> ENDED: admin
+    SUSPENDED --> ACTIVE: admin, under capacity (R3)
+    SUSPENDED --> ENDED: admin, or system on deactivation
     COMPLETED --> [*]
     ENDED --> [*]
 ```
@@ -160,9 +160,10 @@ stateDiagram-v2
 | ACTIVE → PAUSED, PAUSED → ACTIVE | Either participant | — |
 | ACTIVE or PAUSED → COMPLETED | Either participant; System for a one-off mentorship once its session is COMPLETED | — |
 | ACTIVE or PAUSED → ENDED | Either participant | A reason is given |
-| ACTIVE or PAUSED → ENDED | System | A participant deactivates their account (R10) |
+| ACTIVE, PAUSED or SUSPENDED → ENDED | System | A participant deactivates their account (R10) |
 | ACTIVE or PAUSED → SUSPENDED | Admin | There is an open report, or a participant is suspended (R10) |
-| SUSPENDED → ACTIVE or ENDED | Admin | — |
+| SUSPENDED → ACTIVE | Admin | Mentor is under capacity (R3) |
+| SUSPENDED → ENDED | Admin | — |
 
 After COMPLETED or ENDED, the message thread stays readable but closed to new messages. To start again, the student sends a new request (answers M1 Q-05).
 
@@ -225,10 +226,10 @@ Until an account is VERIFIED, a student can't send requests and a mentor doesn't
 | ID | Rule | Decision |
 |---|---|---|
 | R1 | A student has at most 3 pending requests. | D-01 |
-| R2 | At most one pending request per student–mentor pair, and none while they already have an ACTIVE or PAUSED mentorship. After a decline or expiry, the same mentor can't be requested again for 30 days. | D-03 |
+| R2 | At most one pending request per student–mentor pair, and no new request or acceptance while they already have an ACTIVE, PAUSED or SUSPENDED mentorship. After a decline or expiry, the same mentor can't be requested again for 30 days. | D-03 |
 | R3 | A mentor's ACTIVE plus PAUSED mentorships never exceed their capacity (1–5, default 2). | D-04 |
 | R4 | A student has at most 2 ongoing mentorships. One-off calls don't count. | D-05 |
-| R5 | Only verified mentors with active accounts can receive requests, and only verified students can send them. Mentors who are full or not accepting still appear in search with a label, but the request button is disabled. | D-11 |
+| R5 | Only verified mentors with active accounts can receive requests, and only verified students can send them. Search and suggestions exclude hidden profiles. Visible mentors who are full or not accepting still appear in search with a label, but the request button is disabled. | D-11 |
 | R6 | A request needs a decision type, "what I've already tried", and a question of 50–600 characters. | D-06 |
 | R7 | Contact details never leave the server. The message thread and session Meet links are the only channels. | |
 | R8 | Feedback is one per participant per COMPLETED session, given within 14 days, and can't be edited. A mentor sees their average only once they have at least 3 ratings. | D-07 |

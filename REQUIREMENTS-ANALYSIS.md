@@ -35,7 +35,7 @@
 | 16 | Automated tests | Common expectations | Yes | M | pytest; one "allowed" and one "refused" test per listed transition, plus a "refused" test for every unlisted state pair (R13) | All |
 | 17 | Security and data integrity | Common expectations | Yes, with care | M | Password hashing, input validation, no contact details in any response (R7). **Risk:** one user acting on another user's records, so write ownership tests | E1, S1 |
 | 18 | Usable interface for three roles | Common expectations | Yes, if kept small | L | About 18 pages shared between two frontend people. **This is the biggest delivery risk** | All |
-| 19 | Log in with an IITM Google account | Nice to have | Possible | M | Needs Google sign-in set up. Start with email and password restricted to IITM email domains | E1, later |
+| 19 | Log in with an IITM Google account | Nice to have | Possible | M | Needs Google sign-in set up. Start with email and password restricted to IITM email domains, with proof of email ownership (email verification or an equivalent verified identity control) required before student access is granted | E1, later |
 | 20 | Email notifications | Nice to have | Possible | M | Needs an email service. Start with in-app notifications | Later |
 
 ### Technical constraints
@@ -85,6 +85,7 @@ erDiagram
         string level "FOUNDATION, DIPLOMA or DEGREE"
         string expected_graduation
         text summary
+        bool is_hidden "default false"
     }
     MENTOR_PROFILE {
         int user_id PK, FK
@@ -95,6 +96,7 @@ erDiagram
         string modes_offered "ONE_OFF, ONGOING or BOTH"
         int capacity "1 to 5, default 2"
         bool accepting_requests
+        bool is_hidden "default false"
     }
     TAG {
         int id PK
@@ -232,7 +234,10 @@ erDiagram
 | One-off allowance | In one transaction, lock the MENTORSHIP row on proposal creation and confirmation; reject creation if any PROPOSED row or any non-null confirmed_at exists; reject confirmation if another confirmed row exists | Declined/unconfirmed cancelled rows do not consume the allowance. Keep historical SESSION rows and confirmed_at after cancellation or MISSED; at most one session can ever be agreed |
 | One feedback per participant per session | Unique (session_id, given_by) on FEEDBACK | R8 |
 | Student's pending limit | For request creation, lock the student's USER row before counting PENDING requests and inserting, and hold the lock until commit. Use PostgreSQL READ COMMITTED with `SELECT ... FOR UPDATE`, or SQLite `BEGIN IMMEDIATE` before any reads. If both student and mentor rows are locked, always lock the student first | R1: requests to different mentors must share the same lock; the pairwise unique index alone cannot enforce the limit |
-| Mentor capacity | Keep the mentor profile lock in the same transaction for capacity checks on request creation and acceptance. On SQLite, `BEGIN IMMEDIATE` serializes writers before the check | R3: concurrent accepts must not both pass the capacity check |
+| Mentor capacity | Keep the mentor profile lock in the same transaction for capacity checks on request creation, acceptance and reinstatement into ACTIVE. Every capacity change must reject a capacity below the mentor's combined ACTIVE and PAUSED mentorships, with the count check and update in the same transaction under the same lock. On SQLite, `BEGIN IMMEDIATE` serializes writers before the check | R3: concurrent accepts, reinstatements or capacity changes must not exceed capacity |
+| Student ongoing mentorship limit | Serialize the R4 count check and any write that can increase the student's ongoing mentorships, including acceptance of ongoing requests, under the same student USER row lock as the pending limit, or equivalent isolation. Recheck the count and configured limit after acquiring it, reject writes that would exceed the limit, and hold it through commit; one-off calls don't count | R4: concurrent acceptances by different mentors must not exceed the limit |
+| Request creation and acceptance respect existing mentorships | Both operations acquire the same student–mentor-pair lock or equivalent isolation before checking R2. Hold it through the existing-mentorship check and all writes: request insertion for creation; request acceptance and mentorship creation for acceptance. Recheck after acquiring the lock and commit atomically | Prevents a request from being inserted based on a stale check while acceptance creates an ACTIVE mentorship; preserves the ACTIVE, PAUSED and SUSPENDED restrictions in R2 |
+| Request cooldown | Creation, decline and expiry acquire the same student–mentor-pair lock used by creation and acceptance, or equivalent isolation, and hold it through commit. Creation checks the 30-day cooldown (D-03) after acquiring the lock and before inserting the request; decline and expiry record the status change that starts the cooldown in the same transaction | Prevents a new request from bypassing R2 after a concurrent decline or expiry |
 | Tags come only from the admin list | Foreign keys to TAG | Matching depends on everyone using the same vocabulary |
 | Audit rows never change | No update or delete endpoints; optionally a database trigger | R11 |
 
@@ -260,7 +265,7 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
-| POST | /auth/register | Guest | Create a student account (IITM email), awaiting admin verification | New; D-11 |
+| POST | /auth/register | Guest | Create a student account with an IITM email, awaiting admin verification. Student access also requires proof of email ownership (email verification or an equivalent verified identity control) | New; D-11 |
 | POST | /auth/mentor-applications | Guest | Create a mentor account, awaiting admin verification | New; D-10, D-11 |
 | POST | /auth/login | Guest | Log in | New |
 | POST | /auth/logout | Any | Log out | New |
@@ -285,6 +290,8 @@ All paths start with `/api/v1`. "Own" means the record must belong to the caller
 | GET | /tags | Any logged-in user | List active tags by type | |
 
 ### Discovery and matching (E3)
+
+Both profile types persist `is_hidden` (default false). Admin hide/unhide actions set it. Mentor search and suggestions exclude hidden profiles; visible profiles keep the R5 verification, active-account and availability behaviour. Hiding doesn't change verification or account status.
 
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
