@@ -8,6 +8,9 @@ import { ApplyPage } from '@/pages/auth/ApplyPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { PendingPage } from '@/pages/auth/PendingPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { MentorDashboard } from '@/pages/mentor/MentorDashboard';
+import { MentorInboxPage } from '@/pages/mentor/MentorInboxPage';
+import { MentorProfileEditPage } from '@/pages/mentor/MentorProfileEditPage';
 import { FindMentorsPage } from '@/pages/student/FindMentorsPage';
 import { MentorProfilePage } from '@/pages/student/MentorProfilePage';
 import { MyRequestsPage } from '@/pages/student/MyRequestsPage';
@@ -23,7 +26,10 @@ const studentRoutes: RouteObject[] = [
 ];
 
 /** Pages for verified mentors. */
-const mentorRoutes: RouteObject[] = [];
+const mentorRoutes: RouteObject[] = [
+  { path: '/mentor', element: <MentorDashboard /> },
+  { path: '/mentor/requests', element: <MentorInboxPage /> },
+];
 
 /** Pages both participants share. */
 const participantRoutes: RouteObject[] = [];
@@ -36,6 +42,10 @@ const profileRoutes: RouteObject[] = [
   {
     element: <RequireAuth roles={['STUDENT']} verified={false} />,
     children: [{ path: '/student/profile', element: <StudentProfilePage /> }],
+  },
+  {
+    element: <RequireAuth roles={['MENTOR']} verified={false} />,
+    children: [{ path: '/mentor/profile', element: <MentorProfileEditPage /> }],
   },
 ];
 

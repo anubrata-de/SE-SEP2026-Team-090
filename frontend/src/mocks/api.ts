@@ -633,9 +633,11 @@ export const mockApi: Api = {
   // Discovery and matching ---------------------------------------------------------
   listMentors: (params = {}) =>
     handle((d) => {
-      const viewer = requireRole(d, 'STUDENT', 'ADMIN');
+      // Mentors may list too, to pick someone to refer a student to (US-05).
+      const viewer = requireRole(d, 'STUDENT', 'ADMIN', 'MENTOR');
       const words = (params.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
       let mentors = d.users.filter(isDiscoverableMentor).filter((u) => {
+        if (u.id === viewer.id) return false;
         const p = mentorProfileRow(d, u.id);
         if (params.pathway && !p.tag_ids.includes(params.pathway)) return false;
         if (params.domain && !p.tag_ids.includes(params.domain)) return false;
