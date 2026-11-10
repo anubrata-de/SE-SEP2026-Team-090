@@ -26,15 +26,19 @@ Open http://localhost:5173. **Mock mode is on by default**, so you can log in st
 
 ## Demo logins
 
-The log-in page has one-click buttons for each role. Every demo account uses the password **`demo1234`**.
+Everyone signs in with an IITM Google account; there are no passwords. In mock mode, "Sign in with Google" opens a pretend account chooser: pick a demo account, or type any IITM email to try signing up. The log-in page also has one-click buttons for each role.
+
+The email's structure decides the role. Students use their roll number (`23f1000123@ds.study.iitm.ac.in`); mentors use a name-based IITM address (`jane.doe@study.iitm.ac.in`); admins are an allowlist. Anything else, such as a personal Gmail, is refused.
 
 | Role | Email | What you'll see |
 |---|---|---|
-| Student | `aarav.sen@ds.study.iitm.ac.in` | Pending requests, an ongoing and a one-off mentorship, booked and proposed sessions, feedback to give |
-| Mentor | `meera.iyer@alumni.example.com` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
-| Admin | `admin@example.com` | Insights, 17 accounts to verify, 2 open reports, settings, audit log |
-| Pending student | `neha.bose@ds.study.iitm.ac.in` | The "waiting for an admin" page |
-| Rejected mentor | `tarun.bhat@alumni.example.com` | The rejection reason, then edit profile and resubmit |
+| Student | `22f1000101@ds.study.iitm.ac.in` (Aarav Sen) | Pending requests, an ongoing and a one-off mentorship, booked and proposed sessions, feedback to give |
+| Mentor | `meera.iyer@study.iitm.ac.in` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
+| Admin | `mentoring.admin@study.iitm.ac.in` | Insights, 17 accounts to verify, 2 open reports, settings, audit log |
+| Pending student | `23f1000207@ds.study.iitm.ac.in` (Neha Bose) | The "waiting for an admin" page |
+| Rejected mentor | `tarun.bhat@study.iitm.ac.in` | The rejection reason, then edit profile and resubmit |
+
+With the real backend (`VITE_USE_MOCKS=false`), set `VITE_GOOGLE_CLIENT_ID` to the backend's Google client ID; the page then shows Google's own button.
 
 All people in the mock data are generated. Names are random combinations and no record describes a real person.
 

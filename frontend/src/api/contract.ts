@@ -48,23 +48,43 @@ import type {
   VerificationQueueItem,
 } from '@/types';
 
-export interface LoginInput {
-  email: string;
-  password: string;
+/** Everyone signs in with an IITM Google account; there are no passwords. */
+export interface GoogleSignInInput {
+  /** The ID token from Google's "Sign in with Google" button (a mock one in mock mode). */
+  credential: string;
 }
 
-export interface RegisterInput {
-  name: string;
+/** The account exists, so this is now a session. */
+export interface LoggedIn {
+  status: 'LOGGED_IN';
+  user: Me;
+}
+
+/** No account yet. Send `signup_token` with the sign-up form for `role` within 10 minutes. */
+export interface SignupRequired {
+  status: 'SIGNUP_REQUIRED';
+  signup_token: string;
+  /** Decided by the email's structure: roll number = student, name-based IITM address = mentor. */
+  role: 'STUDENT' | 'MENTOR';
   email: string;
-  password: string;
+  name: string;
+  avatar_url: string | null;
+}
+
+export type GoogleSignInResult = LoggedIn | SignupRequired;
+
+export interface RegisterInput {
+  google_signup_token: string;
+  /** Defaults to the name on the Google account. */
+  name?: string;
   level: StudentLevel;
   expected_graduation: string;
 }
 
 export interface MentorApplicationInput {
-  name: string;
-  email: string;
-  password: string;
+  google_signup_token: string;
+  /** Defaults to the name on the Google account. */
+  name?: string;
   graduation_year: number;
   current_role: string;
   organisation: string;
@@ -80,12 +100,12 @@ export interface MentorApplicationInput {
  */
 export interface Api {
   // Accounts and roles (E1)
+  signInWithGoogle(input: GoogleSignInInput): Promise<GoogleSignInResult>;
   register(input: RegisterInput): Promise<Me>;
   applyAsMentor(input: MentorApplicationInput): Promise<Me>;
-  login(input: LoginInput): Promise<Me>;
   logout(): Promise<void>;
   getMe(): Promise<Me>;
-  updateMe(input: { name?: string; password?: string }): Promise<Me>;
+  updateMe(input: { name?: string }): Promise<Me>;
   deactivateMe(): Promise<void>;
   resubmitVerification(): Promise<Me>;
   getVerificationQueue(params?: { role?: Exclude<Role, 'ADMIN'> }): Promise<VerificationQueueItem[]>;

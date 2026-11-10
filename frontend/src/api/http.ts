@@ -56,9 +56,9 @@ const del = <T>(path: string) => request<T>('DELETE', path);
 
 /** Real backend client, used when VITE_USE_MOCKS=false (Sprint 1 onwards). */
 export const httpApi: Api = {
+  signInWithGoogle: (input) => post('/auth/google', input),
   register: (input) => post('/auth/register', input),
   applyAsMentor: (input) => post('/auth/mentor-applications', input),
-  login: (input) => post('/auth/login', input),
   logout: () => post('/auth/logout'),
   getMe: () => get('/me'),
   updateMe: (input) => patch('/me', input),

@@ -9,9 +9,9 @@ export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 export const api: Api = USE_MOCKS ? mockApi : httpApi;
 
 export const {
+  signInWithGoogle,
   register,
   applyAsMentor,
-  login,
   logout,
   getMe,
   updateMe,
@@ -86,5 +86,13 @@ export const {
   markAllNotificationsRead,
 } = api;
 
-export type { Api, LoginInput, RegisterInput, MentorApplicationInput } from './contract';
+export type {
+  Api,
+  GoogleSignInInput,
+  GoogleSignInResult,
+  LoggedIn,
+  SignupRequired,
+  RegisterInput,
+  MentorApplicationInput,
+} from './contract';
 export { ApiError, isApiError, errorMessage, type ErrorCode } from './errors';

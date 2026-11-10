@@ -40,6 +40,8 @@ export interface Me {
   rejection_reason: string | null;
   /** True when REJECTED and the profile was edited after the rejection. */
   can_resubmit: boolean;
+  /** The Google account's profile photo, refreshed on every sign-in. */
+  avatar_url: string | null;
   created_at: IsoDate;
 }
 
