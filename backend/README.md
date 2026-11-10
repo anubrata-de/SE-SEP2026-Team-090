@@ -1,0 +1,116 @@
+# Mentor Connect API
+
+FastAPI backend. Every route is versioned under `/api/v1`. Everyone signs in with an IITM Google account, so the backend stores no passwords.
+
+## Run it
+
+Needs Python 3.11 or later.
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env            # DEV_FAKE_GOOGLE=true lets you sign in without Google
+uvicorn app.main:app --reload   # http://localhost:8000
+```
+
+- Interactive docs: http://localhost:8000/docs
+- Health check: http://localhost:8000/api/v1/health
+- Tests: `pytest`. They use an in-memory database and a fake Google, so they never touch the network.
+
+The database is SQLite (`mentor_connect.db`), and its tables are created on startup. Once the schema settles, switch to Alembic migrations and Postgres by setting `DATABASE_URL`.
+
+## Sign-in and sign-up
+
+1. The frontend shows Google's "Sign in with Google" button and gets an ID token (`credential`).
+2. `POST /api/v1/auth/google {credential}`: the backend checks the token with Google, then checks the email:
+   - Google has verified the email address.
+   - The account belongs to an IITM Google Workspace domain (the `hd` claim). An address that only *ends* in an IITM domain isn't enough.
+   - The email's structure decides the role (table below).
+3. If the account exists, the response is `{status: "LOGGED_IN", user}` and a session cookie is set.
+4. If it doesn't, the response is `{status: "SIGNUP_REQUIRED", signup_token, role, email, name, avatar_url}`. The frontend then shows the form for that role and submits it with `google_signup_token`:
+   - students: `POST /auth/register`
+   - mentors: `POST /auth/mentor-applications`
+
+   The token lasts 10 minutes. No account exists until the form is submitted.
+5. New students and mentors start `PENDING` until an admin verifies them (D-11).
+
+| Role | Email structure (default) | Example |
+|---|---|---|
+| Student | Roll number at `ds.study.iitm.ac.in` | `23f1000123@ds.study.iitm.ac.in` |
+| Mentor | Name-based address at `study.iitm.ac.in` or `ds.study.iitm.ac.in` | `jane.doe@study.iitm.ac.in` |
+| Admin | Listed in `ADMIN_EMAILS`; created and verified on first sign-in | `mentoring.admin@study.iitm.ac.in` |
+
+Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`STUDENT_EMAIL_PATTERN`, `MENTOR_EMAIL_PATTERN`, `ALLOWED_GOOGLE_DOMAINS`), so you can change them without changing code.
+
+**Profile photos.** `avatar_url` is the Google account's photo. It's refreshed on every sign-in and returned in `/me` and in person summaries. In the frontend, render it with `<img referrerPolicy="no-referrer">`, because Google's photo URLs can refuse requests that send a referrer.
+
+**Sessions.** The session lives in a signed, HttpOnly, `SameSite=Lax` cookie (`mc_session`, 7 days) that holds only the user ID. The user is reloaded on every request, so suspending an account logs it out at once. An admin removed from `ADMIN_EMAILS` loses admin access straight away.
+
+## Endpoints
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/api/v1/health` | Anyone | Liveness check |
+| POST | `/api/v1/auth/google` | Guest | Check a Google ID token, then log in or start sign-up |
+| POST | `/api/v1/auth/register` | Guest with a student sign-up token | Create a student account (PENDING) |
+| POST | `/api/v1/auth/mentor-applications` | Guest with a mentor sign-up token | Create a mentor account (PENDING) |
+| POST | `/api/v1/auth/logout` | Anyone | End the session |
+| GET, PATCH | `/api/v1/me` | Logged in | Read your account, or change your name |
+| GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
+| POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED |
+| POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason |
+
+Errors use the frontend's shape: `{"code", "message", "fields"?}`. Validation errors are `400 VALIDATION`, as in the mock API.
+
+## Code layout
+
+```
+app/
+  main.py            ASGI entry point (uvicorn app.main:app)
+  factory.py         create_app(): CORS, sessions, error handlers, routers
+  config.py          Settings from the environment or .env
+  db.py              Engine, Base, UTC datetimes, per-request session
+  models.py          Tables
+  schemas.py         Request and response bodies
+  errors.py          ApiError and the error JSON shape
+  deps.py            Current user, role checks, settings and DB dependencies
+  security/          Google token check, email rules, sign-up tokens, sessions
+  api/v1/router.py   Mounts every v1 router; add new areas here
+  api/v1/*.py        One router per area (auth, me, admin, health)
+tests/
+```
+
+To add an area such as mentors or requests, create `app/api/v1/<area>.py` with `router = APIRouter(prefix="/<area>", tags=["<area>"])` and include it in `router.py`.
+
+## Connecting the frontend
+
+CORS allows the origins in `CORS_ORIGINS` (default `http://localhost:5173`) and allows credentials. In `frontend/.env.local`:
+
+```
+VITE_USE_MOCKS=false
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+```
+
+Use `localhost` for both the frontend and the backend, not `127.0.0.1`, so the browser treats them as the same site and sends the cookie.
+
+The frontend's login and sign-up pages still use email and password. They need the Google button before they can talk to this backend.
+
+## Google Cloud setup
+
+1. In Google Cloud Console, create a project and set up the OAuth consent screen: External, scopes `openid`, `email` and `profile` only.
+2. Create an OAuth client ID of type **Web application**. Under authorised JavaScript origins, add `http://localhost:5173`, `http://localhost` and the deployed frontend URL. You don't need a redirect URI or a client secret.
+3. Put the client ID in `GOOGLE_CLIENT_ID` here and in `VITE_GOOGLE_CLIENT_ID` in the frontend. It isn't a secret. Then set `DEV_FAKE_GOOGLE=false`.
+4. While the app's publishing status is "Testing", only listed test users can sign in.
+5. On the first real student sign-in, check the `hd` claim and adjust `ALLOWED_GOOGLE_DOMAINS` if needed.
+
+## Production checklist
+
+The app refuses to start in production unless all of these hold:
+
+- `APP_ENV=production`
+- `SECRET_KEY` is a random value of at least 32 characters
+- `SESSION_HTTPS_ONLY=true`
+- `DEV_FAKE_GOOGLE=false`
+- `CORS_ORIGINS` lists only the real frontend origin
