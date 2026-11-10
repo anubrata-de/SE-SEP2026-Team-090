@@ -57,7 +57,8 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/auth/register` | Guest with a student sign-up token | Create a student account (PENDING) |
 | POST | `/api/v1/auth/mentor-applications` | Guest with a mentor sign-up token | Create a mentor account (PENDING) |
 | POST | `/api/v1/auth/logout` | Anyone | End the session |
-| GET, PATCH | `/api/v1/me` | Logged in | Read your account, or change your name |
+| GET, PATCH | `/api/v1/me` | Logged in | Read your account, or change your name (a profile edit; it never changes verification status) |
+| POST | `/api/v1/me/resubmit-verification` | Student or mentor | REJECTED → PENDING after a profile edit saved since the rejection; clears the reason and returns the account to the admin queue. 409 `INVALID_TRANSITION` if not REJECTED, 409 `NO_EDIT_SINCE_REJECTION` if nothing was saved since |
 | GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
 | POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED |
 | POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason |

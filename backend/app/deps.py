@@ -64,3 +64,4 @@ def require_roles(*roles: Role) -> Callable[..., User]:
 
 
 AdminUser = Annotated[User, Depends(require_roles(Role.ADMIN))]
+StudentOrMentor = Annotated[User, Depends(require_roles(Role.STUDENT, Role.MENTOR))]
