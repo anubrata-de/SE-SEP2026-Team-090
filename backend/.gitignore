@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+coverage
+*.local
+.env
+.vite
+.DS_Store
+npm-debug.log*
+__pycache__
