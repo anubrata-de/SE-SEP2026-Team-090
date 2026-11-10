@@ -1,6 +1,19 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Local data and secrets
 .env
+*.local
 *.db
+
+# Tooling and OS
+node_modules
+dist
+dist-ssr
+coverage
+.vite
+.DS_Store
+npm-debug.log*
