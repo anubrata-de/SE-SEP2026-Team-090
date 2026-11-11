@@ -1,0 +1,98 @@
+from typing import Any
+
+from fastapi.testclient import TestClient
+from httpx import Response
+
+from app.config import Settings
+from app.errors import ApiError
+from app.security.google import GoogleIdentity
+
+FRONTEND = "http://localhost:5173"
+STUDENT_EMAIL = "23f1000123@ds.study.iitm.ac.in"
+MENTOR_EMAIL = "jane.doe@study.iitm.ac.in"
+ADMIN_EMAIL = "mentoring.admin@study.iitm.ac.in"
+AVATAR = "https://lh3.googleusercontent.com/a/photo-1"
+
+STUDENT_FORM = {"level": "DIPLOMA", "expected_graduation": "2027"}
+MENTOR_FORM = {
+    "graduation_year": 2024,
+    "current_role": "Data Analyst",
+    "organisation": "Acme Analytics",
+    "experience": "Two years building dashboards and mentoring juniors.",
+    "modes_offered": "BOTH",
+    "confirms_graduate": True,
+}
+
+_FROM_EMAIL: Any = object()
+
+
+def make_settings(**overrides: Any) -> Settings:
+    values: dict[str, Any] = {
+        "app_env": "test",
+        "database_url": "sqlite://",
+        "secret_key": "test-secret",
+        "google_client_id": "test-client-id",
+        "cors_origins": [FRONTEND],
+        "admin_emails": [ADMIN_EMAIL],
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)  # type: ignore[call-arg]
+
+
+class FakeGoogle:
+    """Stands in for Google: a credential is a key into the accounts a test registered."""
+
+    def __init__(self) -> None:
+        self.accounts: dict[str, GoogleIdentity] = {}
+
+    def account(
+        self,
+        email: str,
+        *,
+        sub: str | None = None,
+        hd: str | None = _FROM_EMAIL,
+        verified: bool = True,
+        name: str = "Asha Rao",
+        picture: str | None = AVATAR,
+    ) -> str:
+        credential = f"credential-{len(self.accounts)}"
+        self.accounts[credential] = GoogleIdentity(
+            sub=sub or f"sub|{email}",
+            email=email,
+            email_verified=verified,
+            hosted_domain=email.partition("@")[2] if hd is _FROM_EMAIL else hd,
+            name=name,
+            picture=picture,
+        )
+        return credential
+
+    def __call__(self, credential: str) -> GoogleIdentity:
+        if credential not in self.accounts:
+            raise ApiError(401, "GOOGLE_AUTH_FAILED", "Google sign-in failed. Please try again.")
+        return self.accounts[credential]
+
+
+def sign_in(client: TestClient, google: FakeGoogle, email: str, **account: Any) -> Response:
+    return client.post("/api/v1/auth/google", json={"credential": google.account(email, **account)})
+
+
+def sign_up_student(client: TestClient, google: FakeGoogle, email: str = STUDENT_EMAIL, **account: Any) -> dict:
+    started = sign_in(client, google, email, **account)
+    assert started.status_code == 200, started.text
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"google_signup_token": started.json()["signup_token"], **STUDENT_FORM},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def sign_up_mentor(client: TestClient, google: FakeGoogle, email: str = MENTOR_EMAIL) -> dict:
+    started = sign_in(client, google, email)
+    assert started.status_code == 200, started.text
+    response = client.post(
+        "/api/v1/auth/mentor-applications",
+        json={"google_signup_token": started.json()["signup_token"], **MENTOR_FORM},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()

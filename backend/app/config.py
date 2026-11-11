@@ -1,0 +1,86 @@
+"""Settings, read from environment variables or backend/.env."""
+
+import re
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+DEV_SECRET_KEY = "dev-only-secret-change-me"
+
+# A list that can be written in the environment as "a,b,c".
+CommaList = Annotated[list[str], NoDecode]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: Literal["development", "test", "production"] = "development"
+    database_url: str = "sqlite:///./mentor_connect.db"
+    secret_key: str = DEV_SECRET_KEY
+
+    # Origins that may call the API with cookies. "*" isn't allowed with credentials.
+    cors_origins: CommaList = ["http://localhost:5173"]
+
+    session_cookie_name: str = "mc_session"
+    session_max_age_seconds: int = 7 * 24 * 60 * 60
+    session_https_only: bool = False
+
+    google_client_id: str = ""
+    # Local development only: "dev:<email>[:<name>]" counts as a verified Google account.
+    dev_fake_google: bool = False
+    signup_token_ttl_seconds: int = 10 * 60
+
+    # Every account signs in with an IITM Google Workspace account. The `hd` claim
+    # must be one of these domains, and the address decides the role.
+    allowed_google_domains: CommaList = ["ds.study.iitm.ac.in", "study.iitm.ac.in"]
+    # Students: roll-number address, e.g. 23f1000123@ds.study.iitm.ac.in
+    student_email_pattern: str = r"\d{2}[a-z]{1,2}\d{7}@ds\.study\.iitm\.ac\.in"
+    # Mentors: name-based IITM address, e.g. jane.doe@study.iitm.ac.in
+    mentor_email_pattern: str = r"[a-z][a-z0-9._-]*@(ds\.)?study\.iitm\.ac\.in"
+    # Admins are an allowlist; nobody can sign up as one.
+    admin_emails: CommaList = []
+
+    default_mentor_capacity: int = 2  # D-04
+
+    @field_validator("cors_origins", "allowed_google_domains", "admin_emails", mode="before")
+    @classmethod
+    def _split_commas(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("allowed_google_domains", "admin_emails")
+    @classmethod
+    def _lowercase(cls, value: list[str]) -> list[str]:
+        return [item.lower() for item in value]
+
+    @field_validator("student_email_pattern", "mentor_email_pattern")
+    @classmethod
+    def _valid_regex(cls, value: str) -> str:
+        try:
+            re.compile(value)
+        except re.error as exc:
+            raise ValueError(f"Invalid regular expression: {exc}") from exc
+        return value
+
+    @model_validator(mode="after")
+    def _check_safety(self) -> "Settings":
+        if self.dev_fake_google and self.app_env == "production":
+            raise ValueError("DEV_FAKE_GOOGLE must be false in production.")
+        if not self.dev_fake_google and not self.google_client_id:
+            raise ValueError("Set GOOGLE_CLIENT_ID, or DEV_FAKE_GOOGLE=true for local development.")
+        if "*" in self.cors_origins:
+            raise ValueError("CORS_ORIGINS can't be '*' because the API uses cookies. List the frontend origins.")
+        if self.app_env == "production":
+            if self.secret_key == DEV_SECRET_KEY or len(self.secret_key) < 32:
+                raise ValueError("Set SECRET_KEY to a random value of at least 32 characters.")
+            if not self.session_https_only:
+                raise ValueError("SESSION_HTTPS_ONLY must be true in production.")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
