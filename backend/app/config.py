@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: Literal["development", "test", "production"] = "development"
+    # Port for `python -m app`. The frontend's VITE_API_BASE_URL must use the same one.
+    port: int = 8000
     database_url: str = "sqlite:///./mentor_connect.db"
     secret_key: str = DEV_SECRET_KEY
 

@@ -18,9 +18,9 @@ Open http://localhost:5173. **Mock mode is on by default**, so you can log in st
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start the dev server on port 5173 |
+| `npm run dev` | Start the dev server on `FRONTEND_PORT` (default 5173) |
 | `npm run build` | Type-check, then build to `dist/` (must pass with no TypeScript errors before zipping) |
-| `npm run preview` | Serve the built `dist/` locally |
+| `npm run preview` | Serve the built `dist/` locally, on the same port |
 | `npm run typecheck` | Type-check only |
 | `npm test` | Run the mock API's acceptance tests (Vitest) |
 
@@ -87,14 +87,15 @@ page ──► src/api/index.ts ──► VITE_USE_MOCKS !== "false" ? src/mocks
 
 ### Switching to the real backend (Sprint 1)
 
-Create `frontend/.env.local`:
+Run the backend (see [backend/README.md](../backend/README.md)), then create `frontend/.env`:
 
 ```bash
+FRONTEND_PORT=5173                              # the backend's CORS_ORIGINS must be http://localhost:5173
 VITE_USE_MOCKS=false
-VITE_API_BASE_URL=/api/v1
+VITE_API_BASE_URL=http://localhost:8000/api/v1  # the backend's PORT, on localhost (not 127.0.0.1)
 ```
 
-See `.env.example` for every option. Requests are sent with cookies (`credentials: 'include'`).
+Use the backend's full URL. The dev server has no proxy, so a relative `/api/v1` reaches Vite, which answers with `index.html`, and the app then treats that page as a logged-in user. If `FRONTEND_PORT` is taken, Vite stops rather than moving to a port that CORS refuses. Requests are sent with cookies (`credentials: 'include'`). See `.env.example` for every option, and set `VITE_USE_MOCKS=true` again before building the mock-mode zip.
 
 ## Project layout
 
