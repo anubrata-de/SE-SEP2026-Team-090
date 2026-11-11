@@ -330,6 +330,7 @@ export function meView(u: UserRow): Me {
     can_resubmit:
       u.verification_status === 'REJECTED' &&
       Boolean(u.profile_edited_at && u.rejected_at && u.profile_edited_at > u.rejected_at),
+    avatar_url: u.avatar_url,
     created_at: u.created_at,
   };
 }

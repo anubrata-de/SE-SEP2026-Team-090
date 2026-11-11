@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, isApiError, type LoginInput } from '@/api';
+import { api, isApiError, type GoogleSignInResult } from '@/api';
 import type { Me } from '@/types';
 
 interface AuthValue {
   user: Me | null;
   isLoading: boolean;
-  login: (input: LoginInput) => Promise<Me>;
+  /** Check a Google credential. Starts a session when the account exists; otherwise sign-up continues. */
+  signInWithGoogle: (credential: string) => Promise<GoogleSignInResult>;
   logout: () => Promise<void>;
   /** Start a session for a user the API just created or updated. */
   setUser: (user: Me | null) => void;
@@ -37,11 +38,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [client],
   );
 
-  const login = useCallback(
-    async (input: LoginInput) => {
-      const user = await api.login(input);
-      setUser(user);
-      return user;
+  const signInWithGoogle = useCallback(
+    async (credential: string) => {
+      const result = await api.signInWithGoogle({ credential });
+      if (result.status === 'LOGGED_IN') setUser(result.user);
+      return result;
     },
     [setUser],
   );
@@ -55,8 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser]);
 
   const value = useMemo<AuthValue>(
-    () => ({ user: me.data ?? null, isLoading: me.isPending, login, logout, setUser }),
-    [me.data, me.isPending, login, logout, setUser],
+    () => ({ user: me.data ?? null, isLoading: me.isPending, signInWithGoogle, logout, setUser }),
+    [me.data, me.isPending, signInWithGoogle, logout, setUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

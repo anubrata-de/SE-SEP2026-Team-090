@@ -30,7 +30,7 @@ export function UserMenu({ inverted }: { inverted?: boolean }) {
           inverted && 'focus-visible:ring-offset-ink',
         )}
       >
-        <PersonAvatar name={user.name} tone={inverted ? 'muted' : 'ink'} />
+        <PersonAvatar name={user.name} src={user.avatar_url} tone={inverted ? 'muted' : 'ink'} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="flex flex-col gap-1.5">

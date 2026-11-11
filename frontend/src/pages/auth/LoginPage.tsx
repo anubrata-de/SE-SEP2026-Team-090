@@ -1,68 +1,35 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
-import { CircleAlert, GraduationCap, LogIn, ShieldCheck, UserRound } from 'lucide-react';
-import { toast } from 'sonner';
-import { USE_MOCKS, errorMessage } from '@/api';
-import { useAuth } from '@/auth/AuthProvider';
-import { homePath } from '@/auth/guards';
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '@/mocks';
-import { Field } from '@/components/Field';
+import { useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { CircleAlert, GraduationCap, ShieldCheck, UserRound } from 'lucide-react';
+import { USE_MOCKS } from '@/api';
+import { GoogleSignInButton } from '@/auth/GoogleSignInButton';
+import { useGoogleSignIn } from '@/auth/useGoogleSignIn';
+import { DEMO_ACCOUNTS, mockGoogleCredential } from '@/mocks';
 import { Spinner } from '@/components/QueryState';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { STUDENT_EMAIL_EXAMPLE } from '@/lib/iitmEmail';
 import { useTitle } from '@/lib/useTitle';
-import type { Me } from '@/types';
 import { AuthLayout } from './AuthLayout';
 
 const ICONS = { student: GraduationCap, mentor: UserRound, admin: ShieldCheck } as const;
 
+type DemoAccount = (typeof DEMO_ACCOUNTS)[number];
+
 export function LoginPage() {
   useTitle('Log in');
-  const { login } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const google = useGoogleSignIn({ from });
+  const [demoKey, setDemoKey] = useState<string | null>(null);
 
-  const finish = (user: Me) => {
-    toast.success(`Welcome back, ${user.role === 'ADMIN' ? user.name : user.name.split(' ')[0]}`);
-    navigate(from && from !== '/login' ? from : homePath(user), { replace: true });
-  };
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !password) {
-      setError('Enter your email and password.');
-      return;
-    }
-    setError(null);
-    setBusy('form');
-    try {
-      finish(await login({ email, password }));
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const demo = async (key: string, demoEmail: string) => {
-    setError(null);
-    setBusy(key);
-    try {
-      finish(await login({ email: demoEmail, password: DEMO_PASSWORD }));
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(null);
-    }
+  // Demo shortcuts sign in through mock Google, exactly as the account chooser would.
+  const demo = (account: DemoAccount) => {
+    setDemoKey(account.key);
+    void google.signIn(mockGoogleCredential({ email: account.email, name: account.name })).finally(() => setDemoKey(null));
   };
 
   const primary = DEMO_ACCOUNTS.filter((a) => a.key in ICONS);
@@ -73,39 +40,23 @@ export function LoginPage() {
       <Card className="flex w-full max-w-[440px] flex-col gap-6 rounded-2xl p-6 sm:p-10">
         <div className="flex flex-col gap-1.5">
           <h2 className="text-[28px] font-bold">Log in</h2>
-          <p className="text-[15px] text-muted-foreground">Use the email you signed up with.</p>
+          <p className="text-[15px] text-muted-foreground">Use your IITM Google account.</p>
         </div>
 
-        {error && (
+        {google.error && (
           <Alert variant="destructive" role="alert">
             <CircleAlert aria-hidden="true" />
-            <span>{error}</span>
+            <span>{google.error}</span>
           </Alert>
         )}
 
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <Field id="email" label="Email">
-            <Input
-              type="email"
-              autoComplete="email"
-              placeholder="you@ds.study.iitm.ac.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-          <Field id="password" label="Password">
-            <Input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" size="lg" disabled={busy !== null}>
-            {busy === 'form' ? <Spinner /> : <LogIn />}
-            Log in
-          </Button>
-        </form>
+        <div className="flex flex-col gap-3">
+          <GoogleSignInButton text="signin_with" onCredential={google.signIn} busy={google.busy && demoKey === null} />
+          <p className="text-sm text-muted-foreground">
+            Students use their roll-number email ({STUDENT_EMAIL_EXAMPLE}); mentors use their name-based IITM email. No
+            account yet? Signing in takes you to sign-up.
+          </p>
+        </div>
 
         {USE_MOCKS && (
           <div className="flex flex-col gap-3 border-t pt-5">
@@ -116,8 +67,8 @@ export function LoginPage() {
                 return (
                   <Tooltip key={account.key}>
                     <TooltipTrigger asChild>
-                      <Button variant="outline" disabled={busy !== null} onClick={() => demo(account.key, account.email)} className="px-2">
-                        {busy === account.key ? <Spinner /> : <Icon />}
+                      <Button variant="outline" disabled={google.busy} onClick={() => demo(account)} className="px-2">
+                        {demoKey === account.key ? <Spinner /> : <Icon />}
                         {account.label}
                       </Button>
                     </TooltipTrigger>
@@ -132,17 +83,15 @@ export function LoginPage() {
                   key={account.key}
                   variant="link"
                   size="sm"
-                  disabled={busy !== null}
-                  onClick={() => demo(account.key, account.email)}
+                  disabled={google.busy}
+                  onClick={() => demo(account)}
                   title={account.note}
                 >
                   {account.label}
                 </Button>
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">
-              Every demo account uses the password <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">{DEMO_PASSWORD}</code>.
-            </p>
+            <p className="text-sm text-muted-foreground">Each one signs in as that account's Google identity.</p>
           </div>
         )}
 

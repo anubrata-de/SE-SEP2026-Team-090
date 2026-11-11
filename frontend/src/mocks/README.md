@@ -32,7 +32,7 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
 | [clock.ts](clock.ts) | The mock's "now", which tests can move forward |
 | [api.test.ts](api.test.ts) | Acceptance tests (Vitest) |
-| [index.ts](index.ts) | Public exports: `mockApi`, `DEMO_ACCOUNTS`, `DEMO_PASSWORD`, `clock`, `resetDb` |
+| [index.ts](index.ts) | Public exports: `mockApi`, `DEMO_ACCOUNTS`, `mockGoogleCredential`, `clock`, `resetDb` |
 
 ## How a call runs
 
@@ -44,7 +44,7 @@ Set these in `frontend/.env.local` (see `.env.example`):
 4. It returns a deep copy of the result, so a screen can't change stored data by accident.
 5. It saves the whole database to local storage, including when the handler threw.
 
-Handlers return views, not stored rows. View builders in [core.ts](core.ts) (`meView`, `mentorCard`, `requestView`, `mentorshipView`, `sessionView` and others) build each response. That is how passwords and other users' emails stay out of every response (R7). Tags and settings hold nothing private, so they are returned as stored.
+Handlers return views, not stored rows. View builders in [core.ts](core.ts) (`meView`, `mentorCard`, `requestView`, `mentorshipView`, `sessionView` and others) build each response. That is how other users' emails stay out of every response (R7). Tags and settings hold nothing private, so they are returned as stored.
 
 ### Who is logged in
 
@@ -59,7 +59,7 @@ Each handler checks the caller's role (403 `FORBIDDEN`). Pending and rejected us
 - **Reset demo data**, in the page footer in mock mode, calls `resetDb()`. It clears the saved copy, rebuilds the seed, empties the query cache and opens the log-in page. From the browser console, `localStorage.removeItem('mentor-connect.mock-db')` followed by a reload does the same.
 - If local storage isn't available (a private window, or the quota is full), the mock runs in memory and starts fresh on every reload.
 - Each tab loads its own copy when it opens and saves the whole database after every call, so two open tabs overwrite each other's changes. Use one tab.
-- Passwords are stored in plain text. That is acceptable for generated demo data only; the backend must hash them.
+- There is no Google in mock mode. [google.ts](google.ts) builds a credential from an email and a name and treats it as a verified Google account whose Workspace domain is the email's domain. Sign-up tokens are plain JSON with an expiry, not signed.
 
 ### Ids and time
 
@@ -118,7 +118,9 @@ Screens show `errorMessage(error)`.
 |---|---|---|
 | 400 | `VALIDATION` | Missing or bad input. Also a request for a kind of help the mentor doesn't offer (`fields.mode = "not_offered"`) |
 | 401 | `UNAUTHENTICATED` | Not logged in |
-| 401 | `INVALID_CREDENTIALS` | Wrong email or password |
+| 401 | `GOOGLE_AUTH_FAILED` | The Google credential isn't valid |
+| 403 | `EMAIL_NOT_ALLOWED` | Not an IITM Google account, an email structure with no role, or a sign-up token for the other role |
+| 400 | `SIGNUP_EXPIRED` | The sign-up token is older than 10 minutes or malformed |
 | 403 | `ACCOUNT_SUSPENDED`, `ACCOUNT_DEACTIVATED` | Logging in, or sending or accepting a request, with an account that isn't active |
 | 403 | `FORBIDDEN` | Wrong role, or acting on something that belongs to someone else, such as accepting another mentor's request or confirming your own proposal |
 | 403 | `NOT_VERIFIED` | Sending or accepting a request before verification |
@@ -155,12 +157,12 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
-| `register(input)` | `POST /auth/register` | Guest | Student sign-up. Checks name (2 to 80), an IITM student email (`@ds.study.iitm.ac.in` or `@study.iitm.ac.in`), a password of 8 or more, level and expected graduation. Creates a PENDING student with an empty profile and logs them in |
-| `applyAsMentor(input)` | `POST /auth/mentor-applications` | Guest | Mentor application. Any valid email; `confirms_graduate` must be true (D-10); graduation year from 2021 to this year; role and organisation 2 to 80; experience 20 to 1000; modes offered. Starts at the default capacity, accepting requests, with a career path of one current step (the role and organisation, since the graduation year; a role naming a student, MS, MSc or PhD counts as study), and logs in as PENDING |
-| `login(input)` | `POST /auth/login` | Guest | Email is not case-sensitive. Suspended and deactivated accounts get 403 |
+| `signInWithGoogle(input)` | `POST /auth/google` | Guest | Checks the IITM Google account: Workspace domain, then the email structure decides the role (roll number = student, name-based = mentor, allowlist = admin). An existing account logs in and its Google photo is refreshed; suspended and deactivated accounts get 403. Otherwise returns `SIGNUP_REQUIRED` with a 10-minute sign-up token |
+| `register(input)` | `POST /auth/register` | Guest | Student sign-up with a student sign-up token. Name (2 to 80, defaults to the Google name), level and expected graduation. Creates a PENDING student with an empty profile and logs them in |
+| `applyAsMentor(input)` | `POST /auth/mentor-applications` | Guest | Mentor application with a mentor sign-up token. `confirms_graduate` must be true (D-10); graduation year from 2021 to this year; role and organisation 2 to 80; experience 20 to 1000; modes offered. Starts at the default capacity, accepting requests, with a career path of one current step (the role and organisation, since the graduation year; a role naming a student, MS, MSc or PhD counts as study), and logs in as PENDING |
 | `logout()` | `POST /auth/logout` | Anyone | |
 | `getMe()` | `GET /me` | Logged in | The only response that contains an email (R7). `can_resubmit` turns true once a rejected user saves a profile change |
-| `updateMe(input)` | `PATCH /me` | Logged in | Name (2 to 80; counts as a profile edit for D-11) and password (8 or more) |
+| `updateMe(input)` | `PATCH /me` | Logged in | Name (2 to 80; counts as a profile edit for D-11) |
 | `deactivateMe()` | `POST /me/deactivate` | Student, mentor | ACTIVE accounts only. Cancels the user's pending requests, ends their ACTIVE and PAUSED mentorships, notifies the other participant of each, and logs out (R10) |
 | `resubmitVerification()` | `POST /me/resubmit-verification` | Student, mentor | REJECTED accounts only, and only after a saved profile edit. Moves back to PENDING, clears the reason and marks the account as resubmitted (D-11) |
 | `getVerificationQueue(params)` | `GET /admin/verification-queue` | Admin | PENDING students and mentors, oldest first, filtered by `role`. Each item has profile details, `resubmitted`, and `iitm_email` (whether the email is an IITM address) |
@@ -362,11 +364,11 @@ The database in [db.ts](db.ts) follows the entities in REQUIREMENTS-ANALYSIS.md 
 
 `createSeed()` in [seed.ts](seed.ts) builds the sample data from a fixed random seed, so every reset gives the same people, ids and story, with dates relative to the moment of the reset. Every person is generated: names are random combinations and no record describes a real person.
 
-Every account's password is `demo1234`. Emails follow a pattern, so you can log in as anyone in the data:
+Sign in as anyone in the data by typing their email into the mock Google chooser. Emails follow a pattern:
 
-- students: `first.last@ds.study.iitm.ac.in`
-- mentors: `first.last@alumni.example.com`
-- the admin: `admin@example.com`
+- students: a roll number, `<yy>f2<6 digits>@ds.study.iitm.ac.in` (the demo students use `22f1000101` and `23f1000207`)
+- mentors: `first.last@study.iitm.ac.in`
+- the admin: `mentoring.admin@study.iitm.ac.in`
 
 The log-in page has buttons for the five demo accounts in [frontend/README.md](../../README.md#demo-logins).
 
@@ -419,7 +421,7 @@ The generated mentors leave out the Product management, Quantitative finance and
 | Mentor career path | Saved and shown newest first; kept when left out; end before start and more than 8 steps refused; a new mentor starts with their current role |
 | Admin performance insights | Mentor and student bands on the seed, highlighted bands first, the period filter, admin-only, and no message, note, agenda or feedback text (D-12, R7) |
 
-To write a test, log in with `mockApi.login({ email, password: DEMO_PASSWORD })`, move time with `clock.advanceDays(n)`, and check failures by `status` and `code`, as the `expectApiError` helper does.
+To write a test, sign in with the `as(email)` helper (mock Google sign-in), move time with `clock.advanceDays(n)`, and check failures by `status` and `code`, as the `expectApiError` helper does.
 
 ## Changing the mock
 

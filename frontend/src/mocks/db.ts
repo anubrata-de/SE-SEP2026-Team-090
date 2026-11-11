@@ -24,8 +24,10 @@ import type {
 export interface UserRow {
   id: number;
   email: string;
+  /** The Google account's stable ID. Sign-in finds accounts by this, never by email. */
+  google_sub: string;
+  avatar_url: string | null;
   name: string;
-  password: string;
   role: Role;
   account_status: AccountStatus;
   verification_status: VerificationStatus;
@@ -187,7 +189,8 @@ export interface Db {
   settings: Settings;
 }
 
-export const DB_VERSION = 2;
+// Bump when the shape changes, so a copy saved by an older build is discarded.
+export const DB_VERSION = 3;
 const STORAGE_KEY = 'mentor-connect.mock-db';
 
 function storage(): Storage | null {
