@@ -1,18 +1,24 @@
-"""Request and response bodies. Field names match frontend/src/types/models.ts."""
+"""Account request and response bodies. Field names match frontend/src/types/models.ts."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import Field, field_validator
 
-from app.models import AccountStatus, ModesOffered, Role, StudentLevel, VerificationStatus
+from app.core.schemas import Model
+from app.modules.accounts.constants import (
+    NAME_MAX,
+    NAME_MIN,
+    REJECTION_REASON_MAX,
+    REJECTION_REASON_MIN,
+    AccountStatus,
+    Role,
+    VerificationStatus,
+)
+from app.modules.profiles.constants import EXPECTED_GRADUATION_PATTERN, StudentLevel
+from app.modules.profiles.schemas import MentorDetailsIn
 
-
-class Model(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, from_attributes=True)
-
-
-Name = Annotated[str, Field(min_length=2, max_length=80)]
+Name = Annotated[str, Field(min_length=NAME_MIN, max_length=NAME_MAX)]
 
 
 # ---- Accounts --------------------------------------------------------------------
@@ -73,26 +79,13 @@ class StudentSignupIn(Model):
     google_signup_token: str = Field(min_length=1, max_length=4096)
     name: Name | None = Field(default=None, description="Defaults to the name on the Google account.")
     level: StudentLevel
-    expected_graduation: str = Field(pattern=r"^\d{4}$")
+    expected_graduation: str = Field(pattern=EXPECTED_GRADUATION_PATTERN)
 
 
-class MentorApplicationIn(Model):
+class MentorApplicationIn(MentorDetailsIn):
     google_signup_token: str = Field(min_length=1, max_length=4096)
     name: Name | None = Field(default=None, description="Defaults to the name on the Google account.")
-    graduation_year: int
-    current_role: str = Field(min_length=2, max_length=80)
-    organisation: str = Field(min_length=2, max_length=80)
-    experience: str = Field(min_length=20, max_length=1000)
-    modes_offered: ModesOffered
     confirms_graduate: bool
-
-    @field_validator("graduation_year")
-    @classmethod
-    def _graduated(cls, year: int) -> int:
-        this_year = datetime.now(UTC).year
-        if not 2021 <= year <= this_year:
-            raise ValueError(f"Choose a graduation year from 2021 to {this_year}.")
-        return year
 
     @field_validator("confirms_graduate")
     @classmethod
@@ -102,7 +95,7 @@ class MentorApplicationIn(Model):
         return value
 
 
-# ---- Admin -----------------------------------------------------------------------------
+# ---- Admin verification ------------------------------------------------------------------
 
 
 class VerificationQueueItem(Model):
@@ -116,4 +109,4 @@ class VerificationQueueItem(Model):
 
 
 class RejectIn(Model):
-    reason: str = Field(min_length=5, max_length=300)
+    reason: str = Field(min_length=REJECTION_REASON_MIN, max_length=REJECTION_REASON_MAX)

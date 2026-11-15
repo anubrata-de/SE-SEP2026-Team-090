@@ -2,14 +2,13 @@
 
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
-from app.db import utcnow
 from app.deps import DbDep, GoogleVerifierDep, SettingsDep, require_active
 from app.errors import ApiError, conflict
-from app.models import MentorProfile, Role, StudentProfile, User, VerificationStatus
-from app.schemas import (
+from app.modules.accounts import service as accounts
+from app.modules.accounts.constants import Role
+from app.modules.accounts.models import User
+from app.modules.accounts.schemas import (
     GoogleSignInIn,
     LoggedIn,
     MeOut,
@@ -19,17 +18,9 @@ from app.schemas import (
 )
 from app.security.email_rules import role_for_identity
 from app.security.sessions import end_session, start_session
-from app.security.signup_tokens import SignupClaims, make_signup_token, read_signup_token
+from app.security.signup_tokens import make_signup_token, read_signup_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-def _commit(db: Session) -> None:
-    try:
-        db.commit()
-    except IntegrityError as exc:  # Two sign-ups for the same Google account at once.
-        db.rollback()
-        raise conflict("EMAIL_TAKEN", "An account already exists for this Google account. Log in instead.") from exc
 
 
 @router.post("/google")
@@ -61,46 +52,22 @@ def sign_in_with_google(
                 name=identity.name,
                 avatar_url=identity.picture,
             )
-        user = User(
-            email=identity.email,
-            google_sub=identity.sub,
-            name=identity.name,
-            role=Role.ADMIN,
-            verification_status=VerificationStatus.VERIFIED,
-            verified_at=utcnow(),
-        )
-        db.add(user)
+        user = accounts.create_admin(db, identity)
     else:
         if user.role != role:
             raise ApiError(403, "EMAIL_NOT_ALLOWED", f"This account can no longer sign in as a {user.role.value.lower()}.")
         require_active(user)
+        accounts.record_sign_in(db, user, identity)
 
-    user.avatar_url = identity.picture  # Refreshed on every sign-in, since Google profile photos change.
-    user.last_login_at = utcnow()
-    _commit(db)
     start_session(request, user)
     return LoggedIn(user=MeOut.model_validate(user))
-
-
-def _new_user(claims: SignupClaims, name: str | None) -> User:
-    return User(
-        email=claims.email,
-        google_sub=claims.sub,
-        name=name or claims.name,
-        avatar_url=claims.picture,
-        role=claims.role,
-        last_login_at=utcnow(),
-    )
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register_student(body: StudentSignupIn, request: Request, db: DbDep, settings: SettingsDep) -> MeOut:
     """Finish a student sign-up started with Google. The account waits for admin verification (D-11)."""
     claims = read_signup_token(settings, body.google_signup_token, Role.STUDENT)
-    user = _new_user(claims, body.name)
-    user.student_profile = StudentProfile(level=body.level, expected_graduation=body.expected_graduation)
-    db.add(user)
-    _commit(db)
+    user = accounts.register_student(db, claims, body)
     start_session(request, user)
     return MeOut.model_validate(user)
 
@@ -109,17 +76,7 @@ def register_student(body: StudentSignupIn, request: Request, db: DbDep, setting
 def apply_as_mentor(body: MentorApplicationIn, request: Request, db: DbDep, settings: SettingsDep) -> MeOut:
     """Finish a mentor application started with Google. The account waits for admin verification (D-10, D-11)."""
     claims = read_signup_token(settings, body.google_signup_token, Role.MENTOR)
-    user = _new_user(claims, body.name)
-    user.mentor_profile = MentorProfile(
-        graduation_year=body.graduation_year,
-        current_role=body.current_role,
-        organisation=body.organisation,
-        experience=body.experience,
-        modes_offered=body.modes_offered,
-        capacity=settings.default_mentor_capacity,
-    )
-    db.add(user)
-    _commit(db)
+    user = accounts.register_mentor(db, claims, body)
     start_session(request, user)
     return MeOut.model_validate(user)
 

@@ -1,0 +1,59 @@
+"""Profiles: tables, enums, field limits and career path rules
+(REQUIREMENTS-ANALYSIS.md §2, frontend/src/mocks/README.md "Profiles and tags" and "Career path")."""
+
+import re
+from enum import StrEnum
+
+# ---- Tables ------------------------------------------------------------------------------
+
+STUDENT_PROFILES_TABLE = "student_profiles"
+MENTOR_PROFILES_TABLE = "mentor_profiles"
+PROFILE_TAGS_TABLE = "profile_tags"
+CAREER_STEPS_TABLE = "career_steps"
+
+
+# ---- Enums -------------------------------------------------------------------------------
+
+
+class StudentLevel(StrEnum):
+    FOUNDATION = "FOUNDATION"
+    DIPLOMA = "DIPLOMA"
+    DEGREE = "DEGREE"
+
+
+class ModesOffered(StrEnum):
+    ONE_OFF = "ONE_OFF"
+    ONGOING = "ONGOING"
+    BOTH = "BOTH"
+
+
+class CareerKind(StrEnum):
+    WORK = "WORK"
+    STUDY = "STUDY"
+
+
+# ---- Students ----------------------------------------------------------------------------
+
+EXPECTED_GRADUATION_PATTERN = r"^\d{4}$"
+EXPECTED_GRADUATION_MAX = 7
+STUDENT_SUMMARY_MAX = 600  # Longer summaries are cut to this.
+
+
+# ---- Mentors -----------------------------------------------------------------------------
+
+FIRST_GRADUATION_YEAR = 2021  # The first IITM BS graduates (D-10).
+CURRENT_ROLE_MIN, CURRENT_ROLE_MAX = 2, 80
+ORGANISATION_MIN, ORGANISATION_MAX = 2, 80
+EXPERIENCE_MIN, EXPERIENCE_MAX = 20, 1000
+MIN_CAPACITY = 1  # R3. The maximum is the max_capacity rule setting.
+
+
+# ---- Career path -------------------------------------------------------------------------
+
+CAREER_MAX_STEPS = 8
+CAREER_EARLIEST_YEAR = 2015
+CAREER_TITLE_MIN, CAREER_TITLE_MAX = 2, 80
+CAREER_ORGANISATION_MIN, CAREER_ORGANISATION_MAX = 2, 80
+CAREER_SUMMARY_MAX = 300
+# A new mentor's first step is STUDY when their current role names a course of study.
+STUDY_ROLE_PATTERN = re.compile(r"\b(student|ms|msc|mba|phd|master)", re.IGNORECASE)

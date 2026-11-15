@@ -8,6 +8,9 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 DEV_SECRET_KEY = "dev-only-secret-change-me"
+# The local database from the README's setup steps.
+DEV_DATABASE_URL = "postgresql+psycopg://mentor_connect:mentor_connect@localhost:5432/mentor_connect"
+_POSTGRES_SCHEMES = ("postgresql+psycopg", "postgresql", "postgres")
 
 # A list that can be written in the environment as "a,b,c".
 CommaList = Annotated[list[str], NoDecode]
@@ -19,7 +22,8 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     # Port for `python -m app`. The frontend's VITE_API_BASE_URL must use the same one.
     port: int = 8000
-    database_url: str = "sqlite:///./mentor_connect.db"
+    # PostgreSQL. Plain postgres:// and postgresql:// URLs, as Neon and Supabase give them, work too.
+    database_url: str = DEV_DATABASE_URL
     secret_key: str = DEV_SECRET_KEY
 
     # Origins that may call the API with cookies. "*" isn't allowed with credentials.
@@ -44,7 +48,15 @@ class Settings(BaseSettings):
     # Admins are an allowlist; nobody can sign up as one.
     admin_emails: CommaList = []
 
-    default_mentor_capacity: int = 2  # D-04
+    # Rule numbers such as mentor capacity aren't here: they're admin-editable settings (app/modules/rules, R14).
+
+    @field_validator("database_url")
+    @classmethod
+    def _postgres_with_psycopg(cls, url: str) -> str:
+        scheme, separator, rest = url.partition("://")
+        if not separator or scheme not in _POSTGRES_SCHEMES:
+            raise ValueError(f"DATABASE_URL must be a PostgreSQL URL, such as {DEV_DATABASE_URL}")
+        return f"postgresql+psycopg://{rest}"  # The driver in requirements.txt (psycopg 3).
 
     @field_validator("cors_origins", "allowed_google_domains", "admin_emails", mode="before")
     @classmethod
