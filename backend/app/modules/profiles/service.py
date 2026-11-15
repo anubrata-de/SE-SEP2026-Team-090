@@ -34,8 +34,19 @@ from app.modules.tags.models import Tag
 # ---- Tags on a profile -------------------------------------------------------------------
 
 
+def tags_by_user(db: Session, user_ids: Iterable[int]) -> dict[int, list[Tag]]:
+    """Each user's profile tags, in one query."""
+    ids = list(user_ids)
+    found: dict[int, list[Tag]] = {user_id: [] for user_id in ids}
+    if ids:
+        query = select(ProfileTag.user_id, Tag).join(Tag, Tag.id == ProfileTag.tag_id).where(ProfileTag.user_id.in_(ids))
+        for user_id, tag in db.execute(query):
+            found[user_id].append(tag)
+    return found
+
+
 def _tags_of(db: Session, user_id: int) -> list[Tag]:
-    return list(db.scalars(select(Tag).join(ProfileTag, ProfileTag.tag_id == Tag.id).where(ProfileTag.user_id == user_id)))
+    return tags_by_user(db, [user_id])[user_id]
 
 
 def _replace_tags(db: Session, user_id: int, chosen: Sequence[Tag]) -> None:
@@ -146,9 +157,13 @@ def _mentor_is_linked(db: Session, mentor_id: int, student_id: int) -> bool:
 # ---- Mentors -----------------------------------------------------------------------------
 
 
+def places_used_by(db: Session, mentor_ids: Iterable[int]) -> dict[int, int]:
+    """R3: each mentor's ACTIVE and PAUSED mentorships. Mentorships arrive in phase 4; until then there are none."""
+    return {mentor_id: 0 for mentor_id in mentor_ids}
+
+
 def places_used(db: Session, mentor_id: int) -> int:
-    """R3: the mentor's ACTIVE and PAUSED mentorships. Mentorships arrive in phase 4; until then there are none."""
-    return 0
+    return places_used_by(db, [mentor_id])[mentor_id]
 
 
 def _mentor_profile(user: User) -> MentorProfile:

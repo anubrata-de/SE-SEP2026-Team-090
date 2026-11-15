@@ -27,6 +27,13 @@ class ModesOffered(StrEnum):
     BOTH = "BOTH"
 
 
+class Mode(StrEnum):
+    """The kind of help a request asks for. A mentor offering BOTH matches either."""
+
+    ONE_OFF = "ONE_OFF"
+    ONGOING = "ONGOING"
+
+
 class CareerKind(StrEnum):
     WORK = "WORK"
     STUDY = "STUDY"

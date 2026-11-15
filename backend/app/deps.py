@@ -69,3 +69,5 @@ StudentOrMentor = Annotated[User, Depends(require_roles(Role.STUDENT, Role.MENTO
 StudentUser = Annotated[User, Depends(require_roles(Role.STUDENT))]
 MentorUser = Annotated[User, Depends(require_roles(Role.MENTOR))]
 MentorOrAdmin = Annotated[User, Depends(require_roles(Role.MENTOR, Role.ADMIN))]
+StudentOrAdmin = Annotated[User, Depends(require_roles(Role.STUDENT, Role.ADMIN))]
+AnyRole = Annotated[User, Depends(require_roles(Role.STUDENT, Role.MENTOR, Role.ADMIN))]

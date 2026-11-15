@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import admin, auth, health, me, notifications, profiles, students, tags
+from app.api.v1 import admin, auth, health, me, mentors, notifications, profiles, students, tags
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -11,5 +11,6 @@ api_router.include_router(me.router)
 api_router.include_router(notifications.router)
 api_router.include_router(profiles.router)
 api_router.include_router(students.router)
+api_router.include_router(mentors.router)
 api_router.include_router(tags.router)
 api_router.include_router(admin.router)

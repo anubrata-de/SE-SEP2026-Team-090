@@ -96,6 +96,9 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | PATCH | `/api/v1/me/mentor-profile/availability` | Mentor | `capacity` from 1 to the `max_capacity` setting, and `accepting_requests` |
 | GET | `/api/v1/students/{id}` | Mentor or admin | A student's profile without contact details. A mentor sees only students who requested them or share a mentorship (403 otherwise) |
 | GET | `/api/v1/tags` | Logged in | Active tags sorted by name (`?type=PATHWAY\|DOMAIN\|SKILL`) |
+| GET | `/api/v1/mentors` | Student, mentor, admin | Verified, active, visible mentors other than you (R5), as `{items, total, page, page_size}`. Filters: `q` (every word must appear in the name, role, organisation, experience, career path or tag names), `pathway`, `domain`, `skill`, `mode`. `sort`: `best` (open first, then match score, then name), `free` or `recent`. 9 per page, at most 100. Mentors can search so they can refer a student |
+| GET | `/api/v1/mentors/suggestions` | Student | Up to 3 open mentors who share tags with you, with a `score` (3 per pathway, 2 per domain, 1 per skill) and up to 4 `reasons`. Leaves out mentors you have a pending request, mentorship, cooldown or block with |
+| GET | `/api/v1/mentors/{id}` | Student or admin | The card plus experience, career, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
 | GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
 | POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED. Notifies the user |
 | POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason. Notifies the user with the reason |
@@ -117,12 +120,14 @@ app/
   config.py          Settings from the environment or .env
   errors.py          ApiError and the error JSON shape
   deps.py            Current user, role checks, settings and DB dependencies
-  core/              clock (tests move time), row locks, status transitions, the base body model
+  core/              clock (tests move time), row locks, status transitions, pagination, the base body model
   db/                Base and column helpers, engine and session, registry of every table, schema.sql
   modules/<area>/    constants.py (schema structure), models.py, schemas.py, service.py (the rules)
     accounts/        users, sign-up, verification, deactivation
     profiles/        student and mentor profiles, profile tags, career path, availability
     tags/            the admin-managed pathway, domain and skill lists
+    discovery/       mentor search, a mentor's page, suggestions, match scores and request eligibility;
+                     links.py gathers what links a student to mentors (requests, mentorships, blocks, ratings)
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)
