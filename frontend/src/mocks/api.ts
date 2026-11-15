@@ -1,5 +1,6 @@
-import type { Api } from '@/api/contract';
+import type { Api, GoogleSignInResult } from '@/api/contract';
 import type { ErrorCode } from '@/api/errors';
+import { IITM_GOOGLE_DOMAINS, MENTOR_EMAIL, STUDENT_EMAIL } from '@/lib/iitmEmail';
 import {
   CAREER_KINDS,
   DECLINE_REASONS,
@@ -31,6 +32,8 @@ import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/lib/care
 import { HEALTH } from '@/lib/health';
 import { addDays, clock, daysBetween } from './clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from './db';
+import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from './google';
+import { MOCK_ADMIN_EMAILS } from './seed';
 import {
   audit,
   availability,
@@ -73,7 +76,6 @@ import {
 } from './core';
 
 const IITM_EMAIL = /^[^\s@]+@(ds\.)?study\.iitm\.ac\.in$/i;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LEVEL_LABEL = { FOUNDATION: 'Foundation level', DIPLOMA: 'Diploma level', DEGREE: 'Degree level' } as const;
 const MODE_LABEL = { ONE_OFF: 'one-off calls', ONGOING: 'ongoing mentorship', BOTH: 'one-off calls and ongoing mentorship' } as const;
 
@@ -131,17 +133,40 @@ function startingCareer(role: string, organisation: string, graduationYear: numb
   return [{ kind, title: role, organisation, start_year: graduationYear, end_year: null, summary: '' }];
 }
 
-function newUser(d: Db, role: 'STUDENT' | 'MENTOR', name: string, email: string, password: string): UserRow {
-  if (d.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
-    conflict('EMAIL_TAKEN', 'An account with this email already exists. Log in instead.');
+// ---- Google sign-in (mirrors backend/app/security/email_rules.py) ---------------
+
+function notAllowed(message: string): never {
+  return fail(403, 'EMAIL_NOT_ALLOWED', message);
+}
+
+/** The role this Google account signs in as. The email's structure decides it. */
+function roleForGoogleAccount(email: string, hostedDomain: string | null): UserRow['role'] {
+  if (!hostedDomain || !IITM_GOOGLE_DOMAINS.includes(hostedDomain)) notAllowed('Sign in with your IITM Google account.');
+  if (MOCK_ADMIN_EMAILS.includes(email)) return 'ADMIN';
+  if (STUDENT_EMAIL.test(email)) return 'STUDENT';
+  if (MENTOR_EMAIL.test(email)) return 'MENTOR';
+  return notAllowed("This IITM email address can't be used for a student or mentor account.");
+}
+
+function signupClaims(token: unknown, role: 'STUDENT' | 'MENTOR'): MockSignupClaims {
+  const claims =
+    readMockSignupToken(token) ?? fail(400, 'SIGNUP_EXPIRED', 'Your Google sign-in has expired. Continue with Google again.');
+  if (claims.role !== role) notAllowed(`This Google account can't sign up as a ${role.toLowerCase()}.`);
+  return claims;
+}
+
+function newUser(d: Db, claims: MockSignupClaims, name: string): UserRow {
+  if (d.users.some((u) => u.google_sub === claims.sub || u.email.toLowerCase() === claims.email)) {
+    conflict('EMAIL_TAKEN', 'An account already exists for this Google account. Log in instead.');
   }
   const now = clock.nowIso();
   const user: UserRow = {
     id: nextId(d, 'users'),
-    email,
+    email: claims.email,
+    google_sub: claims.sub,
+    avatar_url: claims.picture,
     name,
-    password,
-    role,
+    role: claims.role,
     account_status: 'ACTIVE',
     verification_status: 'PENDING',
     rejection_reason: null,
@@ -157,13 +182,6 @@ function newUser(d: Db, role: 'STUDENT' | 'MENTOR', name: string, email: string,
   d.current_user_id = user.id;
   audit(d, user.id, 'USER', user.id, 'REGISTER', null, 'PENDING');
   return user;
-}
-
-function validatePassword(password: unknown): string {
-  if (typeof password !== 'string' || password.length < 8) {
-    invalid('Use a password of at least 8 characters.', { password: 'too_short' });
-  }
-  return password;
 }
 
 // ---- Request eligibility (R1, R2, R3, R5, D-03) --------------------------------
@@ -585,32 +603,56 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
 
 export const mockApi: Api = {
   // Accounts and roles ----------------------------------------------------------
+  signInWithGoogle: (input) =>
+    handle((d): GoogleSignInResult => {
+      const identity =
+        readMockGoogleCredential(input.credential) ?? fail(401, 'GOOGLE_AUTH_FAILED', 'Google sign-in failed. Please try again.');
+      const role = roleForGoogleAccount(identity.email, identity.hosted_domain);
+      const user = d.users.find((u) => u.google_sub === identity.sub);
+      if (!user) {
+        if (d.users.some((u) => u.email.toLowerCase() === identity.email)) {
+          conflict('EMAIL_TAKEN', 'This email is linked to a different Google account. Ask an admin for help.');
+        }
+        // The seed always creates the mock's allowlisted admin, so only students and mentors sign up.
+        if (role === 'ADMIN') notAllowed('This admin account is not set up.');
+        return {
+          status: 'SIGNUP_REQUIRED',
+          signup_token: makeMockSignupToken(identity, role),
+          role,
+          email: identity.email,
+          name: identity.name,
+          avatar_url: identity.picture,
+        };
+      }
+      if (user.role !== role) notAllowed(`This account can no longer sign in as a ${user.role.toLowerCase()}.`);
+      requireActiveAccount(user);
+      user.avatar_url = identity.picture; // Refreshed on every sign-in, as the backend does.
+      d.current_user_id = user.id;
+      return { status: 'LOGGED_IN', user: meView(user) };
+    }),
+
   register: (input) =>
     handle((d) => {
-      const name = requireText(input.name, 'name', 'Name', 2, 80);
-      const email = requireText(input.email, 'email', 'Email', 3, 120).toLowerCase();
-      if (!IITM_EMAIL.test(email)) invalid('Use your IITM BS student email (…@ds.study.iitm.ac.in).', { email: 'domain' });
-      const password = validatePassword(input.password);
+      const claims = signupClaims(input.google_signup_token, 'STUDENT');
+      const name = input.name === undefined ? claims.name : requireText(input.name, 'name', 'Name', 2, 80);
       if (!STUDENT_LEVELS.includes(input.level)) invalid('Choose your level.', { level: 'required' });
       const graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
-      const user = newUser(d, 'STUDENT', name, email, password);
+      const user = newUser(d, claims, name);
       d.student_profiles.push({ user_id: user.id, level: input.level, expected_graduation: graduation, summary: '', tag_ids: [] });
       return meView(user);
     }),
 
   applyAsMentor: (input) =>
     handle((d) => {
-      const name = requireText(input.name, 'name', 'Name', 2, 80);
-      const email = requireText(input.email, 'email', 'Email', 3, 120).toLowerCase();
-      if (!EMAIL.test(email)) invalid('Enter a valid email address.', { email: 'format' });
-      const password = validatePassword(input.password);
+      const claims = signupClaims(input.google_signup_token, 'MENTOR');
+      const name = input.name === undefined ? claims.name : requireText(input.name, 'name', 'Name', 2, 80);
       if (!input.confirms_graduate) invalid('Only IITM BS graduates can mentor (D-10).', { confirms_graduate: 'required' });
       const year = requireInt(input.graduation_year, 'graduation_year', 'Graduation year', 2021, clock.now().getFullYear());
       const role = requireText(input.current_role, 'current_role', 'Current role', 2, 80);
       const org = requireText(input.organisation, 'organisation', 'Organisation', 2, 80);
       const experience = requireText(input.experience, 'experience', 'Experience', 20, 1000);
       if (!MODES_OFFERED.includes(input.modes_offered)) invalid('Choose what you can offer.', { modes_offered: 'required' });
-      const user = newUser(d, 'MENTOR', name, email, password);
+      const user = newUser(d, claims, name);
       d.mentor_profiles.push({
         user_id: user.id,
         graduation_year: year,
@@ -623,16 +665,6 @@ export const mockApi: Api = {
         accepting_requests: true,
         tag_ids: [],
       });
-      return meView(user);
-    }),
-
-  login: (input) =>
-    handle((d) => {
-      const email = (input.email ?? '').trim().toLowerCase();
-      const user = d.users.find((u) => u.email.toLowerCase() === email);
-      if (!user || user.password !== input.password) fail(401, 'INVALID_CREDENTIALS', 'That email and password don’t match.');
-      requireActiveAccount(user);
-      d.current_user_id = user.id;
       return meView(user);
     }),
 
@@ -650,7 +682,6 @@ export const mockApi: Api = {
         user.name = requireText(input.name, 'name', 'Name', 2, 80);
         markProfileEdited(user);
       }
-      if (input.password !== undefined) user.password = validatePassword(input.password);
       return meView(user);
     }),
 

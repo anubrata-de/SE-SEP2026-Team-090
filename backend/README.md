@@ -12,7 +12,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env            # DEV_FAKE_GOOGLE=true lets you sign in without Google
-uvicorn app.main:app --reload   # http://localhost:8000
+python -m app                   # http://localhost:8000, or the PORT in .env; reloads on changes in development
 ```
 
 - Interactive docs: http://localhost:8000/docs
@@ -70,6 +70,7 @@ Errors use the frontend's shape: `{"code", "message", "fields"?}`. Validation er
 ```
 app/
   main.py            ASGI entry point (uvicorn app.main:app)
+  __main__.py        python -m app: runs uvicorn on PORT from .env
   factory.py         create_app(): CORS, sessions, error handlers, routers
   config.py          Settings from the environment or .env
   db.py              Engine, Base, UTC datetimes, per-request session
@@ -87,12 +88,16 @@ To add an area such as mentors or requests, create `app/api/v1/<area>.py` with `
 
 ## Connecting the frontend
 
-CORS allows the origins in `CORS_ORIGINS` (default `http://localhost:5173`) and allows credentials. In `frontend/.env.local`:
+CORS allows the origins in `CORS_ORIGINS` (default `http://localhost:5173`) and allows credentials. The two ports have to agree:
 
-```
-VITE_USE_MOCKS=false
-VITE_API_BASE_URL=http://localhost:8000/api/v1
-```
+| Setting | File | Default |
+|---|---|---|
+| `PORT` | `backend/.env` | `8000` |
+| `CORS_ORIGINS` | `backend/.env` | `http://localhost:5173`, which must match `FRONTEND_PORT` |
+| `FRONTEND_PORT` | `frontend/.env` | `5173` (Vite stops if it's taken, rather than moving to a port CORS refuses) |
+| `VITE_API_BASE_URL` | `frontend/.env` | `http://localhost:8000/api/v1`, which must match `PORT` |
+
+In `frontend/.env`, also set `VITE_USE_MOCKS=false`.
 
 Use `localhost` for both the frontend and the backend, not `127.0.0.1`, so the browser treats them as the same site and sends the cookie.
 

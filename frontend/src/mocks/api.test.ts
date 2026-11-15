@@ -3,11 +3,13 @@ import { ApiError } from '@/api/errors';
 import { mockApi as api } from './api';
 import { clock } from './clock';
 import { getDb, resetDb } from './core';
-import { DEMO_PASSWORD } from './seed';
+import { mockGoogleCredential, type MockGoogleAccount } from './google';
+import { DEMO_ACCOUNTS } from './seed';
 
-const AARAV = 'aarav.sen@ds.study.iitm.ac.in';
-const MEERA = 'meera.iyer@alumni.example.com';
-const ADMIN = 'admin@example.com';
+const demoEmail = (key: (typeof DEMO_ACCOUNTS)[number]['key']) => DEMO_ACCOUNTS.find((a) => a.key === key)!.email;
+const AARAV = demoEmail('student');
+const MEERA = demoEmail('mentor');
+const ADMIN = demoEmail('admin');
 
 const idOf = (email: string) => {
   const user = getDb().users.find((u) => u.email === email);
@@ -19,7 +21,19 @@ const idByName = (name: string) => {
   if (!user) throw new Error(`No seed user ${name}`);
   return user.id;
 };
-const as = (email: string) => api.login({ email, password: DEMO_PASSWORD });
+const google = (account: MockGoogleAccount) => api.signInWithGoogle({ credential: mockGoogleCredential(account) });
+/** Sign in as an existing account through mock Google. */
+async function as(email: string) {
+  const result = await google({ email });
+  if (result.status !== 'LOGGED_IN') throw new Error(`No account for ${email}`);
+  return result.user;
+}
+/** Start a sign-up through mock Google and return the sign-up token. */
+async function startSignup(account: MockGoogleAccount) {
+  const result = await google(account);
+  if (result.status !== 'SIGNUP_REQUIRED') throw new Error(`${account.email} already has an account`);
+  return result;
+}
 const asName = (name: string) => as(getDb().users.find((u) => u.name === name)?.email ?? '');
 const inDays = (days: number) => new Date(clock.now().getTime() + days * 86_400_000).toISOString();
 
@@ -54,6 +68,63 @@ async function freshOneOff() {
 beforeEach(() => {
   clock.reset();
   resetDb();
+});
+
+describe('Google sign-in with an IITM account', () => {
+  const NEW_STUDENT = '24f1009999@ds.study.iitm.ac.in';
+  const PHOTO = 'https://lh3.googleusercontent.com/a/photo-1';
+  const STUDENT_FORM = { level: 'DIPLOMA', expected_graduation: '2027' } as const;
+
+  it('logs in an existing account and refreshes its Google photo', async () => {
+    const result = await google({ email: AARAV, picture: PHOTO });
+    expect(result).toMatchObject({ status: 'LOGGED_IN', user: { email: AARAV, role: 'STUDENT', avatar_url: PHOTO } });
+    expect((await api.getMe()).avatar_url).toBe(PHOTO);
+  });
+
+  it('signs up a new student only after the form is sent', async () => {
+    const signup = await startSignup({ email: NEW_STUDENT, name: 'Asha Rao', picture: PHOTO });
+    expect(signup).toMatchObject({ role: 'STUDENT', email: NEW_STUDENT, name: 'Asha Rao', avatar_url: PHOTO });
+    await expectApiError(api.getMe(), 401, 'UNAUTHENTICATED');
+
+    const me = await api.register({ google_signup_token: signup.signup_token, ...STUDENT_FORM });
+    expect(me).toMatchObject({ name: 'Asha Rao', role: 'STUDENT', verification_status: 'PENDING', avatar_url: PHOTO });
+    expect((await as(NEW_STUDENT)).id).toBe(me.id);
+  });
+
+  it('decides the role from the email structure', async () => {
+    expect((await startSignup({ email: 'jane.doe@study.iitm.ac.in' })).role).toBe('MENTOR');
+    expect((await as(ADMIN)).role).toBe('ADMIN');
+  });
+
+  it('refuses personal and unknown-structure accounts', async () => {
+    await expectApiError(google({ email: 'asha.rao@gmail.com' }), 403, 'EMAIL_NOT_ALLOWED');
+    await expectApiError(google({ email: '1234@ds.study.iitm.ac.in' }), 403, 'EMAIL_NOT_ALLOWED');
+    await expectApiError(google({ email: '23f1000123@study.iitm.ac.in' }), 403, 'EMAIL_NOT_ALLOWED');
+    await expectApiError(api.signInWithGoogle({ credential: 'not-a-credential' }), 401, 'GOOGLE_AUTH_FAILED');
+  });
+
+  it('binds the sign-up token to its role and expires it after 10 minutes', async () => {
+    const student = await startSignup({ email: NEW_STUDENT });
+    await expectApiError(
+      api.applyAsMentor({
+        google_signup_token: student.signup_token, graduation_year: 2024, current_role: 'Analyst', organisation: 'Acme',
+        experience: 'Two years building dashboards for retail teams.', modes_offered: 'BOTH', confirms_graduate: true,
+      }),
+      403,
+      'EMAIL_NOT_ALLOWED',
+    );
+    clock.advanceHours(1);
+    await expectApiError(api.register({ google_signup_token: student.signup_token, ...STUDENT_FORM }), 400, 'SIGNUP_EXPIRED');
+  });
+
+  it('refuses a second sign-up and a suspended account', async () => {
+    const signup = await startSignup({ email: NEW_STUDENT });
+    await api.register({ google_signup_token: signup.signup_token, ...STUDENT_FORM });
+    await expectApiError(api.register({ google_signup_token: signup.signup_token, ...STUDENT_FORM }), 409, 'EMAIL_TAKEN');
+
+    const yash = getDb().users.find((u) => u.name === 'Yash Mishra')!;
+    await expectApiError(google({ email: yash.email }), 403, 'ACCOUNT_SUSPENDED');
+  });
 });
 
 describe('one-off sessions (D-13)', () => {
@@ -361,12 +432,12 @@ describe('mentor career path', () => {
   });
 
   it('starts a new mentor with their current role', async () => {
+    const signup = await startSignup({ email: 'test.mentor@study.iitm.ac.in', name: 'Test Mentor' });
     await api.applyAsMentor({
-      name: 'Test Mentor', email: 'test.mentor@example.com', password: DEMO_PASSWORD, graduation_year: 2024,
+      google_signup_token: signup.signup_token, graduation_year: 2024,
       current_role: 'MS Statistics student', organisation: 'University in India',
       experience: 'Happy to talk about statistics programmes in India.', modes_offered: 'BOTH', confirms_graduate: true,
     });
-    await as('test.mentor@example.com');
     expect((await api.getMentorProfile()).career).toEqual([
       { kind: 'STUDY', title: 'MS Statistics student', organisation: 'University in India', start_year: 2024, end_year: null, summary: '' },
     ]);

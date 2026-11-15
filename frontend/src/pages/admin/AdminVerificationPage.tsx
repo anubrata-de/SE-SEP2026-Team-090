@@ -211,7 +211,7 @@ export function AdminVerificationPage() {
                 </TableBody>
               </Table>
               <p className="border-t px-5 py-3 text-sm text-muted-foreground">
-                Showing {items.length} of {all.length} · oldest first. Admins never see passwords or full email addresses here.
+                Showing {items.length} of {all.length} · oldest first. Admins never see full email addresses here.
               </p>
             </Card>
           )

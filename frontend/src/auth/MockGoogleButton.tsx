@@ -1,0 +1,104 @@
+import { useState, type FormEvent } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { DEMO_ACCOUNTS, mockGoogleCredential, type MockGoogleAccount } from '@/mocks';
+import { Field } from '@/components/Field';
+import { GoogleLogo } from '@/components/GoogleLogo';
+import { PersonAvatar } from '@/components/PersonAvatar';
+import { Spinner } from '@/components/QueryState';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
+import { MENTOR_EMAIL_EXAMPLE, STUDENT_EMAIL_EXAMPLE } from '@/lib/iitmEmail';
+import type { GoogleSignInButtonProps } from './GoogleSignInButton';
+
+const LABEL = {
+  signin_with: 'Sign in with Google',
+  signup_with: 'Sign up with Google',
+  continue_with: 'Continue with Google',
+} as const;
+
+/** Mock mode: a pretend Google account chooser. The mock API applies the same IITM email rules as the backend. */
+export function MockGoogleButton({ onCredential, text = 'continue_with', busy }: GoogleSignInButtonProps) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const choose = (account: MockGoogleAccount) => {
+    setOpen(false);
+    onCredential(mockGoogleCredential(account));
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const address = email.trim();
+    if (!/^[^\s@]+@[^\s@]+$/.test(address)) {
+      setError('Enter an email address.');
+      return;
+    }
+    choose(name.trim() ? { email: address, name: name.trim() } : { email: address });
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setError(null);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="lg" disabled={busy} className="w-full bg-card">
+          {busy ? <Spinner /> : <GoogleLogo />}
+          {LABEL[text]}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Choose an account</DialogTitle>
+          <DialogDescription>
+            Demo mode has no real Google sign-in. Pick a demo account, or type any IITM email to try signing up.
+          </DialogDescription>
+        </DialogHeader>
+        <ul className="flex flex-col gap-1" aria-label="Demo accounts">
+          {DEMO_ACCOUNTS.map((account) => (
+            <li key={account.key}>
+              <button
+                type="button"
+                onClick={() => choose({ email: account.email, name: account.name })}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <PersonAvatar name={account.name} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {account.name} <span className="font-normal text-muted-foreground">· {account.label}</span>
+                  </span>
+                  <span className="block truncate text-sm text-muted-foreground">{account.email}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <Separator />
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <p className="text-sm font-semibold">Use another account</p>
+          <Field
+            id="mock-google-email"
+            label="IITM email"
+            error={error}
+            hint={`Students: ${STUDENT_EMAIL_EXAMPLE}. Mentors: ${MENTOR_EMAIL_EXAMPLE}.`}
+          >
+            <Input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field id="mock-google-name" label="Name on the Google account" optional>
+            <Input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Button type="submit">
+            Continue <ArrowRight />
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
