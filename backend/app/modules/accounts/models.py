@@ -1,69 +1,56 @@
-"""Tables for accounts and profiles (REQUIREMENTS-ANALYSIS.md §2)."""
+"""Account tables (REQUIREMENTS-ANALYSIS.md §2). Names, enums and limits come from constants.py."""
 
 from __future__ import annotations
 
 from datetime import datetime
-from enum import StrEnum
 
-from sqlalchemy import Enum, ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db import Base, UTCDateTime, utcnow
-
-
-class Role(StrEnum):
-    STUDENT = "STUDENT"
-    MENTOR = "MENTOR"
-    ADMIN = "ADMIN"
-
-
-class AccountStatus(StrEnum):
-    ACTIVE = "ACTIVE"
-    SUSPENDED = "SUSPENDED"
-    DEACTIVATED = "DEACTIVATED"
-
-
-class VerificationStatus(StrEnum):
-    PENDING = "PENDING"
-    VERIFIED = "VERIFIED"
-    REJECTED = "REJECTED"
-
-
-class StudentLevel(StrEnum):
-    FOUNDATION = "FOUNDATION"
-    DIPLOMA = "DIPLOMA"
-    DEGREE = "DEGREE"
-
-
-class ModesOffered(StrEnum):
-    ONE_OFF = "ONE_OFF"
-    ONGOING = "ONGOING"
-    BOTH = "BOTH"
-
-
-def _enum(cls: type[StrEnum]) -> Enum:
-    return Enum(cls, native_enum=False, length=16, validate_strings=True)
+from app.core.clock import utcnow
+from app.db.base import Base, UTCDateTime, enum_column, fk
+from app.modules.accounts.constants import (
+    AVATAR_URL_MAX,
+    CURRENT_ROLE_MAX,
+    EMAIL_MAX,
+    EXPECTED_GRADUATION_MAX,
+    GOOGLE_SUB_MAX,
+    MENTOR_PROFILES_TABLE,
+    MIN_CAPACITY,
+    NAME_MAX,
+    ORGANISATION_MAX,
+    REJECTION_REASON_MAX,
+    STUDENT_PROFILES_TABLE,
+    USERS_TABLE,
+    AccountStatus,
+    ModesOffered,
+    Role,
+    StudentLevel,
+    VerificationStatus,
+)
 
 
 class User(Base):
     """One account, one role. Every account signs in with an IITM Google account; there are no passwords."""
 
-    __tablename__ = "users"
+    __tablename__ = USERS_TABLE
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(String(254), unique=True)
+    email: Mapped[str] = mapped_column(String(EMAIL_MAX), unique=True)
     # Google's stable account ID. Accounts are found by this, never by email.
-    google_sub: Mapped[str] = mapped_column(String(255), unique=True)
-    name: Mapped[str] = mapped_column(String(80))
+    google_sub: Mapped[str] = mapped_column(String(GOOGLE_SUB_MAX), unique=True)
+    name: Mapped[str] = mapped_column(String(NAME_MAX))
     # Google profile photo, refreshed on every sign-in.
-    avatar_url: Mapped[str | None] = mapped_column(String(2048))
-    role: Mapped[Role] = mapped_column(_enum(Role))
-    account_status: Mapped[AccountStatus] = mapped_column(_enum(AccountStatus), default=AccountStatus.ACTIVE)
-    verification_status: Mapped[VerificationStatus] = mapped_column(
-        _enum(VerificationStatus), default=VerificationStatus.PENDING
+    avatar_url: Mapped[str | None] = mapped_column(String(AVATAR_URL_MAX))
+    role: Mapped[Role] = mapped_column(enum_column(Role, "role"))
+    account_status: Mapped[AccountStatus] = mapped_column(
+        enum_column(AccountStatus, "account_status"), default=AccountStatus.ACTIVE
     )
-    rejection_reason: Mapped[str | None] = mapped_column(String(300))
-    verified_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    verification_status: Mapped[VerificationStatus] = mapped_column(
+        enum_column(VerificationStatus, "verification_status"), default=VerificationStatus.PENDING
+    )
+    rejection_reason: Mapped[str | None] = mapped_column(String(REJECTION_REASON_MAX))
+    verified_by_id: Mapped[int | None] = mapped_column(fk(USERS_TABLE))
     verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     rejected_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     profile_edited_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
@@ -87,11 +74,11 @@ class User(Base):
 
 
 class StudentProfile(Base):
-    __tablename__ = "student_profiles"
+    __tablename__ = STUDENT_PROFILES_TABLE
 
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-    level: Mapped[StudentLevel] = mapped_column(_enum(StudentLevel))
-    expected_graduation: Mapped[str] = mapped_column(String(7))
+    user_id: Mapped[int] = mapped_column(fk(USERS_TABLE, ondelete="CASCADE"), primary_key=True)
+    level: Mapped[StudentLevel] = mapped_column(enum_column(StudentLevel, "level"))
+    expected_graduation: Mapped[str] = mapped_column(String(EXPECTED_GRADUATION_MAX))
     summary: Mapped[str] = mapped_column(Text, default="")
     is_hidden: Mapped[bool] = mapped_column(default=False)
 
@@ -99,14 +86,15 @@ class StudentProfile(Base):
 
 
 class MentorProfile(Base):
-    __tablename__ = "mentor_profiles"
+    __tablename__ = MENTOR_PROFILES_TABLE
+    __table_args__ = (CheckConstraint(f"capacity >= {MIN_CAPACITY}", name="capacity_min"),)
 
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(fk(USERS_TABLE, ondelete="CASCADE"), primary_key=True)
     graduation_year: Mapped[int]
-    current_role: Mapped[str] = mapped_column(String(80))
-    organisation: Mapped[str] = mapped_column(String(80))
+    current_role: Mapped[str] = mapped_column(String(CURRENT_ROLE_MAX))
+    organisation: Mapped[str] = mapped_column(String(ORGANISATION_MAX))
     experience: Mapped[str] = mapped_column(Text)
-    modes_offered: Mapped[ModesOffered] = mapped_column(_enum(ModesOffered))
+    modes_offered: Mapped[ModesOffered] = mapped_column(enum_column(ModesOffered, "modes_offered"))
     capacity: Mapped[int]
     accepting_requests: Mapped[bool] = mapped_column(default=True)
     is_hidden: Mapped[bool] = mapped_column(default=False)

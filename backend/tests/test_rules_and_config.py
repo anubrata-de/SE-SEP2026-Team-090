@@ -3,7 +3,7 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.errors import ApiError
-from app.models import Role
+from app.modules.accounts.constants import Role
 from app.security.email_rules import role_for_identity
 from app.security.google import GoogleIdentity, identity_from_claims
 from tests.helpers import ADMIN_EMAIL, make_settings
@@ -96,3 +96,21 @@ def test_lists_can_be_comma_separated_in_the_environment(monkeypatch: pytest.Mon
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
     assert settings.admin_emails == ["a.admin@study.iitm.ac.in", "b.admin@study.iitm.ac.in"]
     assert settings.cors_origins == ["http://localhost:5173", "https://mentor.example"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgres://user:secret@db.example:5432/mentor_connect",
+        "postgresql://user:secret@db.example:5432/mentor_connect",
+        "postgresql+psycopg://user:secret@db.example:5432/mentor_connect",
+    ],
+)
+def test_postgres_urls_use_psycopg(url: str) -> None:
+    assert make_settings(database_url=url).database_url == "postgresql+psycopg://user:secret@db.example:5432/mentor_connect"
+
+
+@pytest.mark.parametrize("url", ["sqlite:///./mentor_connect.db", "mysql://user@localhost/db", "localhost:5432"])
+def test_other_databases_are_refused(url: str) -> None:
+    with pytest.raises(ValidationError, match="PostgreSQL"):
+        make_settings(database_url=url)

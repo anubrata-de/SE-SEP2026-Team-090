@@ -1,0 +1,12 @@
+"""Every module's tables. Import `metadata` from here, so no table is left out.
+
+A new module adds one import below, then regenerates schema.sql with `python -m app.db.schema`.
+"""
+
+from app.db.base import Base
+from app.modules.accounts import models as accounts  # noqa: F401
+from app.modules.audit import models as audit  # noqa: F401
+from app.modules.notifications import models as notifications  # noqa: F401
+from app.modules.rules import models as rules  # noqa: F401
+
+metadata = Base.metadata

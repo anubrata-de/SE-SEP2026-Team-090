@@ -8,10 +8,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import models  # noqa: F401  (registers the tables on Base.metadata)
 from app.api.v1.router import api_router
 from app.config import Settings, get_settings
-from app.db import Base, make_engine
+from app.db import make_engine
+from app.db.registry import metadata
 from app.errors import install_error_handlers
 from app.security.google import build_google_verifier
 
@@ -24,12 +24,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        Base.metadata.create_all(engine)  # Switch to Alembic migrations once the schema settles.
+        # Creates missing tables (the DDL in app/db/schema.sql). Switch to Alembic migrations once the schema settles.
+        metadata.create_all(engine)
         yield
         engine.dispose()
 
     app = FastAPI(title="Mentor Connect API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
+    app.state.engine = engine
     app.state.session_factory = sessionmaker(bind=engine, expire_on_commit=False)
     app.state.google_verifier = build_google_verifier(settings)
 

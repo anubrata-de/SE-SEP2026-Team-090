@@ -5,7 +5,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.factory import create_app
-from app.models import AccountStatus, User
+from app.modules.accounts.constants import AccountStatus
+from app.modules.accounts.models import User
 from tests.helpers import (
     ADMIN_EMAIL,
     AVATAR,

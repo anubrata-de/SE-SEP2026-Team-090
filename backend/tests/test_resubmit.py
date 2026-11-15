@@ -7,7 +7,8 @@ from sqlalchemy import select
 
 from app.api.v1.me import resubmit_verification
 from app.errors import ApiError
-from app.models import User, VerificationStatus
+from app.modules.accounts.constants import VerificationStatus
+from app.modules.accounts.models import User
 from tests.helpers import ADMIN_EMAIL, STUDENT_EMAIL, FakeGoogle, sign_in, sign_up_mentor, sign_up_student
 
 RESUBMIT = "/api/v1/me/resubmit-verification"

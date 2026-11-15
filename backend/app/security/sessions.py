@@ -5,7 +5,7 @@ The user is reloaded on every request, so suspending an account takes effect at 
 
 from fastapi import Request
 
-from app.models import User
+from app.modules.accounts.models import User
 
 _USER_ID = "uid"
 

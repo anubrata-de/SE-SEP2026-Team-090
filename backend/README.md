@@ -4,7 +4,20 @@ FastAPI backend. Every route is versioned under `/api/v1`. Everyone signs in wit
 
 ## Run it
 
-Needs Python 3.11 or later.
+Needs Python 3.11 or later and PostgreSQL 15 or later.
+
+**1. Start PostgreSQL and create the databases (once).** On macOS with Homebrew:
+
+```bash
+brew install postgresql@15            # skip if it's installed
+brew services start postgresql@15     # or start Postgres.app
+until pg_isready -q; do sleep 1; done # it takes a few seconds to accept connections
+psql -d postgres -c "CREATE ROLE mentor_connect LOGIN PASSWORD 'mentor_connect'"
+createdb -O mentor_connect mentor_connect        # the app's database
+createdb -O mentor_connect mentor_connect_test   # the tests' database; tests empty it every run
+```
+
+**2. Run the API.**
 
 ```bash
 cd backend
@@ -17,9 +30,24 @@ python -m app                   # http://localhost:8000, or the PORT in .env; re
 
 - Interactive docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/v1/health
-- Tests: `pytest`. They use an in-memory database and a fake Google, so they never touch the network.
+- Tests: `pytest`. They use the `mentor_connect_test` database and a fake Google, so they never touch the network. To use another database, set `TEST_DATABASE_URL`. Its name must end in `_test`, because the tests rebuild it once per run and empty every table before each test.
 
-The database is SQLite (`mentor_connect.db`), and its tables are created on startup. Once the schema settles, switch to Alembic migrations and Postgres by setting `DATABASE_URL`.
+Missing tables are created on startup. There are no migrations yet, so after a schema change, drop and recreate your local database (`dropdb mentor_connect && createdb -O mentor_connect mentor_connect`). Once the schema settles, switch to Alembic migrations.
+
+## Database schema
+
+Each module in `app/modules/` keeps its schema's structure in its `constants.py`: table names, enums (each stored as `VARCHAR` with a `CHECK` listing its values), field limits, lifecycles and audit actions. Its `models.py` builds the tables from those constants, and its `schemas.py` uses the same limits, so a column and the request validation can't disagree.
+
+[`app/db/schema.sql`](app/db/schema.sql) is the whole schema in one file, generated from the models. It's the same DDL the app runs on startup. After changing a model, regenerate it and commit it with the change:
+
+```bash
+python -m app.db.schema           # rewrite app/db/schema.sql
+python -m app.db.schema --check   # fail if it's stale; tests/test_schema.py checks this too
+```
+
+- **Audit log (R11).** Every status change writes one `audit_log` row in the same transaction as the change. A trigger refuses `UPDATE` and `DELETE` on `audit_log`, so nobody can rewrite history, including admins.
+- **Rule settings (R14).** Every number in PRODUCT.md §4 is a row in `rule_settings`. A rule with no row uses its default from `app/modules/rules/constants.py`, so a new database needs no seeding.
+- **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/core/locks.py`). A second request then waits for the first one and sees its result.
 
 ## Sign-in and sign-up
 
@@ -59,9 +87,15 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/auth/logout` | Anyone | End the session |
 | GET, PATCH | `/api/v1/me` | Logged in | Read your account, or change your name (a profile edit; it never changes verification status) |
 | POST | `/api/v1/me/resubmit-verification` | Student or mentor | REJECTED → PENDING after a profile edit saved since the rejection; clears the reason and returns the account to the admin queue. 409 `INVALID_TRANSITION` if not REJECTED, 409 `NO_EDIT_SINCE_REJECTION` if nothing was saved since |
+| POST | `/api/v1/me/deactivate` | Student or mentor | ACTIVE → DEACTIVATED, then logs out. The account can't sign in again (`ACCOUNT_DEACTIVATED`) |
+| GET | `/api/v1/me/notifications` | Logged in | Your notifications, newest first |
+| POST | `/api/v1/me/notifications/{id}/read` | Logged in | Mark one of yours read (404 for anyone else's) |
+| POST | `/api/v1/me/notifications/read-all` | Logged in | Mark all of yours read |
 | GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
-| POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED |
-| POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason |
+| POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED. Notifies the user |
+| POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason. Notifies the user with the reason |
+
+Every status change above writes an audit row (R11).
 
 Errors use the frontend's shape: `{"code", "message", "fields"?}`. Validation errors are `400 VALIDATION`, as in the mock API.
 
@@ -73,18 +107,28 @@ app/
   __main__.py        python -m app: runs uvicorn on PORT from .env
   factory.py         create_app(): CORS, sessions, error handlers, routers
   config.py          Settings from the environment or .env
-  db.py              Engine, Base, UTC datetimes, per-request session
-  models.py          Tables
-  schemas.py         Request and response bodies
   errors.py          ApiError and the error JSON shape
   deps.py            Current user, role checks, settings and DB dependencies
+  core/              clock (tests move time), row locks, status transitions, the base body model
+  db/                Base and column helpers, engine and session, registry of every table, schema.sql
+  modules/<area>/    constants.py (schema structure), models.py, schemas.py, service.py (the rules)
+    accounts/        users, student and mentor profiles, sign-up, verification, deactivation
+    audit/           append-only audit log (R11)
+    notifications/   in-app notifications
+    rules/           admin-editable rule settings (R14)
   security/          Google token check, email rules, sign-up tokens, sessions
   api/v1/router.py   Mounts every v1 router; add new areas here
-  api/v1/*.py        One router per area (auth, me, admin, health)
+  api/v1/*.py        Thin routers that call the module services (auth, me, notifications, admin, health)
 tests/
 ```
 
-To add an area such as mentors or requests, create `app/api/v1/<area>.py` with `router = APIRouter(prefix="/<area>", tags=["<area>"])` and include it in `router.py`.
+To add an area such as requests:
+
+1. Create `app/modules/requests/` with `constants.py`, `models.py`, `schemas.py` and `service.py`.
+2. Import its models in `app/db/registry.py` and run `python -m app.db.schema`.
+3. Create `app/api/v1/requests.py` with `router = APIRouter(prefix="/requests", tags=["requests"])` and include it in `router.py`.
+
+In a service, lock the row before checking a status (`get_for_update`), check the change with `require_transition`, write `audit.record(...)` for the status change, `notify(...)` whoever should hear about it, then commit once.
 
 ## Connecting the frontend
 

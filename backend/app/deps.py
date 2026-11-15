@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db import get_db
 from app.errors import ApiError, forbidden, unauthenticated
-from app.models import AccountStatus, Role, User
+from app.modules.accounts.constants import AccountStatus, Role
+from app.modules.accounts.models import User
 from app.security.google import GoogleVerifier
 from app.security.sessions import end_session, session_user_id
 

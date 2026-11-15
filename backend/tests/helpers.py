@@ -1,3 +1,4 @@
+import os
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -7,8 +8,14 @@ from app.config import Settings
 from app.errors import ApiError
 from app.security.google import GoogleIdentity
 
+# Tests empty this database before each test, so it must be a separate one whose name ends in "_test".
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+psycopg://mentor_connect:mentor_connect@localhost:5432/mentor_connect_test"
+)
+
 FRONTEND = "http://localhost:5173"
 STUDENT_EMAIL = "23f1000123@ds.study.iitm.ac.in"
+OTHER_STUDENT_EMAIL = "23f1000456@ds.study.iitm.ac.in"
 MENTOR_EMAIL = "jane.doe@study.iitm.ac.in"
 ADMIN_EMAIL = "mentoring.admin@study.iitm.ac.in"
 AVATAR = "https://lh3.googleusercontent.com/a/photo-1"
@@ -29,7 +36,7 @@ _FROM_EMAIL: Any = object()
 def make_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "app_env": "test",
-        "database_url": "sqlite://",
+        "database_url": TEST_DATABASE_URL,
         "secret_key": "test-secret",
         "google_client_id": "test-client-id",
         "cors_origins": [FRONTEND],
@@ -74,6 +81,12 @@ class FakeGoogle:
 
 def sign_in(client: TestClient, google: FakeGoogle, email: str, **account: Any) -> Response:
     return client.post("/api/v1/auth/google", json={"credential": google.account(email, **account)})
+
+
+def sign_in_admin(client: TestClient, google: FakeGoogle) -> dict:
+    response = sign_in(client, google, ADMIN_EMAIL)
+    assert response.status_code == 200, response.text
+    return response.json()["user"]
 
 
 def sign_up_student(client: TestClient, google: FakeGoogle, email: str = STUDENT_EMAIL, **account: Any) -> dict:
