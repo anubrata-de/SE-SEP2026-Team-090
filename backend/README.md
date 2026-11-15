@@ -2,6 +2,8 @@
 
 FastAPI backend. Every route is versioned under `/api/v1`. Everyone signs in with an IITM Google account, so the backend stores no passwords.
 
+What's built so far and what comes next, phase by phase: [plan.md](plan.md).
+
 ## Run it
 
 Needs Python 3.11 or later and PostgreSQL 15 or later.
