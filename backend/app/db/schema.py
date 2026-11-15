@@ -38,7 +38,22 @@ def render() -> str:
 
     engine = create_mock_engine("postgresql+psycopg://", capture)
     metadata.create_all(engine, checkfirst=False)
-    return _HEADER + "\n\n".join(statements) + "\n"
+    return _HEADER + "\n\n".join(_sort_index_runs(statements)) + "\n"
+
+
+def _sort_index_runs(statements: list[str]) -> list[str]:
+    """SQLAlchemy keeps a table's indexes in a set, so it creates them in a different order on each run.
+    Sorting each run of CREATE INDEX statements makes the file the same every time."""
+    ordered: list[str] = []
+    run: list[str] = []
+    for statement in statements:
+        if statement.startswith(("CREATE INDEX", "CREATE UNIQUE INDEX")):
+            run.append(statement)
+            continue
+        ordered += sorted(run)
+        run = []
+        ordered.append(statement)
+    return ordered + sorted(run)
 
 
 def main() -> None:

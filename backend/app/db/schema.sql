@@ -56,9 +56,9 @@ CREATE TABLE audit_log (
 	CONSTRAINT ck_audit_log_entity_type CHECK (entity_type IN ('USER', 'MENTORING_REQUEST', 'MENTORSHIP', 'SESSION', 'REPORT', 'TAG', 'SETTING'))
 );
 
-CREATE INDEX ix_audit_log_entity ON audit_log (entity_type, entity_id);
-
 CREATE INDEX ix_audit_log_created_at ON audit_log (created_at);
+
+CREATE INDEX ix_audit_log_entity ON audit_log (entity_type, entity_id);
 
 CREATE OR REPLACE FUNCTION audit_log_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
