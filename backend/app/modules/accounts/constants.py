@@ -1,4 +1,6 @@
-"""Accounts: tables, statuses, field limits and lifecycles (PRODUCT.md §1 and §3, REQUIREMENTS-ANALYSIS.md §2)."""
+"""Accounts: tables, statuses, field limits and lifecycles (PRODUCT.md §1 and §3, REQUIREMENTS-ANALYSIS.md §2).
+
+Profile tables, levels, modes and their limits are in app/modules/profiles/constants.py."""
 
 from collections.abc import Mapping
 from enum import StrEnum
@@ -6,8 +8,6 @@ from enum import StrEnum
 # ---- Tables ------------------------------------------------------------------------------
 
 USERS_TABLE = "users"
-STUDENT_PROFILES_TABLE = "student_profiles"
-MENTOR_PROFILES_TABLE = "mentor_profiles"
 
 
 # ---- Enums (stored as VARCHAR with a CHECK listing these values) ---------------------------
@@ -31,18 +31,6 @@ class VerificationStatus(StrEnum):
     REJECTED = "REJECTED"
 
 
-class StudentLevel(StrEnum):
-    FOUNDATION = "FOUNDATION"
-    DIPLOMA = "DIPLOMA"
-    DEGREE = "DEGREE"
-
-
-class ModesOffered(StrEnum):
-    ONE_OFF = "ONE_OFF"
-    ONGOING = "ONGOING"
-    BOTH = "BOTH"
-
-
 # ---- Field limits, shared by the columns and the request bodies -----------------------------
 
 EMAIL_MAX = 254
@@ -50,12 +38,6 @@ GOOGLE_SUB_MAX = 255
 AVATAR_URL_MAX = 2048
 NAME_MIN, NAME_MAX = 2, 80
 REJECTION_REASON_MIN, REJECTION_REASON_MAX = 5, 300
-EXPECTED_GRADUATION_MAX = 7
-CURRENT_ROLE_MIN, CURRENT_ROLE_MAX = 2, 80
-ORGANISATION_MIN, ORGANISATION_MAX = 2, 80
-EXPERIENCE_MIN, EXPERIENCE_MAX = 20, 1000
-FIRST_GRADUATION_YEAR = 2021  # The first IITM BS graduates (D-10).
-MIN_CAPACITY = 1  # R3. The maximum is the max_capacity rule setting.
 
 
 # ---- Lifecycles (PRODUCT.md §3). Anything not listed is 409 INVALID_TRANSITION (R13) --------

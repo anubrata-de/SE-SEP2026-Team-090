@@ -30,6 +30,61 @@ CREATE TABLE users (
 	CONSTRAINT fk_users_verified_by_id_users FOREIGN KEY(verified_by_id) REFERENCES users (id)
 );
 
+CREATE TABLE tags (
+	id SERIAL NOT NULL,
+	type VARCHAR(32) NOT NULL,
+	name VARCHAR(40) NOT NULL,
+	active BOOLEAN NOT NULL,
+	CONSTRAINT pk_tags PRIMARY KEY (id),
+	CONSTRAINT ck_tags_type CHECK (type IN ('PATHWAY', 'DOMAIN', 'SKILL'))
+);
+
+CREATE UNIQUE INDEX uq_tags_type_lower_name ON tags (type, lower(name));
+
+CREATE TABLE audit_log (
+	id SERIAL NOT NULL,
+	actor_id INTEGER,
+	entity_type VARCHAR(32) NOT NULL,
+	entity_id INTEGER NOT NULL,
+	action VARCHAR(40) NOT NULL,
+	from_status VARCHAR(80),
+	to_status VARCHAR(80),
+	reason VARCHAR(500),
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	CONSTRAINT pk_audit_log PRIMARY KEY (id),
+	CONSTRAINT fk_audit_log_actor_id_users FOREIGN KEY(actor_id) REFERENCES users (id),
+	CONSTRAINT ck_audit_log_entity_type CHECK (entity_type IN ('USER', 'MENTORING_REQUEST', 'MENTORSHIP', 'SESSION', 'REPORT', 'TAG', 'SETTING'))
+);
+
+CREATE INDEX ix_audit_log_entity ON audit_log (entity_type, entity_id);
+
+CREATE INDEX ix_audit_log_created_at ON audit_log (created_at);
+
+CREATE OR REPLACE FUNCTION audit_log_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION USING MESSAGE = 'audit_log is append-only (R11): ' || TG_OP || ' refused';
+END;
+$$;
+
+CREATE TRIGGER audit_log_append_only BEFORE UPDATE OR DELETE ON audit_log
+    FOR EACH ROW EXECUTE FUNCTION audit_log_refuse_change();
+
+CREATE TABLE notifications (
+	id SERIAL NOT NULL,
+	user_id INTEGER NOT NULL,
+	type VARCHAR(32) NOT NULL,
+	title VARCHAR(120) NOT NULL,
+	body VARCHAR(500) NOT NULL,
+	link VARCHAR(200),
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	read_at TIMESTAMP WITH TIME ZONE,
+	CONSTRAINT pk_notifications PRIMARY KEY (id),
+	CONSTRAINT fk_notifications_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE,
+	CONSTRAINT ck_notifications_type CHECK (type IN ('REQUEST_RECEIVED', 'REQUEST_ACCEPTED', 'REQUEST_DECLINED', 'REQUEST_EXPIRED', 'REQUEST_REMINDER', 'SESSION_PROPOSED', 'SESSION_CONFIRMED', 'SESSION_DECLINED', 'SESSION_CANCELLED', 'FEEDBACK_OPEN', 'MENTORSHIP_CHANGED', 'NEW_MESSAGE', 'ACCOUNT_VERIFIED', 'ACCOUNT_REJECTED', 'INACTIVITY_NUDGE'))
+);
+
+CREATE INDEX ix_notifications_user_id_created_at ON notifications (user_id, created_at);
+
 CREATE TABLE student_profiles (
 	user_id INTEGER NOT NULL,
 	level VARCHAR(32) NOT NULL,
@@ -57,49 +112,15 @@ CREATE TABLE mentor_profiles (
 	CONSTRAINT ck_mentor_profiles_modes_offered CHECK (modes_offered IN ('ONE_OFF', 'ONGOING', 'BOTH'))
 );
 
-CREATE TABLE audit_log (
-	id SERIAL NOT NULL,
-	actor_id INTEGER,
-	entity_type VARCHAR(32) NOT NULL,
-	entity_id INTEGER NOT NULL,
-	action VARCHAR(40) NOT NULL,
-	from_status VARCHAR(80),
-	to_status VARCHAR(80),
-	reason VARCHAR(500),
-	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-	CONSTRAINT pk_audit_log PRIMARY KEY (id),
-	CONSTRAINT fk_audit_log_actor_id_users FOREIGN KEY(actor_id) REFERENCES users (id),
-	CONSTRAINT ck_audit_log_entity_type CHECK (entity_type IN ('USER', 'MENTORING_REQUEST', 'MENTORSHIP', 'SESSION', 'REPORT', 'TAG', 'SETTING'))
-);
-
-CREATE INDEX ix_audit_log_created_at ON audit_log (created_at);
-
-CREATE INDEX ix_audit_log_entity ON audit_log (entity_type, entity_id);
-
-CREATE OR REPLACE FUNCTION audit_log_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-    RAISE EXCEPTION USING MESSAGE = 'audit_log is append-only (R11): ' || TG_OP || ' refused';
-END;
-$$;
-
-CREATE TRIGGER audit_log_append_only BEFORE UPDATE OR DELETE ON audit_log
-    FOR EACH ROW EXECUTE FUNCTION audit_log_refuse_change();
-
-CREATE TABLE notifications (
-	id SERIAL NOT NULL,
+CREATE TABLE profile_tags (
 	user_id INTEGER NOT NULL,
-	type VARCHAR(32) NOT NULL,
-	title VARCHAR(120) NOT NULL,
-	body VARCHAR(500) NOT NULL,
-	link VARCHAR(200),
-	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-	read_at TIMESTAMP WITH TIME ZONE,
-	CONSTRAINT pk_notifications PRIMARY KEY (id),
-	CONSTRAINT fk_notifications_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE,
-	CONSTRAINT ck_notifications_type CHECK (type IN ('REQUEST_RECEIVED', 'REQUEST_ACCEPTED', 'REQUEST_DECLINED', 'REQUEST_EXPIRED', 'REQUEST_REMINDER', 'SESSION_PROPOSED', 'SESSION_CONFIRMED', 'SESSION_DECLINED', 'SESSION_CANCELLED', 'FEEDBACK_OPEN', 'MENTORSHIP_CHANGED', 'NEW_MESSAGE', 'ACCOUNT_VERIFIED', 'ACCOUNT_REJECTED', 'INACTIVITY_NUDGE'))
+	tag_id INTEGER NOT NULL,
+	CONSTRAINT pk_profile_tags PRIMARY KEY (user_id, tag_id),
+	CONSTRAINT fk_profile_tags_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE,
+	CONSTRAINT fk_profile_tags_tag_id_tags FOREIGN KEY(tag_id) REFERENCES tags (id)
 );
 
-CREATE INDEX ix_notifications_user_id_created_at ON notifications (user_id, created_at);
+CREATE INDEX ix_profile_tags_tag_id ON profile_tags (tag_id);
 
 CREATE TABLE rule_settings (
 	key VARCHAR(40) NOT NULL,
@@ -110,3 +131,21 @@ CREATE TABLE rule_settings (
 	CONSTRAINT ck_rule_settings_value_range CHECK (value BETWEEN 1 AND 1000),
 	CONSTRAINT fk_rule_settings_updated_by_id_users FOREIGN KEY(updated_by_id) REFERENCES users (id)
 );
+
+CREATE TABLE career_steps (
+	id SERIAL NOT NULL,
+	mentor_id INTEGER NOT NULL,
+	kind VARCHAR(32) NOT NULL,
+	title VARCHAR(80) NOT NULL,
+	organisation VARCHAR(80) NOT NULL,
+	start_year INTEGER NOT NULL,
+	end_year INTEGER,
+	summary VARCHAR(300) NOT NULL,
+	CONSTRAINT pk_career_steps PRIMARY KEY (id),
+	CONSTRAINT ck_career_steps_start_year_min CHECK (start_year >= 2015),
+	CONSTRAINT ck_career_steps_end_after_start CHECK (end_year IS NULL OR end_year >= start_year),
+	CONSTRAINT fk_career_steps_mentor_id_mentor_profiles FOREIGN KEY(mentor_id) REFERENCES mentor_profiles (user_id) ON DELETE CASCADE,
+	CONSTRAINT ck_career_steps_kind CHECK (kind IN ('WORK', 'STUDY'))
+);
+
+CREATE INDEX ix_career_steps_mentor_id ON career_steps (mentor_id);

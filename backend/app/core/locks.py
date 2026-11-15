@@ -9,6 +9,7 @@ Lock order, to avoid deadlocks: a student's user row before a mentor's.
 
 from typing import TypeVar
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 T = TypeVar("T")
@@ -17,3 +18,8 @@ T = TypeVar("T")
 def get_for_update(db: Session, model: type[T], ident: object) -> T | None:
     """The row, locked until commit, with this session's copy refreshed from the database."""
     return db.get(model, ident, with_for_update=True, populate_existing=True)
+
+
+def advisory_lock(db: Session, key: int) -> None:
+    """A lock on a number rather than a row, held until commit, for changes with no single row to lock."""
+    db.execute(select(func.pg_advisory_xact_lock(key)))

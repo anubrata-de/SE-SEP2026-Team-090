@@ -91,11 +91,19 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | GET | `/api/v1/me/notifications` | Logged in | Your notifications, newest first |
 | POST | `/api/v1/me/notifications/{id}/read` | Logged in | Mark one of yours read (404 for anyone else's) |
 | POST | `/api/v1/me/notifications/read-all` | Logged in | Mark all of yours read |
+| GET, PUT | `/api/v1/me/student-profile` | Student | Level, expected graduation, summary (cut to 600) and active tags, grouped into `pathways`, `domains` and `skills` |
+| GET, PUT | `/api/v1/me/mentor-profile` | Mentor | The application's fields, active tags and the career path (at most 8 steps, newest first; omit `career` to keep it). Includes `capacity`, `accepting_requests` and `places_used` |
+| PATCH | `/api/v1/me/mentor-profile/availability` | Mentor | `capacity` from 1 to the `max_capacity` setting, and `accepting_requests` |
+| GET | `/api/v1/students/{id}` | Mentor or admin | A student's profile without contact details. A mentor sees only students who requested them or share a mentorship (403 otherwise) |
+| GET | `/api/v1/tags` | Logged in | Active tags sorted by name (`?type=PATHWAY\|DOMAIN\|SKILL`) |
 | GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
 | POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED. Notifies the user |
 | POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason. Notifies the user with the reason |
+| GET, POST | `/api/v1/admin/tags` | Admin | Every tag, inactive ones included; or create one (name 2 to 40, unique in its type ignoring case: 409 `TAG_EXISTS`) |
+| PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
+| GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order |
 
-Every status change above writes an audit row (R11).
+Every status change above writes an audit row (R11), and so do tag changes and each changed setting (`SET <key>`). A saved change to a student or mentor profile, or to your name, counts as a profile edit, which lets a rejected account resubmit (D-11). Saving the same values again doesn't, and nor does changing availability.
 
 Errors use the frontend's shape: `{"code", "message", "fields"?}`. Validation errors are `400 VALIDATION`, as in the mock API.
 
@@ -112,13 +120,16 @@ app/
   core/              clock (tests move time), row locks, status transitions, the base body model
   db/                Base and column helpers, engine and session, registry of every table, schema.sql
   modules/<area>/    constants.py (schema structure), models.py, schemas.py, service.py (the rules)
-    accounts/        users, student and mentor profiles, sign-up, verification, deactivation
+    accounts/        users, sign-up, verification, deactivation
+    profiles/        student and mentor profiles, profile tags, career path, availability
+    tags/            the admin-managed pathway, domain and skill lists
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)
   security/          Google token check, email rules, sign-up tokens, sessions
   api/v1/router.py   Mounts every v1 router; add new areas here
-  api/v1/*.py        Thin routers that call the module services (auth, me, notifications, admin, health)
+  api/v1/*.py        Thin routers that call the module services (auth, me, profiles, students, tags, notifications, health)
+  api/v1/admin/      Admin routers under /admin (verification, tags, settings)
 tests/
 ```
 

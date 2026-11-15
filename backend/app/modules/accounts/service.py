@@ -17,17 +17,19 @@ from app.modules.accounts.constants import (
     ADMIN_ALLOWLIST_REASON,
     VERIFICATION_TRANSITIONS,
     AccountStatus,
-    ModesOffered,
     Role,
     UserAuditAction,
     VerificationStatus,
 )
-from app.modules.accounts.models import MentorProfile, StudentProfile, User
+from app.modules.accounts.models import User
 from app.modules.accounts.schemas import MentorApplicationIn, PersonSummary, StudentSignupIn, VerificationQueueItem
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
 from app.modules.notifications import service as notifications
 from app.modules.notifications.constants import NotificationType
+from app.modules.profiles.constants import ModesOffered
+from app.modules.profiles.models import MentorProfile, StudentProfile
+from app.modules.profiles.service import starting_career
 from app.modules.rules.service import get_rules
 from app.security.google import GoogleIdentity
 from app.security.signup_tokens import SignupClaims
@@ -91,7 +93,10 @@ def register_student(db: Session, claims: SignupClaims, body: StudentSignupIn) -
 
 
 def register_mentor(db: Session, claims: SignupClaims, body: MentorApplicationIn) -> User:
-    """A new mentor at the default capacity setting, waiting for admin verification (D-04, D-10, D-11)."""
+    """A new mentor at the default capacity setting, waiting for admin verification (D-04, D-10, D-11).
+
+    Their career path starts with one current step: their role and organisation, since they graduated.
+    """
     user = _new_user(claims, body.name)
     user.mentor_profile = MentorProfile(
         graduation_year=body.graduation_year,
@@ -100,6 +105,7 @@ def register_mentor(db: Session, claims: SignupClaims, body: MentorApplicationIn
         experience=body.experience,
         modes_offered=body.modes_offered,
         capacity=get_rules(db).default_capacity,
+        career_steps=starting_career(body.current_role, body.organisation, body.graduation_year),
     )
     return _save_new_account(db, user)
 

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
-from app.modules.accounts.models import MentorProfile
+from app.modules.profiles.models import MentorProfile
 from app.modules.rules.constants import DEFAULT_RULES
 from app.modules.rules.models import RuleSetting
 from app.modules.rules.service import Rules, get_rules

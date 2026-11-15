@@ -7,6 +7,12 @@ RULE_SETTINGS_TABLE = "rule_settings"
 RULE_KEY_MAX = 40
 RULE_VALUE_MIN, RULE_VALUE_MAX = 1, 1000
 
+# Saves take this transaction-wide advisory lock, so two admins can't interleave checks across rules.
+RULES_LOCK_KEY = 1_400_014  # "R14"
+# Audit action for a changed rule: "SET <key>", on entity SETTING with entity id 0.
+SET_ACTION = "SET"
+SETTING_ENTITY_ID = 0
+
 # Each rule's default and the decision behind it. A rule with no row in rule_settings uses its default,
 # so a new database needs no seeding. Keys match the frontend's Settings type.
 DEFAULT_RULES: Mapping[str, int] = MappingProxyType(

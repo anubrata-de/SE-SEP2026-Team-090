@@ -5,26 +5,18 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 
-from app.core.clock import utcnow
 from app.core.schemas import Model
 from app.modules.accounts.constants import (
-    CURRENT_ROLE_MAX,
-    CURRENT_ROLE_MIN,
-    EXPERIENCE_MAX,
-    EXPERIENCE_MIN,
-    FIRST_GRADUATION_YEAR,
     NAME_MAX,
     NAME_MIN,
-    ORGANISATION_MAX,
-    ORGANISATION_MIN,
     REJECTION_REASON_MAX,
     REJECTION_REASON_MIN,
     AccountStatus,
-    ModesOffered,
     Role,
-    StudentLevel,
     VerificationStatus,
 )
+from app.modules.profiles.constants import EXPECTED_GRADUATION_PATTERN, StudentLevel
+from app.modules.profiles.schemas import MentorDetailsIn
 
 Name = Annotated[str, Field(min_length=NAME_MIN, max_length=NAME_MAX)]
 
@@ -87,26 +79,13 @@ class StudentSignupIn(Model):
     google_signup_token: str = Field(min_length=1, max_length=4096)
     name: Name | None = Field(default=None, description="Defaults to the name on the Google account.")
     level: StudentLevel
-    expected_graduation: str = Field(pattern=r"^\d{4}$")
+    expected_graduation: str = Field(pattern=EXPECTED_GRADUATION_PATTERN)
 
 
-class MentorApplicationIn(Model):
+class MentorApplicationIn(MentorDetailsIn):
     google_signup_token: str = Field(min_length=1, max_length=4096)
     name: Name | None = Field(default=None, description="Defaults to the name on the Google account.")
-    graduation_year: int
-    current_role: str = Field(min_length=CURRENT_ROLE_MIN, max_length=CURRENT_ROLE_MAX)
-    organisation: str = Field(min_length=ORGANISATION_MIN, max_length=ORGANISATION_MAX)
-    experience: str = Field(min_length=EXPERIENCE_MIN, max_length=EXPERIENCE_MAX)
-    modes_offered: ModesOffered
     confirms_graduate: bool
-
-    @field_validator("graduation_year")
-    @classmethod
-    def _graduated(cls, year: int) -> int:
-        this_year = utcnow().year
-        if not FIRST_GRADUATION_YEAR <= year <= this_year:
-            raise ValueError(f"Choose a graduation year from {FIRST_GRADUATION_YEAR} to {this_year}.")
-        return year
 
     @field_validator("confirms_graduate")
     @classmethod

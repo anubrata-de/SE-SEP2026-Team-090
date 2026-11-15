@@ -9,7 +9,7 @@ from app.modules.accounts import service as accounts
 from app.modules.accounts.constants import Role
 from app.modules.accounts.schemas import RejectIn, VerificationQueueItem
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter()
 
 
 @router.get("/verification-queue")

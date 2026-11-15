@@ -1,33 +1,29 @@
-"""Account tables (REQUIREMENTS-ANALYSIS.md §2). Names, enums and limits come from constants.py."""
+"""The users table (REQUIREMENTS-ANALYSIS.md §2). Names, enums and limits come from constants.py."""
 
 from __future__ import annotations
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, String, Text
+from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.clock import utcnow
 from app.db.base import Base, UTCDateTime, enum_column, fk
 from app.modules.accounts.constants import (
     AVATAR_URL_MAX,
-    CURRENT_ROLE_MAX,
     EMAIL_MAX,
-    EXPECTED_GRADUATION_MAX,
     GOOGLE_SUB_MAX,
-    MENTOR_PROFILES_TABLE,
-    MIN_CAPACITY,
     NAME_MAX,
-    ORGANISATION_MAX,
     REJECTION_REASON_MAX,
-    STUDENT_PROFILES_TABLE,
     USERS_TABLE,
     AccountStatus,
-    ModesOffered,
     Role,
-    StudentLevel,
     VerificationStatus,
 )
+
+if TYPE_CHECKING:
+    from app.modules.profiles.models import MentorProfile, StudentProfile
 
 
 class User(Base):
@@ -71,32 +67,3 @@ class User(Base):
             and self.rejected_at is not None
             and self.profile_edited_at > self.rejected_at
         )
-
-
-class StudentProfile(Base):
-    __tablename__ = STUDENT_PROFILES_TABLE
-
-    user_id: Mapped[int] = mapped_column(fk(USERS_TABLE, ondelete="CASCADE"), primary_key=True)
-    level: Mapped[StudentLevel] = mapped_column(enum_column(StudentLevel, "level"))
-    expected_graduation: Mapped[str] = mapped_column(String(EXPECTED_GRADUATION_MAX))
-    summary: Mapped[str] = mapped_column(Text, default="")
-    is_hidden: Mapped[bool] = mapped_column(default=False)
-
-    user: Mapped[User] = relationship(back_populates="student_profile")
-
-
-class MentorProfile(Base):
-    __tablename__ = MENTOR_PROFILES_TABLE
-    __table_args__ = (CheckConstraint(f"capacity >= {MIN_CAPACITY}", name="capacity_min"),)
-
-    user_id: Mapped[int] = mapped_column(fk(USERS_TABLE, ondelete="CASCADE"), primary_key=True)
-    graduation_year: Mapped[int]
-    current_role: Mapped[str] = mapped_column(String(CURRENT_ROLE_MAX))
-    organisation: Mapped[str] = mapped_column(String(ORGANISATION_MAX))
-    experience: Mapped[str] = mapped_column(Text)
-    modes_offered: Mapped[ModesOffered] = mapped_column(enum_column(ModesOffered, "modes_offered"))
-    capacity: Mapped[int]
-    accepting_requests: Mapped[bool] = mapped_column(default=True)
-    is_hidden: Mapped[bool] = mapped_column(default=False)
-
-    user: Mapped[User] = relationship(back_populates="mentor_profile")

@@ -100,12 +100,27 @@ def sign_up_student(client: TestClient, google: FakeGoogle, email: str = STUDENT
     return response.json()
 
 
-def sign_up_mentor(client: TestClient, google: FakeGoogle, email: str = MENTOR_EMAIL) -> dict:
+def sign_up_mentor(client: TestClient, google: FakeGoogle, email: str = MENTOR_EMAIL, **form: Any) -> dict:
     started = sign_in(client, google, email)
     assert started.status_code == 200, started.text
     response = client.post(
         "/api/v1/auth/mentor-applications",
-        json={"google_signup_token": started.json()["signup_token"], **MENTOR_FORM},
+        json={"google_signup_token": started.json()["signup_token"], **MENTOR_FORM, **form},
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def create_tag(admin: TestClient, kind: str, name: str) -> dict:
+    response = admin.post("/api/v1/admin/tags", json={"type": kind, "name": name})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def expect_error(response: Response, status: int, code: str, field: str | None = None) -> dict:
+    assert response.status_code == status, response.text
+    body = response.json()
+    assert body["code"] == code, body
+    if field is not None:
+        assert field in body.get("fields", {}), body
+    return body
