@@ -34,6 +34,14 @@ class Mode(StrEnum):
     ONGOING = "ONGOING"
 
 
+# How the offer reads in a sentence: "Offers ...", "Meera only offers ...".
+MODES_OFFERED_LABEL = {
+    ModesOffered.ONE_OFF: "one-off calls",
+    ModesOffered.ONGOING: "ongoing mentorship",
+    ModesOffered.BOTH: "one-off calls and ongoing mentorship",
+}
+
+
 class CareerKind(StrEnum):
     WORK = "WORK"
     STUDY = "STUDY"

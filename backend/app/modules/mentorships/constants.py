@@ -1,0 +1,44 @@
+"""Mentorships: table, statuses, lifecycle and audit actions (PRODUCT.md §3 "Mentorship")."""
+
+from collections.abc import Mapping
+from enum import StrEnum
+
+MENTORSHIPS_TABLE = "mentorships"
+
+
+class MentorshipStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    PAUSED = "PAUSED"
+    COMPLETED = "COMPLETED"
+    ENDED = "ENDED"
+    SUSPENDED = "SUSPENDED"
+
+
+# R3 and R4: ACTIVE and PAUSED mentorships use a mentor's place and count towards a student's ongoing limit.
+OPEN_STATUSES = frozenset({MentorshipStatus.ACTIVE, MentorshipStatus.PAUSED})
+# R2: while a pair has one of these, the student can't send that mentor a new request.
+LINKED_STATUSES = frozenset({MentorshipStatus.ACTIVE, MentorshipStatus.PAUSED, MentorshipStatus.SUSPENDED})
+
+MENTORSHIP_TRANSITIONS: Mapping[MentorshipStatus, frozenset[MentorshipStatus]] = {
+    MentorshipStatus.ACTIVE: frozenset(
+        {MentorshipStatus.PAUSED, MentorshipStatus.COMPLETED, MentorshipStatus.ENDED, MentorshipStatus.SUSPENDED}
+    ),
+    MentorshipStatus.PAUSED: frozenset(
+        {MentorshipStatus.ACTIVE, MentorshipStatus.COMPLETED, MentorshipStatus.ENDED, MentorshipStatus.SUSPENDED}
+    ),
+    MentorshipStatus.SUSPENDED: frozenset({MentorshipStatus.ACTIVE, MentorshipStatus.ENDED}),
+}
+
+
+class MentorshipAuditAction(StrEnum):
+    CREATE = "CREATE"
+    PAUSE = "PAUSE"
+    RESUME = "RESUME"
+    COMPLETE = "COMPLETE"
+    END = "END"
+    SUSPEND = "SUSPEND"
+    REINSTATE = "REINSTATE"
+
+
+END_REASON_MIN, END_REASON_MAX = 5, 300
+DEACTIVATION_END_REASON = "A participant deactivated their account"

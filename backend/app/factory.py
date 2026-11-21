@@ -1,13 +1,15 @@
 """Builds the FastAPI app. Tests call create_app() with their own Settings."""
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
 from starlette.middleware.sessions import SessionMiddleware
 
+from app import jobs
 from app.api.v1.router import api_router
 from app.config import Settings, get_settings
 from app.db import make_engine
@@ -26,7 +28,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # Creates missing tables (the DDL in app/db/schema.sql). Switch to Alembic migrations once the schema settles.
         metadata.create_all(engine)
+        loop = None
+        if settings.job_interval_seconds > 0:
+            loop = asyncio.create_task(jobs.run_forever(app.state.session_factory, settings.job_interval_seconds))
         yield
+        if loop is not None:
+            loop.cancel()
+            with suppress(asyncio.CancelledError):
+                await loop
         engine.dispose()
 
     app = FastAPI(title="Mentor Connect API", version="0.1.0", lifespan=lifespan)

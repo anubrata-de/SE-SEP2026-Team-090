@@ -2,11 +2,11 @@
 
 from fastapi import APIRouter, Response, status
 
-from app.deps import CurrentUser, DbDep
+from app.deps import CurrentUser, DbDep, DueJobs
 from app.modules.notifications import service as notifications
 from app.modules.notifications.schemas import NotificationOut
 
-router = APIRouter(prefix="/me/notifications", tags=["notifications"])
+router = APIRouter(prefix="/me/notifications", tags=["notifications"], dependencies=[DueJobs])
 
 
 @router.get("")

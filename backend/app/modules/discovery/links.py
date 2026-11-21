@@ -1,24 +1,29 @@
-"""What already links students and mentors, as discovery needs it: requests, mentorships, blocks and ratings.
+"""What already links students and mentors, as discovery and requests need it.
 
-The modules that own these facts arrive in later phases. Until then none of them exist, so every
-function here gives the empty answer, which is the right answer for a database without them:
+- requests: pending requests, cooldowns after a decline or expiry, reply times
+- mentorships: open mentorships and the ongoing count
+- feedback (phase 4): ratings. Not built yet, so a mentor has none.
+- blocks (phase 5): not built yet, so nobody is blocked.
 
-- requests (phase 3): pending requests, cooldowns after a decline or expiry, reply times
-- mentorships, sessions and feedback (phase 4): open mentorships, the ongoing count, ratings
-- blocks (phase 5)
-
-Each phase replaces the matching function body with a query on its tables. Callers use these
-functions through the module (`links.student_links(...)`), so tests can stand in for them.
+Callers use these functions through the module (`links.student_links(...)`), so tests can stand in for them.
 """
 
+import statistics
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.clock import utcnow
 from app.modules.discovery.schemas import CooldownLink, MentorshipLink, PendingRequestLink, RatingSummary
-from app.modules.rules.service import Rules
+from app.modules.mentorships.constants import LINKED_STATUSES, OPEN_STATUSES
+from app.modules.mentorships.models import Mentorship
+from app.modules.profiles.constants import Mode
+from app.modules.requests.constants import COOLDOWN_STATUSES, REPLIED_STATUSES, RequestStatus
+from app.modules.requests.models import MentoringRequest
+from app.modules.rules.service import Rules, get_rules
 
 
 @dataclass(frozen=True)
@@ -49,8 +54,44 @@ class StudentLinks:
 
 
 def student_links(db: Session, student_id: int) -> StudentLinks:
-    """Requests (phase 3), mentorships (phase 4) and blocks (phase 5) don't exist yet, so there are no links."""
-    return StudentLinks()
+    rules = get_rules(db)
+    pending = {
+        mentor_id: request_id
+        for mentor_id, request_id in db.execute(
+            select(MentoringRequest.mentor_id, MentoringRequest.id).where(
+                MentoringRequest.student_id == student_id, MentoringRequest.status == RequestStatus.PENDING
+            )
+        )
+    }
+    mentorships = {
+        mentor_id: mentorship_id
+        for mentor_id, mentorship_id in db.execute(
+            select(Mentorship.mentor_id, Mentorship.id).where(
+                Mentorship.student_id == student_id, Mentorship.status.in_(LINKED_STATUSES)
+            )
+        )
+    }
+    ongoing = db.scalar(
+        select(func.count())
+        .select_from(Mentorship)
+        .where(Mentorship.student_id == student_id, Mentorship.mode == Mode.ONGOING, Mentorship.status.in_(OPEN_STATUSES))
+    )
+    window = timedelta(days=rules.rerequest_cooldown_days)
+    cooldowns: dict[int, datetime] = {}
+    recent = select(MentoringRequest.mentor_id, MentoringRequest.decided_at).where(
+        MentoringRequest.student_id == student_id,
+        MentoringRequest.status.in_(COOLDOWN_STATUSES),
+        MentoringRequest.decided_at > utcnow() - window,
+    )
+    for mentor_id, decided_at in db.execute(recent):
+        cooldowns[mentor_id] = max(cooldowns.get(mentor_id, decided_at + window), decided_at + window)
+    return StudentLinks(
+        pending_requests=pending,
+        mentorships=mentorships,
+        cooldowns=cooldowns,
+        pending_count=len(pending),  # At most one PENDING request per mentor (R2).
+        ongoing_count=ongoing or 0,
+    )
 
 
 def rating_summary(db: Session, mentor_id: int, rules: Rules) -> RatingSummary:
@@ -62,5 +103,13 @@ def rating_summary(db: Session, mentor_id: int, rules: Rules) -> RatingSummary:
 
 
 def median_reply_days(db: Session, mentor_id: int) -> float | None:
-    """Median days from a request to the mentor accepting or declining it. Requests arrive in phase 3."""
-    return None
+    """Median days from a request to the mentor accepting or declining it, to one decimal place."""
+    replies = db.execute(
+        select(MentoringRequest.created_at, MentoringRequest.decided_at).where(
+            MentoringRequest.mentor_id == mentor_id,
+            MentoringRequest.status.in_(REPLIED_STATUSES),
+            MentoringRequest.decided_at.is_not(None),
+        )
+    )
+    days = [(decided_at - created_at) / timedelta(days=1) for created_at, decided_at in replies]
+    return round(statistics.median(days), 1) if days else None

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
+from app import jobs
 from app.config import Settings
 from app.db import get_db
 from app.errors import ApiError, forbidden, unauthenticated
@@ -71,3 +72,11 @@ MentorUser = Annotated[User, Depends(require_roles(Role.MENTOR))]
 MentorOrAdmin = Annotated[User, Depends(require_roles(Role.MENTOR, Role.ADMIN))]
 StudentOrAdmin = Annotated[User, Depends(require_roles(Role.STUDENT, Role.ADMIN))]
 AnyRole = Annotated[User, Depends(require_roles(Role.STUDENT, Role.MENTOR, Role.ADMIN))]
+
+
+def run_due_jobs(db: DbDep) -> None:
+    """Expire overdue requests and send due reminders before a read that depends on them (D-02)."""
+    jobs.run_due(db)
+
+
+DueJobs = Depends(run_due_jobs)

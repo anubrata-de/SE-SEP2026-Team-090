@@ -10,7 +10,8 @@ from app.core.clock import clock
 from app.db import make_engine
 from app.db.registry import metadata
 from app.factory import create_app
-from tests.helpers import FakeGoogle, make_settings
+from tests.helpers import FakeGoogle, create_tag, make_settings, sign_in_admin
+from tests.world import World
 
 
 @pytest.fixture(scope="session")
@@ -79,3 +80,22 @@ def browser(app: FastAPI) -> Iterator[Callable[[], TestClient]]:
 @pytest.fixture
 def client(browser: Callable[[], TestClient]) -> TestClient:
     return browser()
+
+
+@pytest.fixture
+def world(app: FastAPI, browser: Callable[[], TestClient], google: FakeGoogle) -> World:
+    """An admin and a tag list: pathways Job and Research, domains Data science and Finance, skills Python and SQL."""
+    admin = browser()
+    sign_in_admin(admin, google)
+    tags = {
+        name: create_tag(admin, kind, name)["id"]
+        for kind, name in [
+            ("PATHWAY", "Job"),
+            ("PATHWAY", "Research"),
+            ("DOMAIN", "Data science"),
+            ("DOMAIN", "Finance"),
+            ("SKILL", "Python"),
+            ("SKILL", "SQL"),
+        ]
+    }
+    return World(app, browser, google, admin, tags)
