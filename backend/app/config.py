@@ -50,6 +50,10 @@ class Settings(BaseSettings):
 
     # Rule numbers such as mentor capacity aren't here: they're admin-editable settings (app/modules/rules, R14).
 
+    # How often the scheduled jobs (request expiry and reminders) run in the background. 0 turns the
+    # background loop off; the jobs still run before every read that depends on them.
+    job_interval_seconds: float = 300
+
     @field_validator("database_url")
     @classmethod
     def _postgres_with_psycopg(cls, url: str) -> str:

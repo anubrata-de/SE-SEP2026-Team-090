@@ -122,6 +122,42 @@ CREATE TABLE profile_tags (
 
 CREATE INDEX ix_profile_tags_tag_id ON profile_tags (tag_id);
 
+CREATE TABLE mentoring_requests (
+	id SERIAL NOT NULL,
+	student_id INTEGER NOT NULL,
+	mentor_id INTEGER NOT NULL,
+	decision_tag_id INTEGER NOT NULL,
+	already_tried TEXT NOT NULL,
+	question TEXT NOT NULL,
+	mode VARCHAR(32) NOT NULL,
+	status VARCHAR(32) NOT NULL,
+	decline_reason VARCHAR(32),
+	decline_note VARCHAR(300),
+	referred_mentor_id INTEGER,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	decided_at TIMESTAMP WITH TIME ZONE,
+	reminders_sent INTEGER NOT NULL,
+	CONSTRAINT pk_mentoring_requests PRIMARY KEY (id),
+	CONSTRAINT ck_mentoring_requests_reminders_sent_range CHECK (reminders_sent BETWEEN 0 AND 2),
+	CONSTRAINT ck_mentoring_requests_not_self CHECK (student_id <> mentor_id),
+	CONSTRAINT fk_mentoring_requests_student_id_users FOREIGN KEY(student_id) REFERENCES users (id),
+	CONSTRAINT fk_mentoring_requests_mentor_id_users FOREIGN KEY(mentor_id) REFERENCES users (id),
+	CONSTRAINT fk_mentoring_requests_decision_tag_id_tags FOREIGN KEY(decision_tag_id) REFERENCES tags (id),
+	CONSTRAINT ck_mentoring_requests_mode CHECK (mode IN ('ONE_OFF', 'ONGOING')),
+	CONSTRAINT ck_mentoring_requests_status CHECK (status IN ('PENDING', 'ACCEPTED', 'DECLINED', 'WITHDRAWN', 'EXPIRED', 'CANCELLED')),
+	CONSTRAINT ck_mentoring_requests_decline_reason CHECK (decline_reason IN ('OUTSIDE_EXPERIENCE', 'NO_TIME', 'NOT_A_FIT', 'OTHER')),
+	CONSTRAINT fk_mentoring_requests_referred_mentor_id_users FOREIGN KEY(referred_mentor_id) REFERENCES users (id)
+);
+
+CREATE INDEX ix_mentoring_requests_mentor_id_status ON mentoring_requests (mentor_id, status);
+
+CREATE INDEX ix_mentoring_requests_status_expires_at ON mentoring_requests (status, expires_at);
+
+CREATE INDEX ix_mentoring_requests_student_id_status ON mentoring_requests (student_id, status);
+
+CREATE UNIQUE INDEX uq_mentoring_requests_pending_pair ON mentoring_requests (student_id, mentor_id) WHERE status = 'PENDING';
+
 CREATE TABLE rule_settings (
 	key VARCHAR(40) NOT NULL,
 	value INTEGER NOT NULL,
@@ -131,6 +167,31 @@ CREATE TABLE rule_settings (
 	CONSTRAINT ck_rule_settings_value_range CHECK (value BETWEEN 1 AND 1000),
 	CONSTRAINT fk_rule_settings_updated_by_id_users FOREIGN KEY(updated_by_id) REFERENCES users (id)
 );
+
+CREATE TABLE mentorships (
+	id SERIAL NOT NULL,
+	request_id INTEGER NOT NULL,
+	student_id INTEGER NOT NULL,
+	mentor_id INTEGER NOT NULL,
+	mode VARCHAR(32) NOT NULL,
+	status VARCHAR(32) NOT NULL,
+	started_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	ended_at TIMESTAMP WITH TIME ZONE,
+	end_reason VARCHAR(300),
+	last_activity_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	nudged_at TIMESTAMP WITH TIME ZONE,
+	CONSTRAINT pk_mentorships PRIMARY KEY (id),
+	CONSTRAINT uq_mentorships_request_id UNIQUE (request_id),
+	CONSTRAINT fk_mentorships_request_id_mentoring_requests FOREIGN KEY(request_id) REFERENCES mentoring_requests (id),
+	CONSTRAINT fk_mentorships_student_id_users FOREIGN KEY(student_id) REFERENCES users (id),
+	CONSTRAINT fk_mentorships_mentor_id_users FOREIGN KEY(mentor_id) REFERENCES users (id),
+	CONSTRAINT ck_mentorships_mode CHECK (mode IN ('ONE_OFF', 'ONGOING')),
+	CONSTRAINT ck_mentorships_status CHECK (status IN ('ACTIVE', 'PAUSED', 'COMPLETED', 'ENDED', 'SUSPENDED'))
+);
+
+CREATE INDEX ix_mentorships_mentor_id_status ON mentorships (mentor_id, status);
+
+CREATE INDEX ix_mentorships_student_id_status ON mentorships (student_id, status);
 
 CREATE TABLE career_steps (
 	id SERIAL NOT NULL,

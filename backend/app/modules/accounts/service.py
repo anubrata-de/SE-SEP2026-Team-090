@@ -25,11 +25,13 @@ from app.modules.accounts.models import User
 from app.modules.accounts.schemas import MentorApplicationIn, PersonSummary, StudentSignupIn, VerificationQueueItem
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
+from app.modules.mentorships import service as mentorships
 from app.modules.notifications import service as notifications
 from app.modules.notifications.constants import NotificationType
-from app.modules.profiles.constants import ModesOffered
+from app.modules.profiles.constants import MODES_OFFERED_LABEL
 from app.modules.profiles.models import MentorProfile, StudentProfile
 from app.modules.profiles.service import starting_career
+from app.modules.requests import service as requests
 from app.modules.rules.service import get_rules
 from app.security.google import GoogleIdentity
 from app.security.signup_tokens import SignupClaims
@@ -144,12 +146,6 @@ def rename(db: Session, user: User, name: str) -> User:
 
 # ---- Verification (D-11) -------------------------------------------------------------------
 
-_MODE_LABEL = {
-    ModesOffered.ONE_OFF: "one-off calls",
-    ModesOffered.ONGOING: "ongoing mentoring",
-    ModesOffered.BOTH: "one-off calls and ongoing mentoring",
-}
-
 
 def _details(user: User) -> list[str]:
     if user.student_profile is not None:
@@ -160,7 +156,7 @@ def _details(user: User) -> list[str]:
         return [
             f"Says: BS graduate {mentor.graduation_year}",
             f"{mentor.current_role}, {mentor.organisation}",
-            f"Offers {_MODE_LABEL[mentor.modes_offered]}",
+            f"Offers {MODES_OFFERED_LABEL[mentor.modes_offered]}",
         ]
     return []
 
@@ -271,8 +267,8 @@ def resubmit(db: Session, user: User) -> User:
 def deactivate(db: Session, user: User) -> None:
     """ACTIVE → DEACTIVATED, by the user. They can't sign in again.
 
-    R10 also cancels the user's pending requests and ends their mentorships. Those knock-on
-    effects are added here with the requests (phase 3) and mentorships (phase 4) modules.
+    R10: their pending requests, sent and received, are cancelled, and their ACTIVE, PAUSED and
+    SUSPENDED mentorships end. The other people involved are told.
     """
     locked = get_for_update(db, User, user.id)
     if locked is None:
@@ -286,4 +282,6 @@ def deactivate(db: Session, user: User) -> None:
     previous = locked.account_status
     locked.account_status = AccountStatus.DEACTIVATED
     _audit_user(db, locked.id, locked, UserAuditAction.DEACTIVATE, previous, locked.account_status)
+    requests.cancel_pending_of(db, locked.id)
+    mentorships.end_all_for(db, locked.id)
     db.commit()

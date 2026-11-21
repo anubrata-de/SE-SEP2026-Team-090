@@ -1,109 +1,19 @@
 """E3: GET /mentors, GET /mentors/{id} and GET /mentors/suggestions."""
 
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.modules.accounts.constants import AccountStatus
-from app.modules.accounts.models import User
 from app.modules.discovery import links
 from app.modules.discovery.links import StudentLinks
 from app.modules.profiles import service as profiles_service
-from app.modules.profiles.models import MentorProfile
-from tests.helpers import (
-    AVATAR,
-    MENTOR_FORM,
-    OTHER_STUDENT_EMAIL,
-    STUDENT_EMAIL,
-    FakeGoogle,
-    create_tag,
-    expect_error,
-    sign_in_admin,
-    sign_up_mentor,
-    sign_up_student,
-)
+from tests.helpers import AVATAR, OTHER_STUDENT_EMAIL, expect_error
+from tests.world import MENTOR_DETAILS, World
 
 MENTORS = "/api/v1/mentors"
-MENTOR_DETAILS = {key: value for key, value in MENTOR_FORM.items() if key != "confirms_graduate"}
-
-
-@dataclass
-class World:
-    """Builds students and mentors through the API, as they would sign up."""
-
-    app: FastAPI
-    browser: Callable[[], TestClient]
-    google: FakeGoogle
-    admin: TestClient
-    tags: dict[str, int]
-
-    def mentor(
-        self,
-        name: str,
-        *,
-        tags: Iterable[str] = (),
-        verify: bool = True,
-        capacity: int | None = None,
-        accepting: bool | None = None,
-        career: list[dict] | None = None,
-        **details: object,
-    ) -> tuple[TestClient, int]:
-        client = self.browser()
-        form = {**MENTOR_DETAILS, **details}
-        me = sign_up_mentor(client, self.google, f"{name.lower().replace(' ', '.')}@study.iitm.ac.in", name=name, **form)
-        tag_ids = [self.tags[tag] for tag in tags]
-        if tag_ids or career:
-            body = {**form, "tag_ids": tag_ids, **({"career": career} if career else {})}
-            assert client.put("/api/v1/me/mentor-profile", json=body).status_code == 200
-        if capacity is not None or accepting is not None:
-            change = {key: value for key, value in {"capacity": capacity, "accepting_requests": accepting}.items() if value is not None}
-            assert client.patch("/api/v1/me/mentor-profile/availability", json=change).status_code == 200
-        if verify:
-            assert self.admin.post(f"/api/v1/admin/users/{me['id']}/verify", json={}).status_code == 204
-        return client, me["id"]
-
-    def student(self, *, tags: Iterable[str] = (), verify: bool = True, email: str = STUDENT_EMAIL) -> tuple[TestClient, int]:
-        client = self.browser()
-        me = sign_up_student(client, self.google, email)
-        form = {"level": "DIPLOMA", "expected_graduation": "2027", "summary": "", "tag_ids": [self.tags[tag] for tag in tags]}
-        assert client.put("/api/v1/me/student-profile", json=form).status_code == 200
-        if verify:
-            assert self.admin.post(f"/api/v1/admin/users/{me['id']}/verify", json={}).status_code == 204
-        return client, me["id"]
-
-    def set_user(self, user_id: int, **changes: object) -> None:
-        with self.app.state.session_factory() as db:
-            user = db.get(User, user_id)
-            for key, value in changes.items():
-                setattr(user, key, value)
-            db.commit()
-
-    def hide(self, mentor_id: int) -> None:
-        with self.app.state.session_factory() as db:
-            db.get(MentorProfile, mentor_id).is_hidden = True
-            db.commit()
-
-
-@pytest.fixture
-def world(app: FastAPI, browser: Callable[[], TestClient], google: FakeGoogle) -> World:
-    admin = browser()
-    sign_in_admin(admin, google)
-    tags = {
-        name: create_tag(admin, kind, name)["id"]
-        for kind, name in [
-            ("PATHWAY", "Job"),
-            ("PATHWAY", "Research"),
-            ("DOMAIN", "Data science"),
-            ("DOMAIN", "Finance"),
-            ("SKILL", "Python"),
-            ("SKILL", "SQL"),
-        ]
-    }
-    return World(app, browser, google, admin, tags)
 
 
 def _names(response) -> list[str]:  # type: ignore[no-untyped-def]

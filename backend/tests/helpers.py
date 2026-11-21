@@ -16,6 +16,7 @@ TEST_DATABASE_URL = os.environ.get(
 FRONTEND = "http://localhost:5173"
 STUDENT_EMAIL = "23f1000123@ds.study.iitm.ac.in"
 OTHER_STUDENT_EMAIL = "23f1000456@ds.study.iitm.ac.in"
+THIRD_STUDENT_EMAIL = "23f1000789@ds.study.iitm.ac.in"
 MENTOR_EMAIL = "jane.doe@study.iitm.ac.in"
 ADMIN_EMAIL = "mentoring.admin@study.iitm.ac.in"
 AVATAR = "https://lh3.googleusercontent.com/a/photo-1"
@@ -41,6 +42,7 @@ def make_settings(**overrides: Any) -> Settings:
         "google_client_id": "test-client-id",
         "cors_origins": [FRONTEND],
         "admin_emails": [ADMIN_EMAIL],
+        "job_interval_seconds": 0,  # Tests run the jobs through the reads that need them.
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]

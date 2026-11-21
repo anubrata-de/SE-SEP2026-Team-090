@@ -5,13 +5,13 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.core.pagination import MAX_PAGE_SIZE, Page
-from app.deps import AnyRole, DbDep, StudentOrAdmin, StudentUser
+from app.deps import AnyRole, DbDep, DueJobs, StudentOrAdmin, StudentUser
 from app.modules.discovery import service as discovery
 from app.modules.discovery.constants import MENTORS_PAGE_SIZE, SEARCH_TEXT_MAX, MentorSort
 from app.modules.discovery.schemas import MentorCard, MentorDetail, MentorSuggestion
 from app.modules.profiles.constants import Mode
 
-router = APIRouter(prefix="/mentors", tags=["mentors"])
+router = APIRouter(prefix="/mentors", tags=["mentors"], dependencies=[DueJobs])
 
 
 @router.get("")

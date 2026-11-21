@@ -8,7 +8,7 @@ changing availability.
 import math
 from collections.abc import Iterable, Sequence
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.core.clock import utcnow
@@ -16,6 +16,8 @@ from app.core.locks import get_for_update
 from app.errors import ApiError, forbidden, not_found
 from app.modules.accounts.constants import Role
 from app.modules.accounts.models import User
+from app.modules.mentorships.constants import OPEN_STATUSES
+from app.modules.mentorships.models import Mentorship
 from app.modules.profiles.constants import MIN_CAPACITY, STUDY_ROLE_PATTERN, CareerKind
 from app.modules.profiles.models import CareerStep, MentorProfile, ProfileTag, StudentProfile
 from app.modules.profiles.schemas import (
@@ -27,6 +29,7 @@ from app.modules.profiles.schemas import (
     StudentProfileOut,
     StudentView,
 )
+from app.modules.requests.models import MentoringRequest
 from app.modules.rules.service import get_rules
 from app.modules.tags import service as tags
 from app.modules.tags.models import Tag
@@ -147,19 +150,27 @@ def student_view(db: Session, viewer: User, student_id: int) -> StudentView:
 
 
 def _mentor_is_linked(db: Session, mentor_id: int, student_id: int) -> bool:
-    """True when the student sent this mentor a request, or they share a mentorship.
-
-    Requests (phase 3) and mentorships (phase 4) don't exist yet, so no mentor is linked to any student.
-    """
-    return False
+    """True when the student sent this mentor a request, or they share a mentorship."""
+    requested = exists().where(MentoringRequest.student_id == student_id, MentoringRequest.mentor_id == mentor_id)
+    mentored = exists().where(Mentorship.student_id == student_id, Mentorship.mentor_id == mentor_id)
+    return bool(db.scalar(select(requested | mentored)))
 
 
 # ---- Mentors -----------------------------------------------------------------------------
 
 
 def places_used_by(db: Session, mentor_ids: Iterable[int]) -> dict[int, int]:
-    """R3: each mentor's ACTIVE and PAUSED mentorships. Mentorships arrive in phase 4; until then there are none."""
-    return {mentor_id: 0 for mentor_id in mentor_ids}
+    """R3: each mentor's ACTIVE and PAUSED mentorships, in one query."""
+    used = {mentor_id: 0 for mentor_id in mentor_ids}
+    if used:
+        query = (
+            select(Mentorship.mentor_id, func.count())
+            .where(Mentorship.mentor_id.in_(used), Mentorship.status.in_(OPEN_STATUSES))
+            .group_by(Mentorship.mentor_id)
+        )
+        for mentor_id, count in db.execute(query):
+            used[mentor_id] = count
+    return used
 
 
 def places_used(db: Session, mentor_id: int) -> int:
@@ -231,13 +242,21 @@ def update_mentor_profile(db: Session, user: User, body: MentorProfileIn) -> Men
 
 
 def update_availability(db: Session, user: User, body: AvailabilityIn) -> MentorProfileOut:
-    """Capacity from 1 to the max_capacity setting, and whether new requests are welcome. Not a profile edit."""
-    profile = get_for_update(db, MentorProfile, _mentor_profile(user).user_id)  # Capacity checks will share this lock.
+    """Capacity from 1 to the max_capacity setting, and whether new requests are welcome. Not a profile edit.
+
+    Capacity can't go below the places in use (R3). The profile lock is the one accepting a request takes,
+    so a capacity change and an accept can't race.
+    """
+    profile = get_for_update(db, MentorProfile, _mentor_profile(user).user_id)
     assert profile is not None
     if body.capacity is not None:
         max_capacity = get_rules(db).max_capacity
         if not MIN_CAPACITY <= body.capacity <= max_capacity:
             message = f"Choose a capacity from {MIN_CAPACITY} to {max_capacity}."
+            raise ApiError(400, "VALIDATION", message, {"capacity": message})
+        in_use = places_used(db, profile.user_id)
+        if body.capacity < in_use:
+            message = f"You have {in_use} mentorships in progress, so your capacity can't go below {in_use}."
             raise ApiError(400, "VALIDATION", message, {"capacity": message})
         profile.capacity = body.capacity
     if body.accepting_requests is not None:

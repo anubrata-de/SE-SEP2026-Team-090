@@ -101,6 +101,12 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | GET | `/api/v1/mentors` | Student, mentor, admin | Verified, active, visible mentors other than you (R5), as `{items, total, page, page_size}`. Filters: `q` (every word must appear in the name, role, organisation, experience, career path or tag names), `pathway`, `domain`, `skill`, `mode`. `sort`: `best` (open first, then match score, then name), `free` or `recent`. 9 per page, at most 100. Mentors can search so they can refer a student |
 | GET | `/api/v1/mentors/suggestions` | Student | Up to 3 open mentors who share tags with you, with a `score` (3 per pathway, 2 per domain, 1 per skill) and up to 4 `reasons`. Leaves out mentors you have a pending request, mentorship, cooldown or block with |
 | GET | `/api/v1/mentors/{id}` | Student or admin | The card plus experience, career, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
+| POST | `/api/v1/requests` | Verified student | Ask a discoverable mentor for help: an active PATHWAY decision tag, what you've already tried (10 to 1000), a question of `question_min_chars` to `question_max_chars` (D-06), and a mode the mentor offers. Refused with the code the mentor's `request_eligibility` shows, or `ONGOING_LIMIT` (R4). Expires after `request_expiry_days`. Notifies the mentor |
+| GET | `/api/v1/requests` | Student or mentor | Requests you sent or received, newest first (`?status=`) |
+| GET | `/api/v1/requests/{id}` | Its student, its mentor, admin | 404 for anyone else. Includes `mentorship_id` once accepted and `can_request_again_at` after a decline or expiry |
+| POST | `/api/v1/requests/{id}/accept` | The mentor it was sent to | PENDING → ACCEPTED, starting an ACTIVE mentorship. 409 `MENTOR_FULL` (R3), `ONGOING_LIMIT` (R4) or `ALREADY_MENTORED` (R2). Notifies the student |
+| POST | `/api/v1/requests/{id}/decline` | The mentor it was sent to | PENDING → DECLINED with a reason, an optional note (cut to 300) and an optional referral to another mentor (US-05). Starts the cooldown (D-03). Notifies the student |
+| POST | `/api/v1/requests/{id}/withdraw` | The student who sent it | PENDING → WITHDRAWN. No cooldown |
 | GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
 | POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED. Notifies the user |
 | POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason. Notifies the user with the reason |
@@ -108,7 +114,15 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
 | GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order |
 
-Every status change above writes an audit row (R11), and so do tag changes and each changed setting (`SET <key>`). A saved change to a student or mentor profile, or to your name, counts as a profile edit, which lets a rejected account resubmit (D-11). Saving the same values again doesn't, and nor does changing availability.
+Every status change above writes an audit row (R11), and so do tag changes and each changed setting (`SET <key>`).
+
+**Scheduled jobs (D-02).**
+
+- **Expiry:** an unanswered request expires at `expires_at`, which starts the cooldown and tells the student.
+- **Reminders:** the mentor is reminded on `reminder_first_day` and `reminder_second_day`.
+- **When they run:** before every request, mentor and notification read, so nothing overdue is ever shown, and every `JOB_INTERVAL_SECONDS` (default 300) in the background (`app/jobs.py`).
+
+**Deactivating (R10)** cancels the user's pending requests, sent and received, and ends their mentorships, telling the people affected. A saved change to a student or mentor profile, or to your name, counts as a profile edit, which lets a rejected account resubmit (D-11). Saving the same values again doesn't, and nor does changing availability.
 
 Errors use the frontend's shape: `{"code", "message", "fields"?}`. Validation errors are `400 VALIDATION`, as in the mock API.
 
@@ -130,12 +144,15 @@ app/
     tags/            the admin-managed pathway, domain and skill lists
     discovery/       mentor search, a mentor's page, suggestions, match scores and request eligibility;
                      links.py gathers what links a student to mentors (requests, mentorships, blocks, ratings)
+    requests/        mentoring requests, their limits (R1 to R6), and jobs.py: expiry and reminders
+    mentorships/     the mentorships table, started on accept; Phase 4 adds the lifecycle
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)
+  jobs.py            Scheduled jobs: run before the reads that need them, and on a background loop
   security/          Google token check, email rules, sign-up tokens, sessions
   api/v1/router.py   Mounts every v1 router; add new areas here
-  api/v1/*.py        Thin routers that call the module services (auth, me, profiles, students, tags, notifications, health)
+  api/v1/*.py        Thin routers that call the module services (auth, me, profiles, students, tags, mentors, requests, notifications, health)
   api/v1/admin/      Admin routers under /admin (verification, tags, settings)
 tests/
 ```

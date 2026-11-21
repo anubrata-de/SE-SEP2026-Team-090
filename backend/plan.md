@@ -8,14 +8,14 @@ The backend implements the API the frontend already calls. `frontend/src/api/htt
 |---|---|---|
 | 0 | PostgreSQL, feature modules, `schema.sql`, clock, row locks, transitions, audit log, notifications, rule settings, deactivate | Merged (#12) |
 | 1 | Profiles, tags, career path, availability, admin settings (E2) | Merged (#12) |
-| 2 | Mentor search, a mentor's page, suggestions, pagination (E3) | In review |
-| 3 | Mentoring requests and the scheduled jobs (E4) | Next: Sprint 1, by 22 Nov |
-| 4 | Mentorships, messages, sessions and feedback (E5) | Sprint 2, 23 Nov to 6 Dec |
+| 2 | Mentor search, a mentor's page, suggestions, pagination (E3) | Merged (#13) |
+| 3 | Mentoring requests, the scheduled jobs, the `mentorships` table (E4) | Done, on `backend` |
+| 4 | Mentorships, messages, sessions and feedback (E5) | Next: Sprint 2, 23 Nov to 6 Dec |
 | 5 | Safety and admin: reports, blocks, users, suspension, audit log (E6) | Sprint 2 |
 | 6 | Admin insights and CSV export (E6) | Sprint 2 |
 | 7 | Seed data, migrations, deployment, frontend switch-over | Sprint 2 to 3, by 20 Dec |
 
-Phase 3 is the last piece of the Sprint 1 core loop: a verified student finds a mentor, sends a request, and the mentor accepts it.
+Phase 3 completed the Sprint 1 core loop: a verified student finds a mentor, sends a request, and the mentor accepts it, which starts a mentorship.
 
 ## How each phase is built
 
@@ -43,22 +43,28 @@ Every phase adds tests for:
 
 ## Placeholders the next phases fill in
 
-Phases 1 and 2 read facts about tables that didn't exist yet. Each placeholder below returns the correct answer for a database without those tables, and the owning phase replaces its body.
+Earlier phases read facts about tables that didn't exist yet. Each placeholder returns the correct answer for a database without those tables, and the owning phase replaces its body.
+
+Phase 3 filled in every placeholder that depends on requests or mentorships, because accepting a request already creates the mentorship:
+
+- pending requests, cooldowns, mentorships and the ongoing count in `student_links`;
+- `median_reply_days`;
+- `places_used_by`, with R3's refusal of a capacity below the places in use;
+- `_mentor_is_linked`;
+- deactivation's knock-on effects (R10).
+
+Two placeholders are left:
 
 | Placeholder | Returns now | Filled in by |
 |---|---|---|
-| `discovery/links.py` `student_links`: pending requests, `pending_count`, cooldowns | No links | Phase 3 |
-| `discovery/links.py` `median_reply_days` | `None` | Phase 3 |
-| `profiles/service.py` `_mentor_is_linked`, so mentors can open `GET /students/{id}` | `False` | Phase 3 (requests), Phase 4 (mentorships) |
-| `profiles/service.py` `places_used_by` | 0 | Phase 4 |
-| `discovery/links.py` `student_links`: mentorships, `ongoing_count` | No links | Phase 4 |
-| `discovery/links.py` `rating_summary` | No ratings | Phase 4 |
+| `discovery/links.py` `rating_summary` | No ratings | Phase 4 (feedback) |
 | `discovery/links.py` `student_links`: blocks | None | Phase 5 |
-| `accounts/service.py` `deactivate`: knock-on effects (R10) | Status change only | Phases 3 and 4 |
 
 ---
 
 ## Phase 3: Mentoring requests (E4)
+
+**Done.** This section describes what was built, for reference.
 
 ### Tables
 
@@ -180,11 +186,8 @@ The one-off allowance:
 
 ### Filling in
 
-- `places_used_by`: ACTIVE and PAUSED mentorships.
-- `student_links`: mentorships and `ongoing_count`.
 - `rating_summary`: students' ratings.
-- `PATCH /me/mentor-profile/availability`: refuse a capacity below the places in use (R3). The mock allows it.
-- `deactivate`: end the user's ACTIVE, PAUSED and SUSPENDED mentorships (R10).
+- The `mentorships` table, `places_used_by`, the ongoing count and deactivation's ending of mentorships already exist from Phase 3. Phase 4 adds the lifecycle endpoints and the inactivity job on top of them.
 
 ---
 
@@ -261,7 +264,7 @@ Tests: the bands on a fixed dataset, the period filter, admin-only access, and n
 | # | Decision | Proposal | Status |
 |---|---|---|---|
 | 1 | Run tests on PostgreSQL, not SQLite | Yes, so the locks and the audit trigger are tested on the demo's database | Needs a PRODUCT.md decision log entry |
-| 2 | When the mock and PRODUCT.md disagree | Follow PRODUCT.md: capacity below places in use (Phase 4), SUSPENDED in R2 (Phases 3 and 5), capacity on reinstatement (Phase 5), deactivation ending SUSPENDED mentorships (Phase 4) | Proposed |
+| 2 | When the mock and PRODUCT.md disagree | Follow PRODUCT.md. Built in Phase 3: refusing a capacity below the places in use; counting SUSPENDED in R2 when sending and accepting; deactivation ending SUSPENDED mentorships. Still to build: the capacity check on reinstatement (Phase 5) | Proposed |
 | 3 | Mentors listing mentors to refer a student (gap 1) | Allowed, leaving out the caller, as the mock does (built in Phase 2) | Proposed |
 | 4 | Rule values in the UI's copy (gap 3) | A small read-only `GET /rules` for any logged-in user | Proposed |
 | 5 | Running the scheduled jobs | The sweep on reads plus a background loop in the API process; a separate worker only if the API runs more than one process | Proposed |
