@@ -25,7 +25,7 @@ createdb -O mentor_connect mentor_connect_test   # the tests' database; tests em
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt   # or: pip install -e ".[dev]" (the same pins, from pyproject.toml)
 cp .env.example .env            # DEV_FAKE_GOOGLE=true lets you sign in without Google
 python -m app                   # http://localhost:8000, or the PORT in .env; reloads on changes in development
 ```
