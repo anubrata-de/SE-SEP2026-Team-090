@@ -75,9 +75,9 @@ try {
       accepting_requests: p.accepting_requests,
       is_hidden: byId.get(p.user_id)?.hidden ?? false,
     })),
-    career_steps: db.mentor_profiles.flatMap((p) =>
-      p.career.map((step) => ({ mentor_id: p.user_id, ...step })),
-    ).map((step, i) => ({ id: i + 1, ...step })),
+    career_steps: [...db.mentor_profiles, ...db.student_profiles]
+      .flatMap((p) => p.career.map((step) => ({ user_id: p.user_id, ...step })))
+      .map((step, i) => ({ id: i + 1, ...step })),
     profile_tags: [...db.student_profiles, ...db.mentor_profiles].flatMap((p) =>
       [...new Set(p.tag_ids)].map((tag_id) => ({ user_id: p.user_id, tag_id })),
     ),

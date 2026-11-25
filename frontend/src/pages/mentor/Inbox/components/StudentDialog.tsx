@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
+import { CareerTimeline } from '@/components/CareerTimeline';
 import { QueryView } from '@/components/QueryState';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -22,6 +23,12 @@ export function StudentDialog({ studentId, open, onOpenChange }: { studentId: nu
               </DialogHeader>
               <div className="flex flex-col gap-4">
                 {s.summary && <p className="leading-relaxed text-subtle">{s.summary}</p>}
+                {s.career.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <h3 className="text-sm font-semibold">Experience</h3>
+                    <CareerTimeline entries={s.career} label="Experience" />
+                  </div>
+                )}
                 {[...s.pathways, ...s.domains, ...s.skills].length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {[...s.pathways, ...s.domains, ...s.skills].map((t) => (

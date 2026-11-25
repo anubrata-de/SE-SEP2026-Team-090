@@ -495,3 +495,23 @@ describe('admin performance insights', () => {
     expect(json).not.toContain('@');
   });
 });
+
+describe('student experience timeline', () => {
+  it('saves newest first and shows it to a linked mentor', async () => {
+    const me = await as(AARAV);
+    const profile = await api.getStudentProfile();
+    const intern = { kind: 'WORK', title: 'Data analyst intern', organisation: 'Retail company', start_year: 2024, end_year: 2024, summary: '' } as const;
+    const study = { kind: 'STUDY', title: 'BS in Data Science', organisation: 'IIT Madras', start_year: 2022, end_year: null, summary: '' } as const;
+    const saved = await api.updateStudentProfile({
+      level: profile.level,
+      expected_graduation: profile.expected_graduation,
+      summary: profile.summary,
+      career: [intern, study],
+      tag_ids: [...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id),
+    });
+    expect(saved.career.map((c) => c.title)).toEqual(['BS in Data Science', 'Data analyst intern']);
+
+    await as(MEERA); // Meera mentors Aarav, so she may see his profile.
+    expect((await api.getStudent(me.id)).career.map((c) => c.title)).toEqual(['BS in Data Science', 'Data analyst intern']);
+  });
+});

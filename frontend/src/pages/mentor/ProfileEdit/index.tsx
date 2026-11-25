@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { QueryView, Spinner } from '@/components/QueryState';
 import { TagPicker } from '@/components/TagPicker';
 import { CapacityPanel } from '@/pages/mentor/components/CapacityPanel';
-import { CareerEditor } from '@/pages/mentor/ProfileEdit/components/CareerEditor';
+import { CareerEditor } from '@/components/CareerEditor';
 import { AccountCard } from '@/components/AccountCard';
 import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button } from '@/components/ui/button';

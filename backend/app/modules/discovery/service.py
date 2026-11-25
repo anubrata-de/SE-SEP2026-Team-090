@@ -71,7 +71,7 @@ def _mentions(word: str) -> ColumnElement[bool]:
     def like(column: Any) -> ColumnElement[bool]:
         return column.ilike(pattern, escape="\\")
 
-    in_career = exists().where(CareerStep.mentor_id == User.id, or_(like(CareerStep.title), like(CareerStep.organisation)))
+    in_career = exists().where(CareerStep.user_id == User.id, or_(like(CareerStep.title), like(CareerStep.organisation)))
     in_tags = (
         select(ProfileTag.user_id)
         .join(Tag, Tag.id == ProfileTag.tag_id)

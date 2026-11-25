@@ -85,7 +85,7 @@ def starting_career(current_role: str, organisation: str, graduation_year: int) 
     ]
 
 
-def _career(profile: MentorProfile) -> list[CareerEntry]:
+def _career(profile: MentorProfile | StudentProfile) -> list[CareerEntry]:
     return [CareerEntry.model_validate(step) for step in profile.career_steps]
 
 
@@ -104,6 +104,7 @@ def _student_out(db: Session, profile: StudentProfile) -> StudentProfileOut:
         level=profile.level,
         expected_graduation=profile.expected_graduation,
         summary=profile.summary,
+        career=_career(profile),
         **tags.group(_tags_of(db, profile.user_id)).model_dump(),
     )
 
@@ -117,17 +118,22 @@ def update_student_profile(db: Session, user: User, body: StudentProfileIn) -> S
     assert profile is not None
     chosen = tags.resolve_for_profile(db, body.tag_ids)
     current_tags = _ids(_tags_of(db, user.id))
-    before = (profile.level, profile.expected_graduation, profile.summary, current_tags)
+    current_career = _career(profile)
+    before = (profile.level, profile.expected_graduation, profile.summary, current_career, current_tags)
 
     profile.level = body.level
     profile.expected_graduation = body.expected_graduation
     profile.summary = body.summary
+    career = current_career if body.career is None else sort_career(body.career)
+    if career != current_career:
+        profile.career_steps = [CareerStep(**entry.model_dump()) for entry in career]
     if _ids(chosen) != current_tags:
         _replace_tags(db, user.id, chosen)
 
-    if (profile.level, profile.expected_graduation, profile.summary, _ids(chosen)) != before:
+    if (profile.level, profile.expected_graduation, profile.summary, career, _ids(chosen)) != before:
         _mark_edited(user)
     db.commit()
+    db.refresh(profile, ["career_steps"])
     return _student_out(db, profile)
 
 
@@ -145,6 +151,7 @@ def student_view(db: Session, viewer: User, student_id: int) -> StudentView:
         level=profile.level,
         expected_graduation=profile.expected_graduation,
         summary=profile.summary,
+        career=_career(profile),
         **tags.group(_tags_of(db, student.id)).model_dump(),
     )
 

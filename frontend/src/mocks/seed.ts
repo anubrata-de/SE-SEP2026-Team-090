@@ -337,6 +337,7 @@ export function createSeed(): Db {
       level: spec.level ?? 'DEGREE',
       expected_graduation: spec.graduation ?? pick(['2026', '2026', '2027']),
       summary: spec.summary ?? '',
+      career: [],
       tag_ids: (spec.tags ?? []).map(tagId),
     });
     return id;

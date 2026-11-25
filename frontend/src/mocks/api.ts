@@ -637,7 +637,7 @@ export const mockApi: Api = {
       if (!STUDENT_LEVELS.includes(input.level)) invalid('Choose your level.', { level: 'required' });
       const graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
       const user = newUser(d, claims, name);
-      d.student_profiles.push({ user_id: user.id, level: input.level, expected_graduation: graduation, summary: '', tag_ids: [] });
+      d.student_profiles.push({ user_id: user.id, level: input.level, expected_graduation: graduation, summary: '', career: [], tag_ids: [] });
       return meView(user);
     }),
 
@@ -777,6 +777,7 @@ export const mockApi: Api = {
       p.level = input.level;
       p.expected_graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
       p.summary = typeof input.summary === 'string' ? input.summary.trim().slice(0, 600) : '';
+      if (input.career !== undefined) p.career = validateCareer(input.career);
       p.tag_ids = validateTagIds(d, input.tag_ids);
       markProfileEdited(user);
       return studentProfileView(d, user.id);
@@ -829,6 +830,7 @@ export const mockApi: Api = {
         level: p.level,
         expected_graduation: p.expected_graduation,
         summary: p.summary,
+        career: p.career,
         pathways: p.pathways,
         domains: p.domains,
         skills: p.skills,

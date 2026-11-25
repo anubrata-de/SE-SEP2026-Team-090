@@ -135,8 +135,23 @@ function StepDialog({
   );
 }
 
-/** Edits the career path inside the profile form. Changes are kept until the form is saved. */
-export function CareerEditor({ value, onChange }: { value: CareerEntry[]; onChange: (next: CareerEntry[]) => void }) {
+const MENTOR_HINT = 'Jobs and study since you started the BS, newest first. Your verified BS graduation is added at the end automatically.';
+
+/**
+ * Edits a career timeline inside a profile form: a mentor's career path, or a student's experience so far.
+ * Changes are kept until the form is saved.
+ */
+export function CareerEditor({
+  value,
+  onChange,
+  legend = 'Career path',
+  hint = MENTOR_HINT,
+}: {
+  value: CareerEntry[];
+  onChange: (next: CareerEntry[]) => void;
+  legend?: string;
+  hint?: string;
+}) {
   // null: closed. -1: adding. Otherwise the index being edited.
   const [editing, setEditing] = useState<number | null>(null);
   const full = value.length >= CAREER_MAX_ENTRIES;
@@ -149,10 +164,8 @@ export function CareerEditor({ value, onChange }: { value: CareerEntry[]; onChan
 
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-1 text-sm font-semibold">Career path</legend>
-      <p className="text-sm text-muted-foreground">
-        Jobs and study since you started the BS, newest first. Your verified BS graduation is added at the end automatically.
-      </p>
+      <legend className="mb-1 text-sm font-semibold">{legend}</legend>
+      <p className="text-sm text-muted-foreground">{hint}</p>
       {value.length ? (
         <ol className="flex flex-col divide-y rounded-lg border">
           {value.map((entry, i) => {

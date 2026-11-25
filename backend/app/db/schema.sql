@@ -122,6 +122,24 @@ CREATE TABLE profile_tags (
 
 CREATE INDEX ix_profile_tags_tag_id ON profile_tags (tag_id);
 
+CREATE TABLE career_steps (
+	id SERIAL NOT NULL,
+	user_id INTEGER NOT NULL,
+	kind VARCHAR(32) NOT NULL,
+	title VARCHAR(80) NOT NULL,
+	organisation VARCHAR(80) NOT NULL,
+	start_year INTEGER NOT NULL,
+	end_year INTEGER,
+	summary VARCHAR(300) NOT NULL,
+	CONSTRAINT pk_career_steps PRIMARY KEY (id),
+	CONSTRAINT ck_career_steps_start_year_min CHECK (start_year >= 2015),
+	CONSTRAINT ck_career_steps_end_after_start CHECK (end_year IS NULL OR end_year >= start_year),
+	CONSTRAINT fk_career_steps_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE,
+	CONSTRAINT ck_career_steps_kind CHECK (kind IN ('WORK', 'STUDY'))
+);
+
+CREATE INDEX ix_career_steps_user_id ON career_steps (user_id);
+
 CREATE TABLE mentoring_requests (
 	id SERIAL NOT NULL,
 	student_id INTEGER NOT NULL,
@@ -192,21 +210,3 @@ CREATE TABLE mentorships (
 CREATE INDEX ix_mentorships_mentor_id_status ON mentorships (mentor_id, status);
 
 CREATE INDEX ix_mentorships_student_id_status ON mentorships (student_id, status);
-
-CREATE TABLE career_steps (
-	id SERIAL NOT NULL,
-	mentor_id INTEGER NOT NULL,
-	kind VARCHAR(32) NOT NULL,
-	title VARCHAR(80) NOT NULL,
-	organisation VARCHAR(80) NOT NULL,
-	start_year INTEGER NOT NULL,
-	end_year INTEGER,
-	summary VARCHAR(300) NOT NULL,
-	CONSTRAINT pk_career_steps PRIMARY KEY (id),
-	CONSTRAINT ck_career_steps_start_year_min CHECK (start_year >= 2015),
-	CONSTRAINT ck_career_steps_end_after_start CHECK (end_year IS NULL OR end_year >= start_year),
-	CONSTRAINT fk_career_steps_mentor_id_mentor_profiles FOREIGN KEY(mentor_id) REFERENCES mentor_profiles (user_id) ON DELETE CASCADE,
-	CONSTRAINT ck_career_steps_kind CHECK (kind IN ('WORK', 'STUDY'))
-);
-
-CREATE INDEX ix_career_steps_mentor_id ON career_steps (mentor_id);

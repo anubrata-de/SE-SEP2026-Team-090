@@ -70,12 +70,16 @@ export interface StudentProfile extends TagGroups {
   level: StudentLevel;
   expected_graduation: string;
   summary: string;
+  /** Experience so far (jobs, internships, study), newest first. */
+  career: CareerEntry[];
 }
 
 export interface StudentProfileInput {
   level: StudentLevel;
   expected_graduation: string;
   summary: string;
+  /** Replaces the whole timeline when given; left unchanged when omitted. At most 8 entries. */
+  career?: CareerEntry[];
   tag_ids: number[];
 }
 
@@ -86,9 +90,10 @@ export interface StudentView extends TagGroups {
   level: StudentLevel;
   expected_graduation: string;
   summary: string;
+  career: CareerEntry[];
 }
 
-/** One entry on a mentor's career path, shown as a timeline on their profile. */
+/** One entry on a student's or mentor's career timeline, shown on their profile. */
 export interface CareerEntry {
   kind: CareerKind;
   /** The role ("Data analyst") or the programme ("MS Data Science"). */

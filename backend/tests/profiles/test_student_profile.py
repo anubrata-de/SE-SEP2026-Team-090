@@ -40,6 +40,7 @@ def test_a_new_student_has_an_empty_profile(client: TestClient, google: FakeGoog
         "level": "DIPLOMA",
         "expected_graduation": "2027",
         "summary": "",
+        "career": [],
         "pathways": [],
         "domains": [],
         "skills": [],
@@ -129,7 +130,7 @@ def test_admins_see_a_student_without_contact_details(
     student.put(PROFILE, json=_form(tag_ids=[tags["Job"]["id"], tags["Python"]["id"]]))
 
     view = admin.get(f"/api/v1/students/{me['id']}").json()
-    assert set(view) == {"id", "name", "level", "expected_graduation", "summary", "pathways", "domains", "skills"}
+    assert set(view) == {"id", "name", "level", "expected_graduation", "summary", "career", "pathways", "domains", "skills"}
     assert (view["id"], view["name"], view["level"]) == (me["id"], me["name"], "DEGREE")
     assert [t["name"] for t in view["pathways"] + view["skills"]] == ["Job", "Python"]
 
@@ -150,3 +151,30 @@ def test_students_cannot_look_up_students(browser: Callable[[], TestClient], goo
     student = browser()
     me = sign_up_student(student, google)
     expect_error(student.get(f"/api/v1/students/{me['id']}"), 403, "FORBIDDEN")
+
+
+STEP = {"kind": "WORK", "title": "Data analyst intern", "organisation": "Retail company", "start_year": 2024, "end_year": 2024, "summary": "Built weekly sales dashboards."}
+
+
+def test_students_keep_an_experience_timeline_newest_first(client: TestClient, google: FakeGoogle) -> None:
+    sign_up_student(client, google)
+    current = {"kind": "STUDY", "title": "BS in Data Science", "organisation": "IIT Madras", "start_year": 2022, "end_year": None, "summary": ""}
+    saved = client.put(PROFILE, json=_form(career=[STEP, current])).json()
+    assert saved["career"] == [current, STEP]
+    # Leaving career out keeps it; an empty list clears it.
+    assert client.put(PROFILE, json=_form()).json()["career"] == [current, STEP]
+    assert client.put(PROFILE, json=_form(career=[])).json()["career"] == []
+
+
+def test_a_student_timeline_is_checked_like_a_mentor_career(client: TestClient, google: FakeGoogle) -> None:
+    sign_up_student(client, google)
+    expect_error(client.put(PROFILE, json=_form(career=[{**STEP, "end_year": 2023}])), 400, "VALIDATION")
+    expect_error(client.put(PROFILE, json=_form(career=[STEP] * 9)), 400, "VALIDATION")
+
+
+def test_linked_mentors_see_the_student_timeline(world) -> None:
+    student, student_id = world.student()
+    student.put(PROFILE, json=_form(career=[STEP]))
+    mentor, mentor_id = world.mentor("Meera Iyer")
+    assert world.request(student, to=mentor_id).status_code == 201
+    assert mentor.get(f"/api/v1/students/{student_id}").json()["career"] == [STEP]

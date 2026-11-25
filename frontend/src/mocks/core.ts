@@ -342,6 +342,7 @@ export function studentProfileView(d: Db, userId: number): StudentProfile {
     level: p.level,
     expected_graduation: p.expected_graduation,
     summary: p.summary,
+    career: sortCareer(p.career),
     ...groupTags(d, p.tag_ids),
   };
 }

@@ -40,9 +40,18 @@ const ICON = { WORK: Briefcase, STUDY: GraduationCap } as const;
  * A mentor's career path, newest first, in the style of a LinkedIn experience
  * section. The BS graduation closes the timeline: it's the one step admins verified (D-10).
  */
-export function CareerTimeline({ entries, graduationYear }: { entries: CareerEntry[]; graduationYear: number }) {
+export function CareerTimeline({
+  entries,
+  graduationYear,
+  label = 'Career path',
+}: {
+  entries: CareerEntry[];
+  /** A mentor's verified BS graduation, which closes the timeline. Students have none yet. */
+  graduationYear?: number;
+  label?: string;
+}) {
   return (
-    <ol aria-label="Career path" className="flex flex-col">
+    <ol aria-label={label} className="flex flex-col">
       {entries.map((entry, i) => {
         const Icon = ICON[entry.kind];
         return (
@@ -52,6 +61,7 @@ export function CareerTimeline({ entries, graduationYear }: { entries: CareerEnt
           </Node>
         );
       })}
+      {graduationYear !== undefined && (
       <Node last icon={<GraduationCap className="size-5" aria-hidden="true" />}>
         <span className="font-semibold leading-snug">BS degree</span>
         <span className="text-[15px] text-subtle">Graduated {graduationYear}</span>
@@ -59,6 +69,7 @@ export function CareerTimeline({ entries, graduationYear }: { entries: CareerEnt
           <BadgeCheck className="size-4" aria-hidden="true" /> Graduation verified by an admin
         </span>
       </Node>
+      )}
     </ol>
   );
 }

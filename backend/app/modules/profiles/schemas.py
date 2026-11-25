@@ -31,7 +31,7 @@ from app.modules.tags.schemas import TagGroups
 
 
 class CareerEntry(Model):
-    """One step on a mentor's career path, shown as a timeline on their profile."""
+    """One step on a student's or mentor's career timeline, shown on their profile."""
 
     kind: CareerKind
     title: str = Field(min_length=CAREER_TITLE_MIN, max_length=CAREER_TITLE_MAX)
@@ -60,6 +60,12 @@ class CareerEntry(Model):
         return year
 
 
+def _at_most_steps(career: list[CareerEntry] | None) -> list[CareerEntry] | None:
+    if career is not None and len(career) > CAREER_MAX_STEPS:
+        raise ValueError(f"Add at most {CAREER_MAX_STEPS} steps to your timeline.")
+    return career
+
+
 # ---- Students ----------------------------------------------------------------------------
 
 
@@ -67,7 +73,11 @@ class StudentProfileIn(Model):
     level: StudentLevel
     expected_graduation: str = Field(pattern=EXPECTED_GRADUATION_PATTERN)
     summary: str = ""
+    # Replaces the whole experience timeline when given; left unchanged when omitted.
+    career: list[CareerEntry] | None = None
     tag_ids: list[int]
+
+    _career = field_validator("career")(_at_most_steps)
 
     @field_validator("summary")
     @classmethod
@@ -80,6 +90,7 @@ class StudentProfileOut(TagGroups):
     level: StudentLevel
     expected_graduation: str
     summary: str
+    career: list[CareerEntry]
 
 
 class StudentView(TagGroups):
@@ -90,6 +101,7 @@ class StudentView(TagGroups):
     level: StudentLevel
     expected_graduation: str
     summary: str
+    career: list[CareerEntry]
 
 
 # ---- Mentors -----------------------------------------------------------------------------
@@ -118,12 +130,7 @@ class MentorProfileIn(MentorDetailsIn):
     career: list[CareerEntry] | None = None
     tag_ids: list[int]
 
-    @field_validator("career")
-    @classmethod
-    def _at_most(cls, career: list[CareerEntry] | None) -> list[CareerEntry] | None:
-        if career is not None and len(career) > CAREER_MAX_STEPS:
-            raise ValueError(f"Add at most {CAREER_MAX_STEPS} steps to your career path.")
-        return career
+    _career = field_validator("career")(_at_most_steps)
 
 
 class AvailabilityIn(Model):
