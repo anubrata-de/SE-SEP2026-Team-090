@@ -1,9 +1,25 @@
 const DAY_MS = 86_400_000;
 
-const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-const dayMonthYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
-const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+/**
+ * Every date and time the app shows is India Standard Time, whatever the viewer's own time zone.
+ * The API sends and stores UTC timestamps; only what people see is converted.
+ */
+export const TIME_ZONE = 'Asia/Kolkata';
+const IST_OFFSET = '+05:30';
+
+const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: TIME_ZONE });
+const dayMonthYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TIME_ZONE });
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: TIME_ZONE });
+const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TIME_ZONE });
+const parts = new Intl.DateTimeFormat('en-GB', {
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TIME_ZONE,
+});
+
+/** The IST wall-clock parts of an instant. */
+function istParts(date: Date): { year: number; month: number; day: number; hour: number; minute: number } {
+  const p = Object.fromEntries(parts.formatToParts(date).map(({ type, value }) => [type, value]));
+  return { year: Number(p.year), month: Number(p.month), day: Number(p.day), hour: Number(p.hour), minute: Number(p.minute) };
+}
 
 /** "6 Nov" */
 export function formatDay(iso: string): string {
@@ -15,15 +31,21 @@ export function formatDate(iso: string): string {
   return dayMonthYear.format(new Date(iso));
 }
 
-/** "7:30 PM" */
+/** "7:30 PM IST" */
 export function formatTime(iso: string): string {
-  return time.format(new Date(iso));
+  return `${time.format(new Date(iso))} IST`;
 }
 
-/** "Thu 6 Nov, 7:30 PM" */
+/** "Thu 6 Nov, 7:30 PM IST" */
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);
-  return `${weekday.format(d)} ${dayMonth.format(d)}, ${time.format(d)}`;
+  return `${weekday.format(d)} ${dayMonth.format(d)}, ${time.format(d)} IST`;
+}
+
+/** The IST calendar day an instant falls on, as a local Date at midnight (for calendars and grouping by day). */
+export function istDay(when: string | Date): Date {
+  const p = istParts(new Date(when));
+  return new Date(p.year, p.month - 1, p.day);
 }
 
 /** Whole days from now until the date, rounded up ("expires in 4 days"). */
@@ -71,14 +93,20 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Value for <input type="datetime-local"> in the viewer's time zone. */
-export function toLocalInput(date: Date): string {
+/** Value for <input type="datetime-local">, as IST wall-clock time ("2026-11-26T19:00"). */
+export function toIstInput(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const p = istParts(date);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/** An <input type="datetime-local"> value read as IST, as a UTC ISO timestamp for the API. */
+export function fromIstInput(value: string): string {
+  return new Date(`${value}:00${IST_OFFSET}`).toISOString();
 }
 
 export function greeting(now = new Date()): string {
-  const h = now.getHours();
+  const h = istParts(now).hour;
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';

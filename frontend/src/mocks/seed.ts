@@ -23,7 +23,7 @@ import { mockGoogleSub } from '@/mocks/google';
 // describes a real person.
 
 // Everyone signs in with an IITM Google account (no passwords). Students have
-// roll-number emails; mentors and the admin have name-based IITM emails.
+// roll-number emails at ds.study.iitm.ac.in; mentors use @alumni.iitm.ac.in; the admin a staff @study.iitm.ac.in address.
 
 /** The mock's admin allowlist, like the backend's ADMIN_EMAILS. */
 export const MOCK_ADMIN_EMAILS: readonly string[] = ['mentoring.admin@study.iitm.ac.in'];
@@ -33,10 +33,10 @@ const NEHA_EMAIL = '23f1000207@ds.study.iitm.ac.in';
 
 export const DEMO_ACCOUNTS = [
   { key: 'student', label: 'Student', name: 'Aarav Sen', email: AARAV_EMAIL, note: 'Verified student with requests, two mentorships and sessions' },
-  { key: 'mentor', label: 'Mentor', name: 'Meera Iyer', email: 'meera.iyer@study.iitm.ac.in', note: 'Verified mentor with two pending requests and a session to confirm' },
+  { key: 'mentor', label: 'Mentor', name: 'Meera Iyer', email: 'meera.iyer@alumni.iitm.ac.in', note: 'Verified mentor with two pending requests and a session to confirm' },
   { key: 'admin', label: 'Admin', name: 'Program Admin', email: 'mentoring.admin@study.iitm.ac.in', note: 'Program admin: insights, verification, reports, settings' },
   { key: 'pending', label: 'Pending student', name: 'Neha Bose', email: NEHA_EMAIL, note: 'Waiting for admin verification' },
-  { key: 'rejected', label: 'Rejected mentor', name: 'Tarun Bhat', email: 'tarun.bhat@study.iitm.ac.in', note: 'Rejected application: edit the profile, then resubmit' },
+  { key: 'rejected', label: 'Rejected mentor', name: 'Tarun Bhat', email: 'tarun.bhat@alumni.iitm.ac.in', note: 'Rejected application: edit the profile, then resubmit' },
 ] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -302,7 +302,7 @@ export function createSeed(): Db {
     // Generated roll numbers use the 2xxxxxx range, so they never clash with the demo accounts' 1xxxxxx.
     const email =
       spec.email ??
-      (role === 'STUDENT' ? `${21 + (id % 4)}f${2000000 + id}@ds.study.iitm.ac.in` : `${slug(spec.name)}@study.iitm.ac.in`);
+      (role === 'STUDENT' ? `${21 + (id % 4)}f${2000000 + id}@ds.study.iitm.ac.in` : `${slug(spec.name)}@alumni.iitm.ac.in`);
     db.users.push({
       id,
       email,

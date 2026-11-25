@@ -156,7 +156,7 @@ def check_eligibility(
     if state == Availability.FULL:
         return no(
             "MENTOR_FULL",
-            f"{name} is full right now: {places_used} of {profile.capacity} places taken. "
+            f"{name} is full right now. "
             "Try a suggested mentor, or check back later.",
         )
     return Eligibility(allowed=True)
@@ -190,8 +190,6 @@ def _card_fields(user: User, profile: MentorProfile, facts: _Facts) -> dict[str,
         "current_role": profile.current_role,
         "organisation": profile.organisation,
         "modes_offered": profile.modes_offered,
-        "capacity": profile.capacity,
-        "places_used": places,
         "availability": availability(profile, places),
         "relationship": facts.student_links.relationship(user.id) if facts.student_links else None,
         **tags.group(facts.tags[user.id]).model_dump(),

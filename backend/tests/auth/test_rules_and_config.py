@@ -25,8 +25,10 @@ def _identity(email: str, *, hd: str | None = "from-email", verified: bool = Tru
     [
         ("23f1000123@ds.study.iitm.ac.in", Role.STUDENT),
         ("21f3004567@ds.study.iitm.ac.in", Role.STUDENT),
-        ("jane.doe@study.iitm.ac.in", Role.MENTOR),
-        ("jane_doe@ds.study.iitm.ac.in", Role.MENTOR),
+        ("22ds1000456@es.study.iitm.ac.in", Role.STUDENT),
+        ("21f100045@ds.study.iitm.ac.in", Role.STUDENT),
+        ("jane.doe@alumni.iitm.ac.in", Role.MENTOR),
+        ("jane_doe2@alumni.iitm.ac.in", Role.MENTOR),
         (ADMIN_EMAIL, Role.ADMIN),
     ],
 )
@@ -39,6 +41,9 @@ def test_email_structure_decides_the_role(email: str, role: Role) -> None:
     [
         _identity("23f1000123@study.iitm.ac.in"),  # Roll number on the wrong domain.
         _identity("1234@ds.study.iitm.ac.in"),  # Neither structure.
+        _identity("23x1000123@ds.study.iitm.ac.in"),  # Neither f nor ds.
+        _identity("jane.doe@study.iitm.ac.in"),  # A staff address that isn't on the admin list.
+        _identity("jane.doe@ds.study.iitm.ac.in"),  # A name on a student domain.
         _identity("asha@gmail.com", hd=None),  # Personal Google account.
         _identity("asha@iitm.ac.in"),  # IITM, but not an allowed Workspace domain.
         _identity("23f1000123@ds.study.iitm.ac.in", hd=None),  # IITM address without the Workspace claim.

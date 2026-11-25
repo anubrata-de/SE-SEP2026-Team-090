@@ -6,6 +6,7 @@ __pycache__/
 
 # Local data and secrets
 .env
+mock_data/
 *.local
 *.db
 

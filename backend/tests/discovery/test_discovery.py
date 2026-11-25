@@ -56,8 +56,6 @@ def test_search_lists_only_verified_active_visible_mentors(world: World) -> None
             "current_role": "Data Analyst",
             "organisation": "Acme Analytics",
             "modes_offered": "BOTH",
-            "capacity": 2,
-            "places_used": 0,
             "availability": "OPEN",
             "relationship": None,
             "pathways": [],
@@ -106,7 +104,9 @@ def test_sorting(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
 
     _places(monkeypatch, {meera: 2, aarav: 1})  # Meera's 2 places are both taken.
     cards = {card["name"]: card for card in student.get(MENTORS).json()["items"]}
-    assert (cards["Meera Iyer"]["availability"], cards["Meera Iyer"]["places_used"]) == ("FULL", 2)
+    assert cards["Meera Iyer"]["availability"] == "FULL"
+    # Students see whether a mentor is available, never the counts behind it.
+    assert not {"capacity", "places_used"} & cards["Meera Iyer"].keys()
     assert _names(student.get(MENTORS)) == ["Ravi Kumar", "Aarav Mehta", "Meera Iyer", "Nina Shah"]
 
 
@@ -160,7 +160,7 @@ def test_a_students_view_of_a_mentor(world: World, monkeypatch: pytest.MonkeyPat
     full = student.get(f"{MENTORS}/{meera}").json()["request_eligibility"]
     assert (full["code"], full["message"]) == (
         "MENTOR_FULL",
-        "Meera is full right now: 2 of 2 places taken. Try a suggested mentor, or check back later.",
+        "Meera is full right now. Try a suggested mentor, or check back later.",
     )
 
     meera_client.patch("/api/v1/me/mentor-profile/availability", json={"accepting_requests": False})

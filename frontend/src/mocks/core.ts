@@ -373,8 +373,6 @@ export function mentorCard(d: Db, mentorId: number, viewer: UserRow): MentorCard
     current_role: p.current_role,
     organisation: p.organisation,
     modes_offered: p.modes_offered,
-    capacity: p.capacity,
-    places_used: placesUsed(d, mentorId),
     availability: availability(d, p),
     relationship: viewer.role === 'STUDENT' ? relationship(d, viewer.id, mentorId) : null,
     ...groupTags(d, p.tag_ids),

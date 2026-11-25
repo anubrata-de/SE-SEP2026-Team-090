@@ -1,0 +1,100 @@
+// Writes backend/mock_data/<table>.json from the frontend's demo data (src/mocks/seed.ts), so the
+// real backend can start with the same people as mock mode. The folder is gitignored.
+//
+//   npm run export:mock-data          then, in backend/.env: USE_MOCK_DATA=true
+//
+// Only tables the backend has are written. Sessions, messages, feedback, reports and blocks arrive
+// with backend phases 4 and 5; add them here when their tables exist.
+
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const out = resolve(frontend, '../backend/mock_data');
+
+// Notification types the backend accepts (backend/app/modules/notifications/constants.py).
+const NOTIFICATION_TYPES = new Set([
+  'REQUEST_RECEIVED', 'REQUEST_ACCEPTED', 'REQUEST_DECLINED', 'REQUEST_EXPIRED', 'REQUEST_REMINDER',
+  'SESSION_PROPOSED', 'SESSION_CONFIRMED', 'SESSION_DECLINED', 'SESSION_CANCELLED', 'FEEDBACK_OPEN',
+  'MENTORSHIP_CHANGED', 'NEW_MESSAGE', 'ACCOUNT_VERIFIED', 'ACCOUNT_REJECTED',
+]);
+
+const vite = await createServer({
+  root: frontend,
+  logLevel: 'error',
+  appType: 'custom',
+  server: { middlewareMode: true, hmr: false },
+});
+
+try {
+  const { createSeed } = await vite.ssrLoadModule('/src/mocks/seed.ts');
+  const db = createSeed();
+  const byId = new Map(db.users.map((u) => [u.id, u]));
+  const adminId = db.users.find((u) => u.role === 'ADMIN')?.id ?? null;
+
+  const tables = {
+    users: [...db.users]
+      .sort((a, b) => a.id - b.id)
+      .map((u) => ({
+        id: u.id,
+        email: u.email,
+        // The backend's dev sign-in (DEV_FAKE_GOOGLE) identifies an account as dev|<email>.
+        google_sub: `dev|${u.email.toLowerCase()}`,
+        name: u.name,
+        avatar_url: u.avatar_url,
+        role: u.role,
+        account_status: u.account_status,
+        verification_status: u.verification_status,
+        rejection_reason: u.rejection_reason,
+        verified_by_id: u.verified_at && u.role !== 'ADMIN' ? adminId : null,
+        verified_at: u.verified_at,
+        rejected_at: u.rejected_at,
+        profile_edited_at: u.profile_edited_at,
+        submitted_at: u.submitted_at,
+        resubmitted: u.resubmitted,
+        created_at: u.created_at,
+      })),
+    tags: db.tags.map((t) => ({ id: t.id, type: t.type, name: t.name, active: t.active })),
+    student_profiles: db.student_profiles.map((p) => ({
+      user_id: p.user_id,
+      level: p.level,
+      expected_graduation: p.expected_graduation,
+      summary: p.summary,
+      is_hidden: byId.get(p.user_id)?.hidden ?? false,
+    })),
+    mentor_profiles: db.mentor_profiles.map((p) => ({
+      user_id: p.user_id,
+      graduation_year: p.graduation_year,
+      current_role: p.current_role,
+      organisation: p.organisation,
+      experience: p.experience,
+      modes_offered: p.modes_offered,
+      capacity: p.capacity,
+      accepting_requests: p.accepting_requests,
+      is_hidden: byId.get(p.user_id)?.hidden ?? false,
+    })),
+    career_steps: db.mentor_profiles.flatMap((p) =>
+      p.career.map((step) => ({ mentor_id: p.user_id, ...step })),
+    ).map((step, i) => ({ id: i + 1, ...step })),
+    profile_tags: [...db.student_profiles, ...db.mentor_profiles].flatMap((p) =>
+      [...new Set(p.tag_ids)].map((tag_id) => ({ user_id: p.user_id, tag_id })),
+    ),
+    mentoring_requests: db.requests.map((r) => ({ ...r })),
+    mentorships: db.mentorships.map((m) => ({ ...m })),
+    notifications: db.notifications
+      .filter((n) => NOTIFICATION_TYPES.has(n.type))
+      .map((n) => ({ ...n })),
+  };
+
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  for (const [name, rows] of Object.entries(tables)) {
+    writeFileSync(resolve(out, `${name}.json`), `${JSON.stringify(rows, null, 2)}\n`);
+  }
+  console.log(`Wrote ${out}:`);
+  for (const [name, rows] of Object.entries(tables)) console.log(`  ${name}.json  ${rows.length} rows`);
+} finally {
+  await vite.close();
+}

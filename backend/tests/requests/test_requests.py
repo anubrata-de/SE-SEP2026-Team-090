@@ -191,7 +191,7 @@ def test_accepting_starts_a_mentorship(world: World) -> None:
     assert meera_client.get("/api/v1/me/mentor-profile").json()["places_used"] == 1
     card = student.get("/api/v1/mentors").json()["items"]
     meera_card = next(c for c in card if c["id"] == meera)
-    assert (meera_card["places_used"], meera_card["relationship"]) == (1, {"kind": "MENTORSHIP", "mentorship_id": mentorship_id})
+    assert meera_card["relationship"] == {"kind": "MENTORSHIP", "mentorship_id": mentorship_id}
     expect_error(world.request(student, meera), 409, "ALREADY_MENTORED")  # R2
 
     # A mentor sees the students linked to them, and no others.
