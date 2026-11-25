@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#0c1422;color:#e2e8f0;font:15px/1.55 monospace;padding:32px}h1{font:600 26px system-ui;margin:0 0 8px}p{font:15px system-ui;color:#a8bacf;margin:0 0 24px}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:14px/1.6 monospace}.pass{color:#79e6a6}.fail{color:#ff9191}header{border-bottom:1px solid #334155;padding-bottom:16px;margin-bottom:22px}</style><header><h1>PostgreSQL test execution — page 06</h1><p>upstream/main @ 7538ff7 • original log lines 191–228</p></header><pre>tests/rules/test_admin_settings.py::test_only_admins_see_or_change_the_rules <span class="pass">PASSED</span>                                                                      [ 87%]
+tests/rules/test_rule_settings.py::test_every_rule_has_a_default_and_a_field <span class="pass">PASSED</span>                                                                      [ 87%]
+tests/rules/test_rule_settings.py::test_defaults_apply_until_a_rule_is_stored <span class="pass">PASSED</span>                                                                     [ 88%]
+tests/rules/test_rule_settings.py::test_new_mentors_start_at_the_default_capacity_setting <span class="pass">PASSED</span>                                                         [ 88%]
+tests/rules/test_rule_settings.py::test_rule_values_stay_from_1_to_1000[0] <span class="pass">PASSED</span>                                                                        [ 89%]
+tests/rules/test_rule_settings.py::test_rule_values_stay_from_1_to_1000[1001] <span class="pass">PASSED</span>                                                                     [ 89%]
+tests/tags/test_tags.py::test_admins_create_tags_and_signed_in_users_see_the_active_ones <span class="pass">PASSED</span>                                                          [ 90%]
+tests/tags/test_tags.py::test_names_are_unique_within_a_type_ignoring_case <span class="pass">PASSED</span>                                                                        [ 90%]
+tests/tags/test_tags.py::test_rename_and_switch_off_and_on <span class="pass">PASSED</span>                                                                                        [ 91%]
+tests/tags/test_tags.py::test_tags_need_a_type_and_a_name_of_2_to_40_characters <span class="pass">PASSED</span>                                                                   [ 91%]
+tests/tags/test_tags.py::test_only_admins_manage_tags_and_guests_see_none <span class="pass">PASSED</span>                                                                         [ 92%]
+tests/test_app.py::test_health <span class="pass">PASSED</span>                                                                                                                    [ 92%]
+tests/test_app.py::test_routes_live_under_api_v1 <span class="pass">PASSED</span>                                                                                                  [ 93%]
+tests/test_app.py::test_unknown_route_uses_the_error_shape <span class="pass">PASSED</span>                                                                                        [ 93%]
+tests/test_app.py::test_cors_preflight_allows_the_frontend_with_cookies <span class="pass">PASSED</span>                                                                           [ 94%]
+tests/test_app.py::test_cors_refuses_other_origins <span class="pass">PASSED</span>                                                                                                [ 94%]
+tests/test_app.py::test_error_responses_carry_cors_headers <span class="pass">PASSED</span>                                                                                        [ 95%]
+tests/test_dependencies.py::test_pyproject_matches_the_requirements_files <span class="pass">PASSED</span>                                                                         [ 95%]
+tests/test_mock_data.py::test_serves_and_changes_the_mock_data_without_postgres <span class="pass">PASSED</span>                                                                   [ 96%]
+tests/test_mock_data.py::test_admin_from_the_mock_data_can_use_admin_pages <span class="pass">PASSED</span>                                                                        [ 96%]
+tests/test_mock_data.py::test_refuses_to_start_without_the_folder_or_with_unknown_columns <span class="pass">PASSED</span>                                                         [ 97%]
+tests/test_mock_data.py::test_production_refuses_use_mock_data <span class="pass">PASSED</span>                                                                                    [ 97%]
+tests/test_openapi.py::test_openapi_yaml_is_up_to_date <span class="pass">PASSED</span>                                                                                            [ 98%]
+tests/test_openapi.py::test_routes_carry_the_error_body_and_the_session_cookie <span class="pass">PASSED</span>                                                                    [ 98%]
+tests/test_schema.py::test_schema_sql_is_up_to_date <span class="pass">PASSED</span>                                                                                               [ 99%]
+tests/test_schema.py::test_the_database_has_every_table_and_the_audit_trigger <span class="pass">PASSED</span>                                                                     [100%]
+
+======================================================================= warnings summary =======================================================================
+../../../../Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/backend/.venv/lib/python3.13/site-packages/starlette/testclient.py:37
+  /Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/backend/.venv/lib/python3.13/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+----------------- generated xml file: /Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/artifacts/postgres-tests-2026-11-25/results.xml ------------------
+=============================================================== 199 passed, 1 warning in 22.98s ================================================================
+
+Exit code: 0
+Finished: 2026-11-25T15:36:45.124558+00:00</pre>

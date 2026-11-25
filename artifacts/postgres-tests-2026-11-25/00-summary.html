@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#0c1422;color:#e2e8f0;font:15px/1.55 monospace;padding:32px}h1{font:600 26px system-ui;margin:0 0 8px}p{font:15px system-ui;color:#a8bacf;margin:0 0 24px}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:14px/1.6 monospace}.pass{color:#79e6a6}.fail{color:#ff9191}header{border-bottom:1px solid #334155;padding-bottom:16px;margin-bottom:22px}</style><header><h1>PostgreSQL test execution — summary</h1><p>Actual pytest output • team upstream/main • commit 7538ff7</p></header><pre>PostgreSQL integration test execution — team upstream/main
+Commit: 7538ff71988850eb4b60ab801a448a05b5ae020b
+Started: 2026-11-25T15:36:20.561755+00:00
+Database: mentor_main_20261125_210620_test (new, isolated test database)
+Server: PostgreSQL 15.13 (Homebrew) on aarch64-apple-darwin24.4.0, compiled by Apple clang version 17.0.0 (clang-1700.0.13.3), 64-bit
+USE_MOCK_DATA=false; Google identity provider simulated by test fixtures
+Command: /Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/backend/.venv/bin/python -m pytest -o addopts= -vv -ra --color=no --tb=short --junitxml=/Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/artifacts/postgres-tests-2026-11-25/results.xml
+
+===================================================================== test session starts ======================================================================
+platform darwin -- Python 3.13.5, pytest-9.0.3, pluggy-1.7.0 -- /Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/backend/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /private/tmp/mentor-postgres-main-20261125/backend
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0
+collecting ... collected 199 items
+
+=============================================================== 199 passed, 1 warning in 22.98s ================================================================
+Exit code: 0
+Finished: 2026-11-25T15:36:45.124558+00:00</pre>

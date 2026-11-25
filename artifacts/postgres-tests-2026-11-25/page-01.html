@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#0c1422;color:#e2e8f0;font:15px/1.55 monospace;padding:32px}h1{font:600 26px system-ui;margin:0 0 8px}p{font:15px system-ui;color:#a8bacf;margin:0 0 24px}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:14px/1.6 monospace}.pass{color:#79e6a6}.fail{color:#ff9191}header{border-bottom:1px solid #334155;padding-bottom:16px;margin-bottom:22px}</style><header><h1>PostgreSQL test execution — page 01</h1><p>upstream/main @ 7538ff7 • original log lines 1–38</p></header><pre>PostgreSQL integration test execution — team upstream/main
+Commit: 7538ff71988850eb4b60ab801a448a05b5ae020b
+Started: 2026-11-25T15:36:20.561755+00:00
+Database: mentor_main_20261125_210620_test (new, isolated test database)
+Server: PostgreSQL 15.13 (Homebrew) on aarch64-apple-darwin24.4.0, compiled by Apple clang version 17.0.0 (clang-1700.0.13.3), 64-bit
+USE_MOCK_DATA=false; Google identity provider simulated by test fixtures
+Command: /Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/backend/.venv/bin/python -m pytest -o addopts= -vv -ra --color=no --tb=short --junitxml=/Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/artifacts/postgres-tests-2026-11-25/results.xml
+
+===================================================================== test session starts ======================================================================
+platform darwin -- Python 3.13.5, pytest-9.0.3, pluggy-1.7.0 -- /Users/samyabrataroy/Downloads/SE-SEP2026-Team-090-fork/backend/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /private/tmp/mentor-postgres-main-20261125/backend
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0
+collecting ... collected 199 items
+
+tests/accounts/test_deactivate.py::test_student_deactivates_is_logged_out_and_cannot_sign_in_again <span class="pass">PASSED</span>                                                [  0%]
+tests/accounts/test_deactivate.py::test_mentor_can_deactivate <span class="pass">PASSED</span>                                                                                     [  1%]
+tests/accounts/test_deactivate.py::test_admins_cannot_deactivate_themselves <span class="pass">PASSED</span>                                                                       [  1%]
+tests/accounts/test_deactivate.py::test_deactivating_needs_a_session <span class="pass">PASSED</span>                                                                              [  2%]
+tests/accounts/test_resubmit.py::test_rejected_student_resubmits_after_a_saved_profile_edit <span class="pass">PASSED</span>                                                       [  2%]
+tests/accounts/test_resubmit.py::test_rejected_mentor_can_resubmit <span class="pass">PASSED</span>                                                                                [  3%]
+tests/accounts/test_resubmit.py::test_resubmitting_without_an_edit_is_refused <span class="pass">PASSED</span>                                                                     [  3%]
+tests/accounts/test_resubmit.py::test_an_edit_saved_before_the_rejection_does_not_count <span class="pass">PASSED</span>                                                           [  4%]
+tests/accounts/test_resubmit.py::test_pending_and_verified_accounts_cannot_resubmit <span class="pass">PASSED</span>                                                               [  4%]
+tests/accounts/test_resubmit.py::test_resubmitting_twice_is_refused <span class="pass">PASSED</span>                                                                               [  5%]
+tests/accounts/test_resubmit.py::test_admins_and_guests_cannot_resubmit <span class="pass">PASSED</span>                                                                           [  5%]
+tests/accounts/test_resubmit.py::test_the_transition_is_decided_by_the_stored_state <span class="pass">PASSED</span>                                                               [  6%]
+tests/accounts/test_verification.py::test_admin_sees_the_queue_and_verifies_a_student <span class="pass">PASSED</span>                                                             [  6%]
+tests/accounts/test_verification.py::test_admin_rejects_with_a_reason <span class="pass">PASSED</span>                                                                             [  7%]
+tests/accounts/test_verification.py::test_students_and_mentors_cannot_use_admin_routes <span class="pass">PASSED</span>                                                            [  7%]
+tests/accounts/test_verification.py::test_admin_routes_need_a_session <span class="pass">PASSED</span>                                                                             [  8%]
+tests/accounts/test_verification.py::test_unknown_user_is_not_found <span class="pass">PASSED</span>                                                                               [  8%]
+tests/audit/test_audit.py::test_sign_up_rejection_resubmission_and_verification_are_audited <span class="pass">PASSED</span>                                                       [  9%]
+tests/audit/test_audit.py::test_mentor_applications_are_audited <span class="pass">PASSED</span>                                                                                   [  9%]
+tests/audit/test_audit.py::test_a_refused_change_writes_nothing <span class="pass">PASSED</span>                                                                                   [ 10%]
+tests/audit/test_audit.py::test_audit_rows_cannot_be_changed_or_deleted[update] <span class="pass">PASSED</span>                                                                   [ 10%]</pre>
