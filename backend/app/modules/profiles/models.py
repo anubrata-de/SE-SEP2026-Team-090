@@ -22,6 +22,7 @@ from app.modules.profiles.constants import (
     MENTOR_PROFILES_TABLE,
     MIN_CAPACITY,
     ORGANISATION_MAX,
+    PROFILE_LINK_MAX,
     PROFILE_TAGS_TABLE,
     STUDENT_PROFILES_TABLE,
     CareerKind,
@@ -42,6 +43,10 @@ class StudentProfile(Base):
     expected_graduation: Mapped[str] = mapped_column(String(EXPECTED_GRADUATION_MAX))
     summary: Mapped[str] = mapped_column(Text, default="")
     is_hidden: Mapped[bool] = mapped_column(default=False)
+    # Optional public profile links (https only; see constants.PROFILE_LINK_FIELDS).
+    linkedin_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
+    github_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
+    cv_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
 
     user: Mapped[User] = relationship(back_populates="student_profile")
     # The student's experience so far: jobs, internships and study. Newest first, as for mentors.
@@ -67,6 +72,10 @@ class MentorProfile(Base):
     capacity: Mapped[int]
     accepting_requests: Mapped[bool] = mapped_column(default=True)
     is_hidden: Mapped[bool] = mapped_column(default=False)
+    # Optional public profile links (https only; see constants.PROFILE_LINK_FIELDS).
+    linkedin_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
+    github_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
+    cv_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
 
     user: Mapped[User] = relationship(back_populates="mentor_profile")
     # Newest first: current steps, then by end year, then by start year. Saved in that order, so ties keep it.

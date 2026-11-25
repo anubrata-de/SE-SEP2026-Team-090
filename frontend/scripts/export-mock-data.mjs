@@ -62,6 +62,9 @@ try {
       level: p.level,
       expected_graduation: p.expected_graduation,
       summary: p.summary,
+      linkedin_url: p.linkedin_url ?? null,
+      github_url: p.github_url ?? null,
+      cv_url: p.cv_url ?? null,
       is_hidden: byId.get(p.user_id)?.hidden ?? false,
     })),
     mentor_profiles: db.mentor_profiles.map((p) => ({
@@ -73,6 +76,9 @@ try {
       modes_offered: p.modes_offered,
       capacity: p.capacity,
       accepting_requests: p.accepting_requests,
+      linkedin_url: p.linkedin_url ?? null,
+      github_url: p.github_url ?? null,
+      cv_url: p.cv_url ?? null,
       is_hidden: byId.get(p.user_id)?.hidden ?? false,
     })),
     career_steps: [...db.mentor_profiles, ...db.student_profiles]

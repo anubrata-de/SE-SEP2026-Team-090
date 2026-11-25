@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
 import { CareerTimeline } from '@/components/CareerTimeline';
+import { ProfileLinks } from '@/components/ProfileLinks';
 import { QueryView } from '@/components/QueryState';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -22,6 +23,7 @@ export function StudentDialog({ studentId, open, onOpenChange }: { studentId: nu
                 </DialogDescription>
               </DialogHeader>
               <div className="flex flex-col gap-4">
+                <ProfileLinks links={s} name={s.name} />
                 {s.summary && <p className="leading-relaxed text-subtle">{s.summary}</p>}
                 {s.career.length > 0 && (
                   <div className="flex flex-col gap-2">

@@ -338,6 +338,7 @@ export function createSeed(): Db {
       expected_graduation: spec.graduation ?? pick(['2026', '2026', '2027']),
       summary: spec.summary ?? '',
       career: [],
+      linkedin_url: null, github_url: null, cv_url: null, 
       tag_ids: (spec.tags ?? []).map(tagId),
     });
     return id;
@@ -357,6 +358,7 @@ export function createSeed(): Db {
       modes_offered: spec.modes ?? 'BOTH',
       capacity: spec.capacity ?? 2,
       accepting_requests: spec.accepting ?? true,
+      linkedin_url: null, github_url: null, cv_url: null, 
       tag_ids: (spec.tags ?? []).map(tagId),
     });
     return id;

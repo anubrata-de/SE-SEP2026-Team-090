@@ -18,7 +18,7 @@ from app.modules.accounts.constants import Role
 from app.modules.accounts.models import User
 from app.modules.mentorships.constants import OPEN_STATUSES
 from app.modules.mentorships.models import Mentorship
-from app.modules.profiles.constants import MIN_CAPACITY, STUDY_ROLE_PATTERN, CareerKind
+from app.modules.profiles.constants import MIN_CAPACITY, PROFILE_LINK_FIELDS, STUDY_ROLE_PATTERN, CareerKind
 from app.modules.profiles.models import CareerStep, MentorProfile, ProfileTag, StudentProfile
 from app.modules.profiles.schemas import (
     AvailabilityIn,
@@ -65,6 +65,16 @@ def _mark_edited(user: User) -> None:
     user.profile_edited_at = utcnow()
 
 
+def _links(profile: MentorProfile | StudentProfile) -> dict[str, str | None]:
+    return {name: getattr(profile, name) for name in PROFILE_LINK_FIELDS}
+
+
+def _save_links(profile: MentorProfile | StudentProfile, body: StudentProfileIn | MentorProfileIn) -> None:
+    """Links the request names are saved (an empty one clears it); links it leaves out are kept."""
+    for name in set(PROFILE_LINK_FIELDS) & body.model_fields_set:
+        setattr(profile, name, getattr(body, name))
+
+
 # ---- Career path -------------------------------------------------------------------------
 
 
@@ -105,6 +115,7 @@ def _student_out(db: Session, profile: StudentProfile) -> StudentProfileOut:
         expected_graduation=profile.expected_graduation,
         summary=profile.summary,
         career=_career(profile),
+        **_links(profile),
         **tags.group(_tags_of(db, profile.user_id)).model_dump(),
     )
 
@@ -119,7 +130,7 @@ def update_student_profile(db: Session, user: User, body: StudentProfileIn) -> S
     chosen = tags.resolve_for_profile(db, body.tag_ids)
     current_tags = _ids(_tags_of(db, user.id))
     current_career = _career(profile)
-    before = (profile.level, profile.expected_graduation, profile.summary, current_career, current_tags)
+    before = (profile.level, profile.expected_graduation, profile.summary, current_career, _links(profile), current_tags)
 
     profile.level = body.level
     profile.expected_graduation = body.expected_graduation
@@ -127,10 +138,11 @@ def update_student_profile(db: Session, user: User, body: StudentProfileIn) -> S
     career = current_career if body.career is None else sort_career(body.career)
     if career != current_career:
         profile.career_steps = [CareerStep(**entry.model_dump()) for entry in career]
+    _save_links(profile, body)
     if _ids(chosen) != current_tags:
         _replace_tags(db, user.id, chosen)
 
-    if (profile.level, profile.expected_graduation, profile.summary, career, _ids(chosen)) != before:
+    if (profile.level, profile.expected_graduation, profile.summary, career, _links(profile), _ids(chosen)) != before:
         _mark_edited(user)
     db.commit()
     db.refresh(profile, ["career_steps"])
@@ -152,6 +164,7 @@ def student_view(db: Session, viewer: User, student_id: int) -> StudentView:
         expected_graduation=profile.expected_graduation,
         summary=profile.summary,
         career=_career(profile),
+        **_links(profile),
         **tags.group(_tags_of(db, student.id)).model_dump(),
     )
 
@@ -202,6 +215,7 @@ def _mentor_out(db: Session, profile: MentorProfile) -> MentorProfileOut:
         capacity=profile.capacity,
         accepting_requests=profile.accepting_requests,
         places_used=places_used(db, profile.user_id),
+        **_links(profile),
         **tags.group(_tags_of(db, profile.user_id)).model_dump(),
     )
 
@@ -218,6 +232,7 @@ def _mentor_snapshot(profile: MentorProfile, career: list[CareerEntry], tag_ids:
         profile.experience,
         profile.modes_offered,
         tuple(entry.model_dump_json() for entry in career),
+        tuple(_links(profile).values()),
         tag_ids,
     )
 
@@ -238,6 +253,7 @@ def update_mentor_profile(db: Session, user: User, body: MentorProfileIn) -> Men
     career = current_career if body.career is None else sort_career(body.career)
     if career != current_career:
         profile.career_steps = [CareerStep(**entry.model_dump()) for entry in career]
+    _save_links(profile, body)
     if _ids(chosen) != current_tags:
         _replace_tags(db, user.id, chosen)
 

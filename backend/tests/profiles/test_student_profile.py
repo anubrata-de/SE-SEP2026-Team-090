@@ -41,6 +41,9 @@ def test_a_new_student_has_an_empty_profile(client: TestClient, google: FakeGoog
         "expected_graduation": "2027",
         "summary": "",
         "career": [],
+        "linkedin_url": None,
+        "github_url": None,
+        "cv_url": None,
         "pathways": [],
         "domains": [],
         "skills": [],
@@ -130,7 +133,7 @@ def test_admins_see_a_student_without_contact_details(
     student.put(PROFILE, json=_form(tag_ids=[tags["Job"]["id"], tags["Python"]["id"]]))
 
     view = admin.get(f"/api/v1/students/{me['id']}").json()
-    assert set(view) == {"id", "name", "level", "expected_graduation", "summary", "career", "pathways", "domains", "skills"}
+    assert set(view) == {"id", "name", "level", "expected_graduation", "summary", "career", "linkedin_url", "github_url", "cv_url", "pathways", "domains", "skills"}
     assert (view["id"], view["name"], view["level"]) == (me["id"], me["name"], "DEGREE")
     assert [t["name"] for t in view["pathways"] + view["skills"]] == ["Job", "Python"]
 

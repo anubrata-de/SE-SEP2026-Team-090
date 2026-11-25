@@ -65,7 +65,14 @@ export interface TagGroups {
   skills: Tag[];
 }
 
-export interface StudentProfile extends TagGroups {
+/** Optional public links on a profile, shown as icons. https only; LinkedIn and GitHub on their own sites. */
+export interface ProfileLinks {
+  linkedin_url: string | null;
+  github_url: string | null;
+  cv_url: string | null;
+}
+
+export interface StudentProfile extends TagGroups, ProfileLinks {
   user_id: number;
   level: StudentLevel;
   expected_graduation: string;
@@ -74,7 +81,8 @@ export interface StudentProfile extends TagGroups {
   career: CareerEntry[];
 }
 
-export interface StudentProfileInput {
+/** Links left out are kept; an empty string clears one. */
+export interface StudentProfileInput extends Partial<ProfileLinks> {
   level: StudentLevel;
   expected_graduation: string;
   summary: string;
@@ -84,7 +92,7 @@ export interface StudentProfileInput {
 }
 
 /** What a mentor sees about a student who requested them (limited fields). */
-export interface StudentView extends TagGroups {
+export interface StudentView extends TagGroups, ProfileLinks {
   id: number;
   name: string;
   level: StudentLevel;
@@ -106,7 +114,7 @@ export interface CareerEntry {
   summary: string;
 }
 
-export interface MentorProfile extends TagGroups {
+export interface MentorProfile extends TagGroups, ProfileLinks {
   user_id: number;
   graduation_year: number;
   current_role: string;
@@ -120,7 +128,7 @@ export interface MentorProfile extends TagGroups {
   places_used: number;
 }
 
-export interface MentorProfileInput {
+export interface MentorProfileInput extends Partial<ProfileLinks> {
   graduation_year: number;
   current_role: string;
   organisation: string;
@@ -173,7 +181,7 @@ export interface Eligibility {
   message: string | null;
 }
 
-export interface MentorDetail extends MentorCard {
+export interface MentorDetail extends MentorCard, ProfileLinks {
   experience: string;
   career: CareerEntry[];
   rating: RatingSummary;
