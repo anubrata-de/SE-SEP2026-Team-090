@@ -4,7 +4,8 @@ from typing import Literal
 
 from fastapi import APIRouter, Response, status
 
-from app.deps import AdminUser, DbDep
+from app.deps import DbDep
+from app.middlewares.auth import AdminUser
 from app.modules.accounts import service as accounts
 from app.modules.accounts.constants import Role
 from app.modules.accounts.schemas import RejectIn, VerificationQueueItem

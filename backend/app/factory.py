@@ -15,7 +15,7 @@ from app.config import Settings, get_settings
 from app.db import make_engine
 from app.db.registry import metadata
 from app.errors import install_error_handlers
-from app.security.google import build_google_verifier
+from app.modules.auth.google import build_google_verifier
 
 API_PREFIX = "/api/v1"
 

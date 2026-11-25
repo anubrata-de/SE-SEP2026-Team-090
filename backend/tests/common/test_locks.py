@@ -6,7 +6,7 @@ from threading import Thread
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core.locks import get_for_update
+from app.common.locks import get_for_update
 from app.errors import ApiError
 from app.modules.accounts import service as accounts
 from app.modules.accounts.constants import VerificationStatus

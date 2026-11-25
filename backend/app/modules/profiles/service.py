@@ -11,8 +11,8 @@ from collections.abc import Iterable, Sequence
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
-from app.core.clock import utcnow
-from app.core.locks import get_for_update
+from app.common.clock import utcnow
+from app.common.locks import get_for_update
 from app.errors import ApiError, forbidden, not_found
 from app.modules.accounts.constants import Role
 from app.modules.accounts.models import User

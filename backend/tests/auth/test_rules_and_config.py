@@ -4,8 +4,8 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.errors import ApiError
 from app.modules.accounts.constants import Role
-from app.security.email_rules import role_for_identity
-from app.security.google import GoogleIdentity, identity_from_claims
+from app.modules.auth.email_rules import role_for_identity
+from app.modules.auth.google import GoogleIdentity, identity_from_claims
 from tests.helpers import ADMIN_EMAIL, make_settings
 
 

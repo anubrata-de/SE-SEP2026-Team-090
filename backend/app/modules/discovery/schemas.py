@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from app.core.schemas import Model
+from app.common.schemas import Model
 from app.modules.discovery.constants import Availability
 from app.modules.profiles.constants import ModesOffered
 from app.modules.profiles.schemas import CareerEntry

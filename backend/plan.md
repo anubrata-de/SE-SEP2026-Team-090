@@ -23,7 +23,7 @@ Follow the steps in `README.md` ("Code layout"):
 
 1. Create `app/modules/<area>/` with `constants.py` (table names, enums, limits, lifecycles, audit actions), `models.py`, `schemas.py` and `service.py`.
 2. Register the models in `app/db/registry.py`, run `python -m app.db.schema`, and commit `schema.sql` with the change.
-3. Keep the routers in `app/api/v1/` thin.
+3. Put the routes in the module's `router.py` (and `admin_router.py` for `/admin`), keep them thin, and include them in `app/api/v1/router.py`. Tests go in `tests/<area>/`.
 
 In a service, a status change follows the same steps every time:
 

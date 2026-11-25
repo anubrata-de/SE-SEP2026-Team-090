@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.api.v1.me import resubmit_verification
+from app.modules.accounts.router import resubmit_verification
 from app.errors import ApiError
 from app.modules.accounts.constants import VerificationStatus
 from app.modules.accounts.models import User

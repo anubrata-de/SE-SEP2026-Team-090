@@ -2,7 +2,8 @@
 
 from fastapi import APIRouter, status
 
-from app.deps import AdminUser, DbDep
+from app.deps import DbDep
+from app.middlewares.auth import AdminUser
 from app.modules.tags import service as tags
 from app.modules.tags.schemas import CreateTagIn, TagOut, UpdateTagIn
 

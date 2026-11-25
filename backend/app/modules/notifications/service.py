@@ -3,7 +3,7 @@
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.errors import not_found
 from app.modules.notifications.constants import BODY_MAX, TITLE_MAX, NotificationType
 from app.modules.notifications.models import Notification

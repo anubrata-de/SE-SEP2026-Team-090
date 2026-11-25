@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import CheckConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.db.base import Base, UTCDateTime, fk
 from app.modules.accounts.constants import USERS_TABLE
 from app.modules.rules.constants import RULE_KEY_MAX, RULE_SETTINGS_TABLE, RULE_VALUE_MAX, RULE_VALUE_MIN

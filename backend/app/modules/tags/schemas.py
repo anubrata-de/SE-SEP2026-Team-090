@@ -2,7 +2,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from app.core.schemas import Model
+from app.common.schemas import Model
 from app.modules.tags.constants import TAG_NAME_MAX, TAG_NAME_MIN, TagType
 
 TagName = Annotated[str, Field(min_length=TAG_NAME_MIN, max_length=TAG_NAME_MAX)]

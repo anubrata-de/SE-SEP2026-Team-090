@@ -10,7 +10,7 @@ from itsdangerous import BadData, URLSafeTimedSerializer
 from app.config import Settings
 from app.errors import ApiError
 from app.modules.accounts.constants import Role
-from app.security.google import GoogleIdentity
+from app.modules.auth.google import GoogleIdentity
 
 _SALT = "google-signup"
 

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.db.base import Base, UTCDateTime, enum_column, fk
 from app.modules.accounts.constants import (
     AVATAR_URL_MAX,

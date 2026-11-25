@@ -2,7 +2,8 @@
 
 from fastapi import APIRouter
 
-from app.deps import CurrentUser, DbDep
+from app.deps import DbDep
+from app.middlewares.auth import CurrentUser
 from app.modules.tags import service as tags
 from app.modules.tags.constants import TagType
 from app.modules.tags.schemas import TagOut

@@ -2,10 +2,11 @@
 
 from fastapi import APIRouter, Request, Response, status
 
-from app.deps import CurrentUser, DbDep, StudentOrMentor
+from app.deps import DbDep
+from app.middlewares.auth import CurrentUser, StudentOrMentor
 from app.modules.accounts import service as accounts
 from app.modules.accounts.schemas import MeOut, UpdateMeIn
-from app.security.sessions import end_session
+from app.modules.auth.sessions import end_session
 
 router = APIRouter(prefix="/me", tags=["me"])
 

@@ -2,7 +2,8 @@
 
 from fastapi import APIRouter
 
-from app.deps import DbDep, MentorOrAdmin
+from app.deps import DbDep
+from app.middlewares.auth import MentorOrAdmin
 from app.modules.profiles import service as profiles
 from app.modules.profiles.schemas import StudentView
 

@@ -8,9 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.clock import utcnow
-from app.core.locks import get_for_update
-from app.core.transitions import require_transition
+from app.common.clock import utcnow
+from app.common.locks import get_for_update
+from app.common.transitions import require_transition
 from app.errors import conflict, not_found
 from app.modules.accounts.constants import (
     ACCOUNT_TRANSITIONS,
@@ -33,8 +33,8 @@ from app.modules.profiles.models import MentorProfile, StudentProfile
 from app.modules.profiles.service import starting_career
 from app.modules.requests import service as requests
 from app.modules.rules.service import get_rules
-from app.security.google import GoogleIdentity
-from app.security.signup_tokens import SignupClaims
+from app.modules.auth.google import GoogleIdentity
+from app.modules.auth.signup_tokens import SignupClaims
 
 
 def _audit_user(

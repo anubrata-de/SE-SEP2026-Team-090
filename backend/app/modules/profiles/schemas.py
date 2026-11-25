@@ -2,8 +2,8 @@
 
 from pydantic import Field, ValidationInfo, field_validator
 
-from app.core.clock import utcnow
-from app.core.schemas import Model
+from app.common.clock import utcnow
+from app.common.schemas import Model
 from app.modules.profiles.constants import (
     CAREER_EARLIEST_YEAR,
     CAREER_MAX_STEPS,

@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.core.clock import clock
-from app.core.locks import get_for_update
+from app.common.clock import clock
+from app.common.locks import get_for_update
 from app.errors import ApiError
 from app.factory import create_app
 from app.modules.accounts.models import User

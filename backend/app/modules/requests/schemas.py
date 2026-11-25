@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import Field, field_validator
 
-from app.core.schemas import Model
+from app.common.schemas import Model
 from app.modules.accounts.schemas import PersonSummary
 from app.modules.profiles.constants import Mode, StudentLevel
 from app.modules.requests.constants import (

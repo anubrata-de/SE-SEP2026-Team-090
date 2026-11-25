@@ -16,9 +16,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.clock import utcnow
-from app.core.locks import get_for_update
-from app.core.transitions import require_transition
+from app.common.clock import utcnow
+from app.common.locks import get_for_update
+from app.common.transitions import require_transition
 from app.errors import ApiError, conflict, forbidden, not_found
 from app.modules.accounts.constants import Role, VerificationStatus
 from app.modules.accounts.models import User

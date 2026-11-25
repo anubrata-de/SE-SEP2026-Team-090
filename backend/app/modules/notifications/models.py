@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.db.base import Base, UTCDateTime, enum_column, fk
 from app.modules.accounts.constants import USERS_TABLE
 from app.modules.notifications.constants import BODY_MAX, LINK_MAX, NOTIFICATIONS_TABLE, TITLE_MAX, NotificationType
