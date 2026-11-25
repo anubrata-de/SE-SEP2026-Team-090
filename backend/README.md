@@ -53,6 +53,17 @@ python -m app                   # http://localhost:8000, or the PORT in .env; re
 
 Missing tables are created on startup. There are no migrations yet, so after a schema change, drop and recreate your local database (`dropdb mentor_connect && createdb -O mentor_connect mentor_connect`). Once the schema settles, switch to Alembic migrations.
 
+## API documentation
+
+[openapi.yaml](openapi.yaml) documents every endpoint in OpenAPI 3.1: paths, parameters, request and response bodies, the `ApiError` body every error uses, the `mc_session` cookie, and which routes are public. Open it in any OpenAPI viewer, or use the interactive docs at http://localhost:8000/docs while the backend runs.
+
+The file is generated from the code, so it can't drift:
+
+```bash
+python -m app.openapi_doc            # rewrite openapi.yaml after changing a route
+python -m app.openapi_doc --check    # fail if it's stale; tests/test_openapi.py checks this too
+```
+
 ## Database schema
 
 Each module in `app/modules/` keeps its schema's structure in its `constants.py`: table names, enums (each stored as `VARCHAR` with a `CHECK` listing its values), field limits, lifecycles and audit actions. Its `models.py` builds the tables from those constants, and its `schemas.py` uses the same limits, so a column and the request validation can't disagree.
