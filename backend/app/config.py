@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     # background loop off; the jobs still run before every read that depends on them.
     job_interval_seconds: float = 300
 
+    # Development only: the API answers from MOCK_DATA_DIR (<table>.json files, gitignored) instead of
+    # PostgreSQL. Fill the folder with `npm run export:mock-data` in frontend/.
+    use_mock_data: bool = False
+    mock_data_dir: str = "mock_data"
+
     @field_validator("database_url")
     @classmethod
     def _postgres_with_psycopg(cls, url: str) -> str:
@@ -87,6 +92,8 @@ class Settings(BaseSettings):
     def _check_safety(self) -> "Settings":
         if self.dev_fake_google and self.app_env == "production":
             raise ValueError("DEV_FAKE_GOOGLE must be false in production.")
+        if self.use_mock_data and self.app_env == "production":
+            raise ValueError("USE_MOCK_DATA must be false in production.")
         if not self.dev_fake_google and not self.google_client_id:
             raise ValueError("Set GOOGLE_CLIENT_ID, or DEV_FAKE_GOOGLE=true for local development.")
         if "*" in self.cors_origins:

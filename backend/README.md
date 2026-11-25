@@ -51,6 +51,20 @@ python -m app.db.schema --check   # fail if it's stale; tests/test_schema.py che
 - **Rule settings (R14).** Every number in PRODUCT.md §4 is a row in `rule_settings`. A rule with no row uses its default from `app/modules/rules/constants.py`, so a new database needs no seeding.
 - **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/common/locks.py`). A second request then waits for the first one and sees its result.
 
+## Mock data
+
+For local development and demos, the API can answer from mock data instead of PostgreSQL: the same demo people as the frontend's mock mode (students, mentors, tags, profiles, requests, mentorships, notifications).
+
+1. Write the data, from `frontend/`: `npm run export:mock-data`. It fills `backend/mock_data/`, one `<table>.json` per table. The folder is gitignored.
+2. In `backend/.env`, set `USE_MOCK_DATA=true` and `ADMIN_EMAILS=mentoring.admin@study.iitm.ac.in`, keep `DEV_FAKE_GOOGLE=true`, then start the backend.
+3. Sign in as a demo person with the frontend's dev sign-in (`VITE_DEV_SIGN_IN=true`), for example the student `22f1000101@ds.study.iitm.ac.in` or the mentor `meera.iyer@study.iitm.ac.in`.
+
+How it works:
+- On every start, the files are loaded into a throwaway SQLite copy (`app/db/mock_data.py`). It's deleted when the app stops.
+- Every endpoint and rule works as usual, writes included. Changes last until the next restart.
+- PostgreSQL isn't used at all, so your real data is never touched.
+- The app won't start if the folder is missing, and `USE_MOCK_DATA` is refused when `APP_ENV=production`.
+
 ## Sign-in and sign-up
 
 1. The frontend shows Google's "Sign in with Google" button and gets an ID token (`credential`).
