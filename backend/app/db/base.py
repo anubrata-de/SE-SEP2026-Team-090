@@ -39,7 +39,10 @@ class UTCDateTime(TypeDecorator[datetime]):
         return value.astimezone(UTC)
 
     def process_result_value(self, value: datetime | None, dialect: Any) -> datetime | None:
-        return None if value is None else value.astimezone(UTC)
+        if value is None:
+            return None
+        # PostgreSQL returns timestamptz with an offset; SQLite (USE_MOCK_DATA) stores UTC without one.
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 def enum_column(cls: type[StrEnum], name: str) -> Enum:

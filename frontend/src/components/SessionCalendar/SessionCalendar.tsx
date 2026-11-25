@@ -6,7 +6,7 @@ import { ToneDot } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatTime } from '@/utils/format';
+import { formatTime, istDay } from '@/utils/format';
 import { TONE, type Tone } from '@/constants/tone';
 import { cn } from '@/utils/cn';
 import type { Session } from '@/types';
@@ -47,7 +47,6 @@ function markerTone(session: Session, viewerId: number, now: number): Tone | nul
   }
 }
 
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const addMonths = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, 1);
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -78,7 +77,7 @@ interface Entry {
  * move between days and Page Up / Page Down change the month.
  */
 export function SessionCalendar({ items, viewerId, isPending }: { items: UpcomingSession[]; viewerId: number; isPending: boolean }) {
-  const today = startOfDay(new Date());
+  const today = istDay(new Date());
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(today);
   const [moveFocus, setMoveFocus] = useState(false);
@@ -90,7 +89,7 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
     for (const item of items) {
       const tone = markerTone(item.session, viewerId, now);
       if (!tone) continue;
-      const key = keyOf(new Date(item.session.scheduled_at));
+      const key = keyOf(istDay(item.session.scheduled_at));
       map.set(key, [...(map.get(key) ?? []), { item, tone }]);
     }
     return map;
@@ -134,7 +133,7 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
   const dayEntries = byDay.get(keyOf(selected)) ?? [];
   const next = items.find(({ session }) => {
     const at = new Date(session.scheduled_at);
-    return startOfDay(at) > selected && markerTone(session, viewerId, Date.now()) !== null && at.getTime() > Date.now();
+    return istDay(at) > selected && markerTone(session, viewerId, Date.now()) !== null && at.getTime() > Date.now();
   });
 
   return (
@@ -258,7 +257,7 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">Nothing on this day.</p>
             {next && (
-              <Button variant="link" size="sm" onClick={() => select(startOfDay(new Date(next.session.scheduled_at)))}>
+              <Button variant="link" size="sm" onClick={() => select(istDay(next.session.scheduled_at))}>
                 Next: {shortDay.format(new Date(next.session.scheduled_at))}
               </Button>
             )}

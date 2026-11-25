@@ -37,6 +37,7 @@ class MentoringRequest(Base):
             "mentor_id",
             unique=True,
             postgresql_where=text(f"status = '{RequestStatus.PENDING.value}'"),
+            sqlite_where=text(f"status = '{RequestStatus.PENDING.value}'"),  # USE_MOCK_DATA
         ),
         Index(f"ix_{REQUESTS_TABLE}_student_id_status", "student_id", "status"),
         Index(f"ix_{REQUESTS_TABLE}_mentor_id_status", "mentor_id", "status"),

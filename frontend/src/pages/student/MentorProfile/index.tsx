@@ -9,6 +9,7 @@ import { BackLink } from '@/components/PageHeader';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { QueryView, Spinner } from '@/components/QueryState';
 import { CareerTimeline } from '@/components/CareerTimeline';
+import { ProfileLinks } from '@/components/ProfileLinks';
 import { AvailabilityLine } from '@/pages/student/components/MentorCard';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -234,6 +235,7 @@ export function MentorProfilePage() {
                   <span className="text-[15px] text-muted-foreground">
                     Verified graduate · BS {mentor.graduation_year} · {mentor.current_role}, {mentor.organisation}
                   </span>
+                  <ProfileLinks links={mentor} name={mentor.name} />
                 </div>
               </div>
 

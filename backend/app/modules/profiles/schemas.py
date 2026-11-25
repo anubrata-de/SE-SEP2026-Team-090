@@ -1,5 +1,7 @@
 """Profile request and response bodies. Field names match frontend/src/types/models.ts."""
 
+from urllib.parse import urlsplit
+
 from pydantic import Field, ValidationInfo, field_validator
 
 from app.common.clock import utcnow
@@ -18,6 +20,9 @@ from app.modules.profiles.constants import (
     EXPERIENCE_MAX,
     EXPERIENCE_MIN,
     FIRST_GRADUATION_YEAR,
+    GITHUB_HOSTS,
+    LINKEDIN_HOSTS,
+    PROFILE_LINK_MAX,
     ORGANISATION_MAX,
     ORGANISATION_MIN,
     STUDENT_SUMMARY_MAX,
@@ -31,7 +36,7 @@ from app.modules.tags.schemas import TagGroups
 
 
 class CareerEntry(Model):
-    """One step on a mentor's career path, shown as a timeline on their profile."""
+    """One step on a student's or mentor's career timeline, shown on their profile."""
 
     kind: CareerKind
     title: str = Field(min_length=CAREER_TITLE_MIN, max_length=CAREER_TITLE_MAX)
@@ -60,14 +65,66 @@ class CareerEntry(Model):
         return year
 
 
+# ---- Profile links -----------------------------------------------------------------------
+
+
+def _link(value: str | None, label: str, hosts: tuple[str, ...] = ()) -> str | None:
+    """A full https link, on one of `hosts` when given. Empty clears the link."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    if len(value) > PROFILE_LINK_MAX:
+        raise ValueError(f"Keep the link to at most {PROFILE_LINK_MAX} characters.")
+    parts = urlsplit(value)
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not host:
+        raise ValueError(f"Paste the full link to your {label}, starting with https://.")
+    if hosts and not any(host == h or host.endswith(f".{h}") for h in hosts):
+        raise ValueError(f"That isn't a {label} link.")
+    return value
+
+
+class ProfileLinks(Model):
+    """Optional public links on a profile. On a save, a link left out is kept and an empty one is cleared."""
+
+    linkedin_url: str | None = None
+    github_url: str | None = None
+    cv_url: str | None = None
+
+    @field_validator("linkedin_url")
+    @classmethod
+    def _linkedin(cls, value: str | None) -> str | None:
+        return _link(value, "LinkedIn profile", LINKEDIN_HOSTS)
+
+    @field_validator("github_url")
+    @classmethod
+    def _github(cls, value: str | None) -> str | None:
+        return _link(value, "GitHub profile", GITHUB_HOSTS)
+
+    @field_validator("cv_url")
+    @classmethod
+    def _cv(cls, value: str | None) -> str | None:
+        return _link(value, "CV")
+
+
+def _at_most_steps(career: list[CareerEntry] | None) -> list[CareerEntry] | None:
+    if career is not None and len(career) > CAREER_MAX_STEPS:
+        raise ValueError(f"Add at most {CAREER_MAX_STEPS} steps to your timeline.")
+    return career
+
+
 # ---- Students ----------------------------------------------------------------------------
 
 
-class StudentProfileIn(Model):
+class StudentProfileIn(ProfileLinks):
     level: StudentLevel
     expected_graduation: str = Field(pattern=EXPECTED_GRADUATION_PATTERN)
     summary: str = ""
+    # Replaces the whole experience timeline when given; left unchanged when omitted.
+    career: list[CareerEntry] | None = None
     tag_ids: list[int]
+
+    _career = field_validator("career")(_at_most_steps)
 
     @field_validator("summary")
     @classmethod
@@ -75,14 +132,15 @@ class StudentProfileIn(Model):
         return summary[:STUDENT_SUMMARY_MAX]
 
 
-class StudentProfileOut(TagGroups):
+class StudentProfileOut(TagGroups, ProfileLinks):
     user_id: int
     level: StudentLevel
     expected_graduation: str
     summary: str
+    career: list[CareerEntry]
 
 
-class StudentView(TagGroups):
+class StudentView(TagGroups, ProfileLinks):
     """What a mentor or admin sees about a student: never contact details (R7)."""
 
     id: int
@@ -90,6 +148,7 @@ class StudentView(TagGroups):
     level: StudentLevel
     expected_graduation: str
     summary: str
+    career: list[CareerEntry]
 
 
 # ---- Mentors -----------------------------------------------------------------------------
@@ -113,17 +172,12 @@ class MentorDetailsIn(Model):
         return year
 
 
-class MentorProfileIn(MentorDetailsIn):
+class MentorProfileIn(MentorDetailsIn, ProfileLinks):
     # Replaces the whole career path when given; left unchanged when omitted.
     career: list[CareerEntry] | None = None
     tag_ids: list[int]
 
-    @field_validator("career")
-    @classmethod
-    def _at_most(cls, career: list[CareerEntry] | None) -> list[CareerEntry] | None:
-        if career is not None and len(career) > CAREER_MAX_STEPS:
-            raise ValueError(f"Add at most {CAREER_MAX_STEPS} steps to your career path.")
-        return career
+    _career = field_validator("career")(_at_most_steps)
 
 
 class AvailabilityIn(Model):
@@ -131,7 +185,7 @@ class AvailabilityIn(Model):
     accepting_requests: bool | None = None
 
 
-class MentorProfileOut(TagGroups):
+class MentorProfileOut(TagGroups, ProfileLinks):
     user_id: int
     graduation_year: int
     current_role: str

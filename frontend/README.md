@@ -28,15 +28,15 @@ Open http://localhost:5173. **Mock mode is on by default**, so you can log in st
 
 Everyone signs in with an IITM Google account; there are no passwords. In mock mode, "Sign in with Google" opens a pretend account chooser: pick a demo account, or type any IITM email to try signing up. The log-in page also has one-click buttons for each role.
 
-The email's structure decides the role. Students use their roll number (`23f1000123@ds.study.iitm.ac.in`); mentors use a name-based IITM address (`jane.doe@study.iitm.ac.in`); admins are an allowlist. Anything else, such as a personal Gmail, is refused.
+The email's structure decides the role. Students use their roll number at their programme's subdomain (`23f1000123@ds.study.iitm.ac.in`, `22ds1000456@es.study.iitm.ac.in`); mentors use their IITM alumni address (`jane.doe@alumni.iitm.ac.in`); admins use a staff address (`@study.iitm.ac.in`) that's on the admin allowlist. Anything else, such as a personal Gmail, is refused.
 
 | Role | Email | What you'll see |
 |---|---|---|
 | Student | `22f1000101@ds.study.iitm.ac.in` (Aarav Sen) | Pending requests, an ongoing and a one-off mentorship, booked and proposed sessions, feedback to give |
-| Mentor | `meera.iyer@study.iitm.ac.in` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
+| Mentor | `meera.iyer@alumni.iitm.ac.in` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
 | Admin | `mentoring.admin@study.iitm.ac.in` | Insights, 17 accounts to verify, 2 open reports, settings, audit log |
 | Pending student | `23f1000207@ds.study.iitm.ac.in` (Neha Bose) | The "waiting for an admin" page |
-| Rejected mentor | `tarun.bhat@study.iitm.ac.in` | The rejection reason, then edit profile and resubmit |
+| Rejected mentor | `tarun.bhat@alumni.iitm.ac.in` | The rejection reason, then edit profile and resubmit |
 
 With the real backend (`VITE_USE_MOCKS=false`), set `VITE_GOOGLE_CLIENT_ID` to the backend's Google client ID; the page then shows Google's own button.
 
@@ -61,8 +61,8 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 
 | Route | Page | Role |
 |---|---|---|
-| `/` | Landing page | Anyone |
-| `/login`, `/register`, `/apply` | Log in (with demo role switcher), student sign-up, mentor application | Guest |
+| `/`, `/login` | The home page: sign in with Google (with the demo role switcher in mock mode and with the dev sign-in). There's no separate sign-up | Guest |
+| `/welcome/student`, `/welcome/mentor` | A first sign-in's profile for its role; the name comes from Google. Saving it creates the account | Guest, straight after a first sign-in |
 | `/pending` | Waiting for verification, or rejected with a reason and Resubmit | Student, mentor |
 | `/student`, `/mentors`, `/mentors/:id`, `/student/requests`, `/student/profile` | Dashboard, search and suggestions, mentor profile with request form, my requests, profile | Student |
 | `/mentor`, `/mentor/requests`, `/mentor/profile` | Dashboard, request inbox, profile with capacity | Mentor |
@@ -85,17 +85,22 @@ page ──► src/api/index.ts ──► VITE_USE_MOCKS !== "false" ? src/mocks
 - `tests/mocks/api.test.ts` covers the acceptance scenarios in DESIGN.md, including concurrent proposals and confirmations.
 - [src/mocks/README.md](src/mocks/README.md) documents the mock in full: every function, the rules and error codes, the scheduled jobs, saved data and the sample data.
 
-### Switching to the real backend (Sprint 1)
+### Running against the real backend
 
-Run the backend (see [backend/README.md](../backend/README.md)), then create `frontend/.env`:
+The app calls the real backend by default. Run the backend first (see [backend/README.md](../backend/README.md), including "Mock data" to start with the demo people), then create `frontend/.env.local`:
 
 ```bash
-FRONTEND_PORT=5173                              # the backend's CORS_ORIGINS must be http://localhost:5173
 VITE_USE_MOCKS=false
 VITE_API_BASE_URL=http://localhost:8000/api/v1  # the backend's PORT, on localhost (not 127.0.0.1)
+VITE_DEV_SIGN_IN=true                           # sign in without Google (the backend's DEV_FAKE_GOOGLE)
 ```
 
-Use the backend's full URL. The dev server has no proxy, so a relative `/api/v1` reaches Vite, which answers with `index.html`, and the app then treats that page as a logged-in user. If `FRONTEND_PORT` is taken, Vite stops rather than moving to a port that CORS refuses. Requests are sent with cookies (`credentials: 'include'`). See `.env.example` for every option, and set `VITE_USE_MOCKS=true` again before building the mock-mode zip.
+- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`.
+- **What isn't built yet.** The backend doesn't have mentorships, sessions, messages, feedback, safety or insights yet (backend phases 4 to 6). Their lists show as empty, and their pages say the part isn't on the backend yet. `src/api/pending.ts` lists these calls; delete each one as its phase lands.
+- **Mock mode.** `VITE_USE_MOCKS=true` runs the in-browser mock instead, with no backend. Use it for the mock-mode build.
+- **Times.** Every date and time is shown in IST (`src/utils/format.ts`), whatever the viewer's time zone. The API itself sends UTC.
+
+If `FRONTEND_PORT` is taken, Vite stops rather than moving to a port the backend's CORS refuses. Requests are sent with cookies (`credentials: 'include'`).
 
 ## Project layout
 

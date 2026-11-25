@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { DEV_SIGN_IN } from '@/api';
 import { DEMO_ACCOUNTS, mockGoogleCredential, type MockGoogleAccount } from '@/mocks';
 import { Field } from '@/components/Field';
 import { GoogleLogo } from '@/pages/auth/components/GoogleLogo';
@@ -11,6 +12,15 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { MENTOR_EMAIL_EXAMPLE, STUDENT_EMAIL_EXAMPLE } from '@/constants/iitmEmail';
 import type { GoogleSignInButtonProps } from '@/pages/auth/components/GoogleSignInButton';
+
+/**
+ * The credential the account chooser sends: a mock one in mock mode, or the backend's
+ * development credential ("dev:<email>:<name>") with DEV_SIGN_IN.
+ */
+export function chooserCredential(account: MockGoogleAccount): string {
+  if (!DEV_SIGN_IN) return mockGoogleCredential(account);
+  return account.name ? `dev:${account.email}:${account.name}` : `dev:${account.email}`;
+}
 
 const LABEL = {
   signin_with: 'Sign in with Google',
@@ -27,7 +37,7 @@ export function MockGoogleButton({ onCredential, text = 'continue_with', busy }:
 
   const choose = (account: MockGoogleAccount) => {
     setOpen(false);
-    onCredential(mockGoogleCredential(account));
+    onCredential(chooserCredential(account));
   };
 
   const submit = (e: FormEvent) => {
@@ -58,7 +68,9 @@ export function MockGoogleButton({ onCredential, text = 'continue_with', busy }:
         <DialogHeader>
           <DialogTitle>Choose an account</DialogTitle>
           <DialogDescription>
-            Demo mode has no real Google sign-in. Pick a demo account, or type any IITM email to try signing up.
+            {DEV_SIGN_IN
+              ? 'Development sign-in: the local backend accepts these without Google (DEV_FAKE_GOOGLE). Pick a demo account, or type any IITM email to try signing up.'
+              : 'Demo mode has no real Google sign-in. Pick a demo account, or type any IITM email to try signing up.'}
           </DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-1" aria-label="Demo accounts">

@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import { CircleAlert, GraduationCap, ShieldCheck, UserRound } from 'lucide-react';
-import { USE_MOCKS } from '@/api';
+import { DEV_SIGN_IN, USE_MOCKS } from '@/api';
 import { GoogleSignInButton } from '@/pages/auth/components/GoogleSignInButton';
+import { chooserCredential } from '@/pages/auth/components/MockGoogleButton';
 import { useGoogleSignIn } from '@/pages/auth/hooks/useGoogleSignIn';
-import { DEMO_ACCOUNTS, mockGoogleCredential } from '@/mocks';
+import { DEMO_ACCOUNTS } from '@/mocks';
 import { Spinner } from '@/components/QueryState';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { STUDENT_EMAIL_EXAMPLE } from '@/constants/iitmEmail';
 import { useTitle } from '@/hooks/useTitle';
@@ -26,10 +26,10 @@ export function LoginPage() {
   const google = useGoogleSignIn({ from });
   const [demoKey, setDemoKey] = useState<string | null>(null);
 
-  // Demo shortcuts sign in through mock Google, exactly as the account chooser would.
+  // Demo shortcuts sign in exactly as the account chooser would (mock mode or the dev sign-in).
   const demo = (account: DemoAccount) => {
     setDemoKey(account.key);
-    void google.signIn(mockGoogleCredential({ email: account.email, name: account.name })).finally(() => setDemoKey(null));
+    void google.signIn(chooserCredential({ email: account.email, name: account.name })).finally(() => setDemoKey(null));
   };
 
   const primary = DEMO_ACCOUNTS.filter((a) => a.key in ICONS);
@@ -53,12 +53,12 @@ export function LoginPage() {
         <div className="flex flex-col gap-3">
           <GoogleSignInButton text="signin_with" onCredential={google.signIn} busy={google.busy && demoKey === null} />
           <p className="text-sm text-muted-foreground">
-            Students use their roll-number email ({STUDENT_EMAIL_EXAMPLE}); mentors use their name-based IITM email. No
-            account yet? Signing in takes you to sign-up.
+            Students use their roll-number email ({STUDENT_EMAIL_EXAMPLE}); mentors use their IITM alumni email. The first
+            time, you'll fill in a short profile for your role; after that, signing in takes you straight in.
           </p>
         </div>
 
-        {USE_MOCKS && (
+        {(USE_MOCKS || DEV_SIGN_IN) && (
           <div className="flex flex-col gap-3 border-t pt-5">
             <p className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">Demo: continue as</p>
             <div className="grid grid-cols-3 gap-2">
@@ -95,21 +95,6 @@ export function LoginPage() {
           </div>
         )}
 
-        <Separator />
-        <div className="flex flex-col gap-2 text-[15px]">
-          <p>
-            New student?{' '}
-            <Link to="/register" className="font-semibold text-primary hover:text-primary-hover">
-              Create an account
-            </Link>
-          </p>
-          <p>
-            IITM BS graduate?{' '}
-            <Link to="/apply" className="font-semibold text-primary hover:text-primary-hover">
-              Apply to mentor
-            </Link>
-          </p>
-        </div>
       </Card>
     </AuthLayout>
   );

@@ -8,7 +8,8 @@ import { PageHeader } from '@/components/PageHeader';
 import { QueryView, Spinner } from '@/components/QueryState';
 import { TagPicker } from '@/components/TagPicker';
 import { CapacityPanel } from '@/pages/mentor/components/CapacityPanel';
-import { CareerEditor } from '@/pages/mentor/ProfileEdit/components/CareerEditor';
+import { CareerEditor } from '@/components/CareerEditor';
+import { ProfileLinkFields, linkValues } from '@/components/ProfileLinks';
 import { AccountCard } from '@/components/AccountCard';
 import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,8 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
   const [modes, setModes] = useState<ModesOffered>(profile.modes_offered);
   const [tagIds, setTagIds] = useState<number[]>([...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [links, setLinks] = useState(() => linkValues(profile));
+  const me = useMe();
 
   const save = useAction(
     () =>
@@ -44,6 +47,7 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
         organisation: org.trim(),
         experience: experience.trim(),
         career,
+        ...links,
         modes_offered: modes,
         tag_ids: tagIds,
       }),
@@ -100,6 +104,7 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
           <Field id="experience" label="How you can help" error={errors.experience} hint="Shown on your profile.">
             <Textarea rows={4} maxLength={1000} value={experience} onChange={(e) => setExperience(e.target.value)} />
           </Field>
+          <ProfileLinkFields value={links} onChange={setLinks} name={me.name} />
           <CareerEditor value={career} onChange={setCareer} />
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-semibold">What you offer</legend>

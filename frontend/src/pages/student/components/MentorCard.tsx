@@ -8,24 +8,18 @@ import { Card } from '@/components/ui/card';
 import { formatDay } from '@/utils/format';
 import { cn } from '@/utils/cn';
 
-/** R5: full or paused mentors still show, with the reason they can't take requests. */
+/**
+ * R5: full or paused mentors still show, with the reason they can't take requests. Students see only
+ * whether a mentor is available, never how many places a mentor has or has used.
+ */
 export function AvailabilityLine({ mentor }: { mentor: MentorCardData }) {
   if (mentor.availability === 'NOT_ACCEPTING') {
     return <span className="text-sm font-semibold text-subtle">Not accepting requests right now</span>;
   }
   if (mentor.availability === 'FULL') {
-    return (
-      <span className="text-sm font-semibold text-warning">
-        Full right now · {mentor.places_used} of {mentor.capacity} places taken
-      </span>
-    );
+    return <span className="text-sm font-semibold text-warning">Full right now</span>;
   }
-  const free = mentor.capacity - mentor.places_used;
-  return (
-    <span className="text-sm font-semibold text-success">
-      {free} of {mentor.capacity} places free
-    </span>
-  );
+  return <span className="text-sm font-semibold text-success">Available</span>;
 }
 
 function RelationshipLine({ mentor }: { mentor: MentorCardData }) {

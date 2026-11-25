@@ -204,7 +204,7 @@ export function FindMentorsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="best">Best match</SelectItem>
-                <SelectItem value="free">Most places free</SelectItem>
+                <SelectItem value="free">Available first</SelectItem>
                 <SelectItem value="recent">Recently graduated</SelectItem>
               </SelectContent>
             </Select>

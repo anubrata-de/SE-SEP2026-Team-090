@@ -38,14 +38,17 @@ class Settings(BaseSettings):
     dev_fake_google: bool = False
     signup_token_ttl_seconds: int = 10 * 60
 
-    # Every account signs in with an IITM Google Workspace account. The `hd` claim
-    # must be one of these domains, and the address decides the role.
-    allowed_google_domains: CommaList = ["ds.study.iitm.ac.in", "study.iitm.ac.in"]
-    # Students: roll-number address, e.g. 23f1000123@ds.study.iitm.ac.in
-    student_email_pattern: str = r"\d{2}[a-z]{1,2}\d{7}@ds\.study\.iitm\.ac\.in"
-    # Mentors: name-based IITM address, e.g. jane.doe@study.iitm.ac.in
-    mentor_email_pattern: str = r"[a-z][a-z0-9._-]*@(ds\.)?study\.iitm\.ac\.in"
-    # Admins are an allowlist; nobody can sign up as one.
+    # Every account signs in with an IITM Google Workspace account. The `hd` claim must be one of
+    # these domains or a subdomain of one (ds.study.iitm.ac.in), and the address decides the role.
+    allowed_google_domains: CommaList = ["study.iitm.ac.in", "alumni.iitm.ac.in"]
+    # Students: roll number (year, f or ds, 6 or 7 digits) at a programme subdomain,
+    # e.g. 23f1000123@ds.study.iitm.ac.in or 22ds1000456@es.study.iitm.ac.in
+    student_email_pattern: str = r"\d{2}(f|ds)\d{6,7}@[a-z]{2}\.study\.iitm\.ac\.in"
+    # Mentors: their IITM alumni address, e.g. jane.doe@alumni.iitm.ac.in
+    mentor_email_pattern: str = r"[a-z0-9][a-z0-9._-]*@alumni\.iitm\.ac\.in"
+    # Admins: a staff address, e.g. mentoring.admin@study.iitm.ac.in, and listed in ADMIN_EMAILS.
+    # Nobody can sign up as one.
+    admin_email_pattern: str = r"[a-z0-9][a-z0-9._-]*@study\.iitm\.ac\.in"
     admin_emails: CommaList = []
 
     # Rule numbers such as mentor capacity aren't here: they're admin-editable settings (app/modules/rules, R14).
@@ -53,6 +56,11 @@ class Settings(BaseSettings):
     # How often the scheduled jobs (request expiry and reminders) run in the background. 0 turns the
     # background loop off; the jobs still run before every read that depends on them.
     job_interval_seconds: float = 300
+
+    # Development only: the API answers from MOCK_DATA_DIR (<table>.json files, gitignored) instead of
+    # PostgreSQL. Fill the folder with `npm run export:mock-data` in frontend/.
+    use_mock_data: bool = False
+    mock_data_dir: str = "mock_data"
 
     @field_validator("database_url")
     @classmethod
@@ -74,7 +82,7 @@ class Settings(BaseSettings):
     def _lowercase(cls, value: list[str]) -> list[str]:
         return [item.lower() for item in value]
 
-    @field_validator("student_email_pattern", "mentor_email_pattern")
+    @field_validator("student_email_pattern", "mentor_email_pattern", "admin_email_pattern")
     @classmethod
     def _valid_regex(cls, value: str) -> str:
         try:
@@ -87,6 +95,8 @@ class Settings(BaseSettings):
     def _check_safety(self) -> "Settings":
         if self.dev_fake_google and self.app_env == "production":
             raise ValueError("DEV_FAKE_GOOGLE must be false in production.")
+        if self.use_mock_data and self.app_env == "production":
+            raise ValueError("USE_MOCK_DATA must be false in production.")
         if not self.dev_fake_google and not self.google_client_id:
             raise ValueError("Set GOOGLE_CLIENT_ID, or DEV_FAKE_GOOGLE=true for local development.")
         if "*" in self.cors_origins:

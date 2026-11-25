@@ -17,16 +17,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { toLocalInput } from '@/utils/format';
+import { fromIstInput, toIstInput } from '@/utils/format';
 import { useAction } from '@/cachingClient/query';
 import type { Mentorship } from '@/types';
 
 const DURATIONS = ['30', '45', '60', '90'];
 
 function defaultTime(): string {
-  const d = new Date(Date.now() + 2 * 86_400_000);
-  d.setHours(19, 0, 0, 0);
-  return toLocalInput(d);
+  // 7 PM IST, two days from now.
+  return `${toIstInput(new Date(Date.now() + 2 * 86_400_000)).slice(0, 10)}T19:00`;
 }
 
 /** D-13: a proposal is only a suggestion until the other participant confirms it. */
@@ -42,7 +41,7 @@ export function ProposeSessionDialog({ mentorship, otherName, disabledReason }: 
   const propose = useAction(
     () =>
       api.proposeSession(mentorship.id, {
-        scheduled_at: new Date(when).toISOString(),
+        scheduled_at: fromIstInput(when),
         duration_min: Number(duration),
         agenda: agenda.trim(),
         meet_link: link.trim() || undefined,
@@ -60,7 +59,7 @@ export function ProposeSessionDialog({ mentorship, otherName, disabledReason }: 
 
   const submit = () => {
     const next: Record<string, string> = {};
-    if (!when || new Date(when).getTime() <= Date.now()) next.when = 'Pick a time in the future.';
+    if (!when || new Date(fromIstInput(when)).getTime() <= Date.now()) next.when = 'Pick a time in the future.';
     if (agenda.trim().length < 3) next.agenda = 'Say what you want to cover.';
     if (link.trim() && !/^https:\/\/\S+$/.test(link.trim())) next.link = 'The link must start with https://';
     setErrors(next);
@@ -85,8 +84,8 @@ export function ProposeSessionDialog({ mentorship, otherName, disabledReason }: 
         </DialogHeader>
         <div className="flex flex-col gap-5">
           <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
-            <Field id="session-when" label="Date and time" error={errors.when}>
-              <Input type="datetime-local" min={toLocalInput(new Date())} value={when} onChange={(e) => setWhen(e.target.value)} />
+            <Field id="session-when" label="Date and time (IST)" error={errors.when}>
+              <Input type="datetime-local" min={toIstInput(new Date())} value={when} onChange={(e) => setWhen(e.target.value)} />
             </Field>
             <div className="flex flex-col gap-2">
               <Label htmlFor="session-duration">Duration</Label>

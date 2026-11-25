@@ -92,7 +92,8 @@ describe('Google sign-in with an IITM account', () => {
   });
 
   it('decides the role from the email structure', async () => {
-    expect((await startSignup({ email: 'jane.doe@study.iitm.ac.in' })).role).toBe('MENTOR');
+    expect((await startSignup({ email: 'jane.doe@alumni.iitm.ac.in' })).role).toBe('MENTOR');
+    expect((await startSignup({ email: '22ds1000456@es.study.iitm.ac.in' })).role).toBe('STUDENT');
     expect((await as(ADMIN)).role).toBe('ADMIN');
   });
 
@@ -100,6 +101,8 @@ describe('Google sign-in with an IITM account', () => {
     await expectApiError(google({ email: 'asha.rao@gmail.com' }), 403, 'EMAIL_NOT_ALLOWED');
     await expectApiError(google({ email: '1234@ds.study.iitm.ac.in' }), 403, 'EMAIL_NOT_ALLOWED');
     await expectApiError(google({ email: '23f1000123@study.iitm.ac.in' }), 403, 'EMAIL_NOT_ALLOWED');
+    // A staff address isn't an admin unless it's on the allowlist.
+    await expectApiError(google({ email: 'jane.doe@study.iitm.ac.in' }), 403, 'EMAIL_NOT_ALLOWED');
     await expectApiError(api.signInWithGoogle({ credential: 'not-a-credential' }), 401, 'GOOGLE_AUTH_FAILED');
   });
 
@@ -432,7 +435,7 @@ describe('mentor career path', () => {
   });
 
   it('starts a new mentor with their current role', async () => {
-    const signup = await startSignup({ email: 'test.mentor@study.iitm.ac.in', name: 'Test Mentor' });
+    const signup = await startSignup({ email: 'test.mentor@alumni.iitm.ac.in', name: 'Test Mentor' });
     await api.applyAsMentor({
       google_signup_token: signup.signup_token, graduation_year: 2024,
       current_role: 'MS Statistics student', organisation: 'University in India',
@@ -490,5 +493,43 @@ describe('admin performance insights', () => {
     }
     for (const f of db.feedback) if (f.comment) expect(json).not.toContain(f.comment);
     expect(json).not.toContain('@');
+  });
+});
+
+describe('student experience timeline', () => {
+  it('saves newest first and shows it to a linked mentor', async () => {
+    const me = await as(AARAV);
+    const profile = await api.getStudentProfile();
+    const intern = { kind: 'WORK', title: 'Data analyst intern', organisation: 'Retail company', start_year: 2024, end_year: 2024, summary: '' } as const;
+    const study = { kind: 'STUDY', title: 'BS in Data Science', organisation: 'IIT Madras', start_year: 2022, end_year: null, summary: '' } as const;
+    const saved = await api.updateStudentProfile({
+      level: profile.level,
+      expected_graduation: profile.expected_graduation,
+      summary: profile.summary,
+      career: [intern, study],
+      tag_ids: [...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id),
+    });
+    expect(saved.career.map((c) => c.title)).toEqual(['BS in Data Science', 'Data analyst intern']);
+
+    await as(MEERA); // Meera mentors Aarav, so she may see his profile.
+    expect((await api.getStudent(me.id)).career.map((c) => c.title)).toEqual(['BS in Data Science', 'Data analyst intern']);
+  });
+});
+
+describe('profile links', () => {
+  it('saves https links on the right sites, refuses others, and shows them to a linked mentor', async () => {
+    const me = await as(AARAV);
+    const p = await api.getStudentProfile();
+    const base = { level: p.level, expected_graduation: p.expected_graduation, summary: p.summary, tag_ids: [...p.pathways, ...p.domains, ...p.skills].map((t) => t.id) };
+    const saved = await api.updateStudentProfile({ ...base, linkedin_url: 'https://www.linkedin.com/in/aarav-sen', github_url: 'https://github.com/aaravsen' });
+    expect([saved.linkedin_url, saved.github_url, saved.cv_url]).toEqual(['https://www.linkedin.com/in/aarav-sen', 'https://github.com/aaravsen', null]);
+    await expectApiError(api.updateStudentProfile({ ...base, github_url: 'https://gitlab.com/aarav' }), 400, 'VALIDATION');
+    await expectApiError(api.updateStudentProfile({ ...base, cv_url: 'javascript:alert(1)' }), 400, 'VALIDATION');
+    // Left out: kept. Empty: cleared.
+    expect((await api.updateStudentProfile({ ...base, github_url: '' })).linkedin_url).toBe('https://www.linkedin.com/in/aarav-sen');
+
+    await as(MEERA);
+    const seen = await api.getStudent(me.id);
+    expect([seen.linkedin_url, seen.github_url]).toEqual(['https://www.linkedin.com/in/aarav-sen', null]);
   });
 });

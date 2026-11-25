@@ -46,7 +46,7 @@ event.listen(
         f"    RAISE EXCEPTION USING MESSAGE = '{AUDIT_LOG_TABLE} is append-only (R11): ' || TG_OP || ' refused';\n"
         "END;\n"
         "$$"
-    ),
+    ).execute_if(dialect="postgresql"),
 )
 event.listen(
     AuditLog.__table__,
@@ -54,5 +54,5 @@ event.listen(
     DDL(
         f"CREATE TRIGGER {APPEND_ONLY_TRIGGER} BEFORE UPDATE OR DELETE ON {AUDIT_LOG_TABLE}\n"
         f"    FOR EACH ROW EXECUTE FUNCTION {APPEND_ONLY_FUNCTION}()"
-    ),
+    ).execute_if(dialect="postgresql"),
 )

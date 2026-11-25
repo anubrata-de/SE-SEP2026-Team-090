@@ -114,13 +114,14 @@ Each screen is a folder whose `index.tsx` is the page, following the npcyf-react
 
 ```
 pages/
-├── Landing/              /
 ├── Notifications/        /notifications
 ├── Errors/               Not found and route errors
 ├── auth/
-│   ├── Login/  Register/ (students)  Apply/ (mentors)  Pending/ (waiting for or rejected from verification)
-│   ├── components/       AuthLayout, GoogleSignup (step 1), GoogleSignInButton, MockGoogleButton, GoogleLogo
-│   └── hooks/            useGoogleSignIn: sends the credential, then logs in or carries the sign-up on
+│   ├── Login/            The one way in: Sign in with Google
+│   ├── Register/  Apply/  A first sign-in's profile for a student or a mentor (/welcome/student, /welcome/mentor)
+│   ├── Pending/          Waiting for or rejected from verification
+│   ├── components/       AuthLayout, SignupIdentity (the Google name and email), GoogleSignInButton, MockGoogleButton, GoogleLogo
+│   └── hooks/            useGoogleSignIn: sends the credential, then logs in or opens the first-time profile
 ├── student/
 │   ├── Dashboard/  FindMentors/  MentorProfile/ (and the request form)  MyRequests/  Profile/
 │   └── components/       MentorCard
@@ -149,8 +150,7 @@ routes/
 
 | Path | Page | Who |
 |---|---|---|
-| `/` | LandingPage | Anyone |
-| `/login`, `/register`, `/apply` | LoginPage, RegisterPage, ApplyPage | Guests only (`GuestOnly`) |
+| `/`, `/login`, `/welcome/student`, `/welcome/mentor` | LoginPage (the home page; signed-in users go to their dashboard); RegisterPage and ApplyPage (a first sign-in's profile; `/register` and `/apply` redirect to `/login`) | Guests only (`GuestOnly`) |
 | `/pending`, `/notifications` | PendingPage, NotificationsPage | Any logged-in user, verified or not |
 | `/student/profile` | StudentProfilePage | Students, verified or not (so a rejected student can fix their profile) |
 | `/mentor/profile` | MentorProfileEditPage | Mentors, verified or not |

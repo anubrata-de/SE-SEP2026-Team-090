@@ -10,7 +10,8 @@ export interface SignupState {
   signup: SignupRequired;
 }
 
-export const SIGNUP_PATH: Record<SignupRequired['role'], string> = { STUDENT: '/register', MENTOR: '/apply' };
+/** Where a first sign-in fills in the profile for its role. */
+export const SIGNUP_PATH: Record<SignupRequired['role'], string> = { STUDENT: '/welcome/student', MENTOR: '/welcome/mentor' };
 
 /** The sign-up in router state, if it is for `role`. It is lost on reload, which restarts at the Google step. */
 export function signupFromState(state: unknown, role: SignupRequired['role']): SignupRequired | null {

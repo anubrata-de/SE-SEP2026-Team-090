@@ -15,7 +15,7 @@ backend/
 ├── ARCHITECTURE.md       This file
 ├── README.md             Running it, the endpoint list, Google setup, the production checklist
 ├── plan.md               The phases: what's built, what's next, and the decisions to confirm
-├── pyproject.toml        pytest settings
+├── pyproject.toml        Dependencies ([project], the same pins as requirements*.txt) and pytest settings
 ├── requirements.txt      Runtime dependencies (pinned)
 ├── requirements-dev.txt  Adds pytest and httpx for tests
 ├── app/                  The application (below)
@@ -106,7 +106,8 @@ db/
 ├── session.py            make_engine() (sessions in UTC) and get_db() (one session per request)
 ├── registry.py           Imports every module's models, so Base.metadata has every table
 ├── schema.py             `python -m app.db.schema [--check]`: writes or checks schema.sql
-└── schema.sql            The whole schema in one file, generated from the models
+├── schema.sql            The whole schema in one file, generated from the models
+└── mock_data.py          USE_MOCK_DATA: serves the gitignored mock_data/ folder from a throwaway SQLite copy
 ```
 
 `schema.sql` is the same DDL the app runs on startup (`metadata.create_all`), so the file and the database can't drift apart. `tests/test_schema.py` fails if the file is stale.

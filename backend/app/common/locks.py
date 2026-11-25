@@ -22,4 +22,6 @@ def get_for_update(db: Session, model: type[T], ident: object) -> T | None:
 
 def advisory_lock(db: Session, key: int) -> None:
     """A lock on a number rather than a row, held until commit, for changes with no single row to lock."""
+    if db.get_bind().dialect.name != "postgresql":
+        return  # SQLite (USE_MOCK_DATA) already runs one write at a time.
     db.execute(select(func.pg_advisory_xact_lock(key)))
