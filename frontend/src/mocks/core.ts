@@ -342,6 +342,10 @@ export function studentProfileView(d: Db, userId: number): StudentProfile {
     level: p.level,
     expected_graduation: p.expected_graduation,
     summary: p.summary,
+    career: sortCareer(p.career),
+    linkedin_url: p.linkedin_url,
+    github_url: p.github_url,
+    cv_url: p.cv_url,
     ...groupTags(d, p.tag_ids),
   };
 }
@@ -359,6 +363,9 @@ export function mentorProfileView(d: Db, userId: number): MentorProfile {
     capacity: p.capacity,
     accepting_requests: p.accepting_requests,
     places_used: placesUsed(d, userId),
+    linkedin_url: p.linkedin_url,
+    github_url: p.github_url,
+    cv_url: p.cv_url,
     ...groupTags(d, p.tag_ids),
   };
 }

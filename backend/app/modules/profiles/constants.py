@@ -70,5 +70,13 @@ CAREER_EARLIEST_YEAR = 2015
 CAREER_TITLE_MIN, CAREER_TITLE_MAX = 2, 80
 CAREER_ORGANISATION_MIN, CAREER_ORGANISATION_MAX = 2, 80
 CAREER_SUMMARY_MAX = 300
+
+# ---- Profile links -----------------------------------------------------------------------
+# Optional public links on any profile. They're profile links, not contact details (R7): only https,
+# LinkedIn and GitHub on their own sites, and a CV anywhere (a Google Drive or Dropbox link, say).
+PROFILE_LINK_MAX = 300
+PROFILE_LINK_FIELDS = ("linkedin_url", "github_url", "cv_url")
+LINKEDIN_HOSTS = ("linkedin.com",)
+GITHUB_HOSTS = ("github.com",)
 # A new mentor's first step is STUDY when their current role names a course of study.
 STUDY_ROLE_PATTERN = re.compile(r"\b(student|ms|msc|mba|phd|master)", re.IGNORECASE)

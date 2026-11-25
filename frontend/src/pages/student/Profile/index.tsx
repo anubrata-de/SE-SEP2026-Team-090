@@ -5,6 +5,9 @@ import { api } from '@/api';
 import { Field } from '@/components/Field';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryView, Spinner } from '@/components/QueryState';
+import { CareerEditor } from '@/components/CareerEditor';
+import { ProfileLinkFields, linkValues } from '@/components/ProfileLinks';
+import { useMe } from '@/context/AuthProvider';
 import { TagPicker } from '@/components/TagPicker';
 import { AccountCard } from '@/components/AccountCard';
 import { VerificationBanner } from '@/components/VerificationBanner';
@@ -26,14 +29,19 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
   const [graduation, setGraduation] = useState(profile.expected_graduation);
   const [summary, setSummary] = useState(profile.summary);
   const [tagIds, setTagIds] = useState<number[]>([...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id));
+  const [career, setCareer] = useState(profile.career);
+  const [links, setLinks] = useState(() => linkValues(profile));
+  const me = useMe();
   useEffect(() => {
     setLevel(profile.level);
     setGraduation(profile.expected_graduation);
     setSummary(profile.summary);
+    setCareer(profile.career);
+    setLinks(linkValues(profile));
   }, [profile]);
 
   const save = useAction(
-    () => api.updateStudentProfile({ level, expected_graduation: graduation, summary, tag_ids: tagIds }),
+    () => api.updateStudentProfile({ level, expected_graduation: graduation, summary, career, ...links, tag_ids: tagIds }),
     { success: 'Profile saved' },
   );
   const ofType = (type: Tag['type']) => tags.filter((t) => t.type === type);
@@ -85,6 +93,13 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
           <Field id="summary" label="Your situation" optional hint="A sentence or two. Mentors see this when you send a request.">
             <Textarea rows={3} maxLength={600} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="e.g. Final-year Degree student deciding between a master's and a data role." />
           </Field>
+          <ProfileLinkFields value={links} onChange={setLinks} name={me.name} />
+          <CareerEditor
+            value={career}
+            onChange={setCareer}
+            legend="Experience"
+            hint="Jobs, internships and study so far, newest first. Mentors see this when you send them a request."
+          />
           <TagPicker legend="Decisions you're facing" hint="Pathways" tags={ofType('PATHWAY')} value={idsOfType('PATHWAY')} onChange={setType('PATHWAY')} />
           <TagPicker legend="Interests" hint="Domains" tags={ofType('DOMAIN')} value={idsOfType('DOMAIN')} onChange={setType('DOMAIN')} />
           <TagPicker legend="Skills" tags={ofType('SKILL')} value={idsOfType('SKILL')} onChange={setType('SKILL')} />

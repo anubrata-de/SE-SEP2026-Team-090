@@ -49,6 +49,9 @@ def test_a_new_mentor_starts_with_their_current_role_on_their_career_path(
         "capacity": 2,  # The default_capacity setting (D-04).
         "accepting_requests": True,
         "places_used": 0,
+        "linkedin_url": None,
+        "github_url": None,
+        "cv_url": None,
         "pathways": [],
         "domains": [],
         "skills": [],

@@ -46,6 +46,10 @@ export interface StudentProfileRow {
   level: StudentLevel;
   expected_graduation: string;
   summary: string;
+  career: CareerEntry[];
+  linkedin_url: string | null;
+  github_url: string | null;
+  cv_url: string | null;
   tag_ids: number[];
 }
 
@@ -60,6 +64,9 @@ export interface MentorProfileRow {
   modes_offered: ModesOffered;
   capacity: number;
   accepting_requests: boolean;
+  linkedin_url: string | null;
+  github_url: string | null;
+  cv_url: string | null;
   tag_ids: number[];
 }
 
@@ -190,7 +197,7 @@ export interface Db {
 }
 
 // Bump when the shape changes, so a copy saved by an older build is discarded.
-export const DB_VERSION = 3;
+export const DB_VERSION = 5;
 const STORAGE_KEY = 'mentor-connect.mock-db';
 
 function storage(): Storage | null {

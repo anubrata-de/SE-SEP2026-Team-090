@@ -71,7 +71,7 @@ def _mentions(word: str) -> ColumnElement[bool]:
     def like(column: Any) -> ColumnElement[bool]:
         return column.ilike(pattern, escape="\\")
 
-    in_career = exists().where(CareerStep.mentor_id == User.id, or_(like(CareerStep.title), like(CareerStep.organisation)))
+    in_career = exists().where(CareerStep.user_id == User.id, or_(like(CareerStep.title), like(CareerStep.organisation)))
     in_tags = (
         select(ProfileTag.user_id)
         .join(Tag, Tag.id == ProfileTag.tag_id)
@@ -277,6 +277,9 @@ def mentor_detail(db: Session, viewer: User, mentor_id: int) -> MentorDetail:
         **_card_fields(user, profile, facts),
         experience=profile.experience,
         career=[CareerEntry.model_validate(step) for step in profile.career_steps],
+        linkedin_url=profile.linkedin_url,
+        github_url=profile.github_url,
+        cv_url=profile.cv_url,
         rating=links.rating_summary(db, user.id, rules),
         median_reply_days=links.median_reply_days(db, user.id),
         request_eligibility=eligibility,

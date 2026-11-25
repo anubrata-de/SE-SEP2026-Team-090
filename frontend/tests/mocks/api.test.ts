@@ -495,3 +495,41 @@ describe('admin performance insights', () => {
     expect(json).not.toContain('@');
   });
 });
+
+describe('student experience timeline', () => {
+  it('saves newest first and shows it to a linked mentor', async () => {
+    const me = await as(AARAV);
+    const profile = await api.getStudentProfile();
+    const intern = { kind: 'WORK', title: 'Data analyst intern', organisation: 'Retail company', start_year: 2024, end_year: 2024, summary: '' } as const;
+    const study = { kind: 'STUDY', title: 'BS in Data Science', organisation: 'IIT Madras', start_year: 2022, end_year: null, summary: '' } as const;
+    const saved = await api.updateStudentProfile({
+      level: profile.level,
+      expected_graduation: profile.expected_graduation,
+      summary: profile.summary,
+      career: [intern, study],
+      tag_ids: [...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id),
+    });
+    expect(saved.career.map((c) => c.title)).toEqual(['BS in Data Science', 'Data analyst intern']);
+
+    await as(MEERA); // Meera mentors Aarav, so she may see his profile.
+    expect((await api.getStudent(me.id)).career.map((c) => c.title)).toEqual(['BS in Data Science', 'Data analyst intern']);
+  });
+});
+
+describe('profile links', () => {
+  it('saves https links on the right sites, refuses others, and shows them to a linked mentor', async () => {
+    const me = await as(AARAV);
+    const p = await api.getStudentProfile();
+    const base = { level: p.level, expected_graduation: p.expected_graduation, summary: p.summary, tag_ids: [...p.pathways, ...p.domains, ...p.skills].map((t) => t.id) };
+    const saved = await api.updateStudentProfile({ ...base, linkedin_url: 'https://www.linkedin.com/in/aarav-sen', github_url: 'https://github.com/aaravsen' });
+    expect([saved.linkedin_url, saved.github_url, saved.cv_url]).toEqual(['https://www.linkedin.com/in/aarav-sen', 'https://github.com/aaravsen', null]);
+    await expectApiError(api.updateStudentProfile({ ...base, github_url: 'https://gitlab.com/aarav' }), 400, 'VALIDATION');
+    await expectApiError(api.updateStudentProfile({ ...base, cv_url: 'javascript:alert(1)' }), 400, 'VALIDATION');
+    // Left out: kept. Empty: cleared.
+    expect((await api.updateStudentProfile({ ...base, github_url: '' })).linkedin_url).toBe('https://www.linkedin.com/in/aarav-sen');
+
+    await as(MEERA);
+    const seen = await api.getStudent(me.id);
+    expect([seen.linkedin_url, seen.github_url]).toEqual(['https://www.linkedin.com/in/aarav-sen', null]);
+  });
+});

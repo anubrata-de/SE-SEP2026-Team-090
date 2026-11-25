@@ -1,10 +1,12 @@
 """Profile tables (REQUIREMENTS-ANALYSIS.md §2): STUDENT_PROFILE, MENTOR_PROFILE, PROFILE_TAG and CAREER_STEP."""
 
+# Both profiles have a career timeline: career_steps rows keyed by the user, newest first.
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, enum_column, fk
@@ -20,6 +22,7 @@ from app.modules.profiles.constants import (
     MENTOR_PROFILES_TABLE,
     MIN_CAPACITY,
     ORGANISATION_MAX,
+    PROFILE_LINK_MAX,
     PROFILE_TAGS_TABLE,
     STUDENT_PROFILES_TABLE,
     CareerKind,
@@ -40,8 +43,20 @@ class StudentProfile(Base):
     expected_graduation: Mapped[str] = mapped_column(String(EXPECTED_GRADUATION_MAX))
     summary: Mapped[str] = mapped_column(Text, default="")
     is_hidden: Mapped[bool] = mapped_column(default=False)
+    # Optional public profile links (https only; see constants.PROFILE_LINK_FIELDS).
+    linkedin_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
+    github_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
+    cv_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
 
     user: Mapped[User] = relationship(back_populates="student_profile")
+    # The student's experience so far: jobs, internships and study. Newest first, as for mentors.
+    career_steps: Mapped[list[CareerStep]] = relationship(
+        primaryjoin="StudentProfile.user_id == foreign(CareerStep.user_id)",
+        cascade="all, delete-orphan",
+        # A user is a student or a mentor, never both, so the two timelines never share rows.
+        overlaps="career_steps",
+        order_by=lambda: (CareerStep.end_year.desc().nulls_first(), CareerStep.start_year.desc(), CareerStep.id),
+    )
 
 
 class MentorProfile(Base):
@@ -57,12 +72,18 @@ class MentorProfile(Base):
     capacity: Mapped[int]
     accepting_requests: Mapped[bool] = mapped_column(default=True)
     is_hidden: Mapped[bool] = mapped_column(default=False)
+    # Optional public profile links (https only; see constants.PROFILE_LINK_FIELDS).
+    linkedin_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
+    github_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
+    cv_url: Mapped[str | None] = mapped_column(String(PROFILE_LINK_MAX))
 
     user: Mapped[User] = relationship(back_populates="mentor_profile")
     # Newest first: current steps, then by end year, then by start year. Saved in that order, so ties keep it.
     career_steps: Mapped[list[CareerStep]] = relationship(
-        back_populates="mentor",
+        primaryjoin="MentorProfile.user_id == foreign(CareerStep.user_id)",
         cascade="all, delete-orphan",
+        # A user is a student or a mentor, never both, so the two timelines never share rows.
+        overlaps="career_steps",
         order_by=lambda: (CareerStep.end_year.desc().nulls_first(), CareerStep.start_year.desc(), CareerStep.id),
     )
 
@@ -77,7 +98,7 @@ class ProfileTag(Base):
 
 
 class CareerStep(Base):
-    """One job, or one course of study after the BS, on a mentor's career path."""
+    """One job or course of study on a student's or mentor's career timeline."""
 
     __tablename__ = CAREER_STEPS_TABLE
     __table_args__ = (
@@ -86,9 +107,7 @@ class CareerStep(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    mentor_id: Mapped[int] = mapped_column(
-        ForeignKey(f"{MENTOR_PROFILES_TABLE}.user_id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[int] = mapped_column(fk(USERS_TABLE, ondelete="CASCADE"), index=True)
     kind: Mapped[CareerKind] = mapped_column(enum_column(CareerKind, "kind"))
     title: Mapped[str] = mapped_column(String(CAREER_TITLE_MAX))
     organisation: Mapped[str] = mapped_column(String(CAREER_ORGANISATION_MAX))
@@ -96,5 +115,3 @@ class CareerStep(Base):
     # Null while this is still what they do.
     end_year: Mapped[int | None]
     summary: Mapped[str] = mapped_column(String(CAREER_SUMMARY_MAX), default="")
-
-    mentor: Mapped[MentorProfile] = relationship(back_populates="career_steps")
