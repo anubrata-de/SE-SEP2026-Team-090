@@ -31,7 +31,7 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [db.ts](db.ts) | Row types for each table, local-storage saving and id sequences |
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
 | [clock.ts](clock.ts) | The mock's "now", which tests can move forward |
-| [api.test.ts](api.test.ts) | Acceptance tests (Vitest) |
+| [api.test.ts](../../tests/mocks/api.test.ts) | Acceptance tests (Vitest) |
 | [index.ts](index.ts) | Public exports: `mockApi`, `DEMO_ACCOUNTS`, `mockGoogleCredential`, `clock`, `resetDb` |
 
 ## How a call runs
@@ -82,7 +82,7 @@ Activity means a message, any session action (propose, confirm, decline, cancel,
 
 ## Rule settings
 
-Admins change these with `updateSettings` (R14, D-09). Handlers read the current values on every call, and error messages quote them. The UI's own copy, such as "2 of 3 allowed", uses the defaults in [../lib/rules.ts](../lib/rules.ts), because only admins can read settings (gap 3 in [frontend/README.md](../../README.md#notes-for-the-backend)).
+Admins change these with `updateSettings` (R14, D-09). Handlers read the current values on every call, and error messages quote them. The UI's own copy, such as "2 of 3 allowed", uses the defaults in [../constants/rules.ts](../constants/rules.ts), because only admins can read settings (gap 3 in [frontend/README.md](../../README.md#notes-for-the-backend)).
 
 | Setting | Default | Decision | Controls |
 |---|---|---|---|
@@ -199,7 +199,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 
 #### Career path
 
-A mentor's `career` is a list of steps shown as a timeline on their profile, newest first. Each step has `kind` (`WORK` or `STUDY`), `title` (2 to 80), `organisation` (2 to 80), `start_year` (2015 to this year), `end_year` (null while current, otherwise from the start year to this year) and `summary` (0 to 300). `updateMentorProfile` replaces the whole list when `career` is given and leaves it alone when it's left out. More than 8 steps, or any invalid step, returns 400 `VALIDATION` with the field named, such as `career.0.end_year`. The list is stored and returned sorted: current steps first, then by end year, then by start year (`sortCareer` in [../lib/career.ts](../lib/career.ts)). The BS graduation isn't a step; the profile page adds it from `graduation_year`.
+A mentor's `career` is a list of steps shown as a timeline on their profile, newest first. Each step has `kind` (`WORK` or `STUDY`), `title` (2 to 80), `organisation` (2 to 80), `start_year` (2015 to this year), `end_year` (null while current, otherwise from the start year to this year) and `summary` (0 to 300). `updateMentorProfile` replaces the whole list when `career` is given and leaves it alone when it's left out. More than 8 steps, or any invalid step, returns 400 `VALIDATION` with the field named, such as `career.0.end_year`. The list is stored and returned sorted: current steps first, then by end year, then by start year (`sortCareer` in [../utils/career.ts](../utils/career.ts)). The BS graduation isn't a step; the profile page adds it from `graduation_year`.
 
 The match score is 3 for each shared pathway, 2 for each shared domain and 1 for each shared skill, worked out from the current profiles on every call (US-10).
 
@@ -308,7 +308,7 @@ Every admin function returns 403 for any other role. The admin mentorship functi
 | `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. See below |
 | `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band |
 
-`getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../lib/health.ts](../lib/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
+`getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../utils/health.ts](../utils/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
 
 - **Mentors:** `LOW` if students' average is under 3.5, or the mentor answered under 50% of requests before they expired (with at least 2 answered or expired). `HIGH` if the average is 4.5 or more and, once there are 2 or more, at least 80% were answered. `NEW` with neither an average nor 2 answered-or-expired requests. Otherwise `STEADY`.
 - **Students:** `LOW` if they attended under 75% of at least 2 due sessions, or mentors' average for their sessions is under 3.5. `HIGH` if attendance is 90% or more, any mentors' average is 4.5 or more, and there were 3 or more due sessions or such an average. `NEW` with fewer than 2 due sessions and no average. Otherwise `STEADY`. A missed session doesn't say who missed it, so it counts against the student's attendance and is shown, but not banded, for the mentor.
@@ -408,7 +408,7 @@ The generated mentors leave out the Product management, Quantitative finance and
 
 ## Tests
 
-`npm test` runs [api.test.ts](api.test.ts): 28 tests that call `mockApi` directly. Before each test, the clock and the database are reset.
+`npm test` runs [api.test.ts](../../tests/mocks/api.test.ts): 28 tests that call `mockApi` directly. Before each test, the clock and the database are reset.
 
 | Group | Covers |
 |---|---|

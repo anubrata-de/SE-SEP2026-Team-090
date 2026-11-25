@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
 import type { Me } from '@/types';
-import type { NavItem } from './nav';
+import type { NavItem } from '@/components/layout/nav';
 
 /** Counts shown next to nav items: pending requests for mentors, queues for admins. */
 export function useNavBadges(user: Me): Partial<Record<NonNullable<NavItem['badgeKey']>, number>> {

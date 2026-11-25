@@ -34,19 +34,23 @@ frontend/
 src/
 ├── main.tsx              Loads the font and index.css, and mounts <App />
 ├── App.tsx               Providers: React Query, auth, tooltips, the router, toasts
-├── router.tsx            Every route, its guard, and lazy-loaded pages, so each role downloads only its own screens
 ├── index.css             Tailwind directives and the shadcn theme tokens: the only stylesheet
 ├── vite-env.d.ts         Types for import.meta.env
 │
 ├── api/                  The single entry point for data
 ├── mocks/                The in-browser backend used in mock mode
-├── types/                Statuses and API shapes
-├── auth/                 Who's logged in, route guards, Google sign-in
-├── pages/                One folder per area; one file per screen
-├── components/           Shared pieces, shadcn/ui primitives and the app shell
-├── hooks/                Data hooks shared by several pages
-└── lib/                  Formatting, labels, query helpers, the colour key, rule values for copy
+├── types/                Statuses, API shapes, Google Identity Services types
+├── routes/               Every route, split by role, and the route guards
+├── context/              App-wide state: who's logged in
+├── cachingClient/        The React Query client and useAction()
+├── pages/                One folder per role; one folder per screen (npcyf-react feature modules)
+├── components/           Shared pieces (one folder each), shadcn/ui primitives and the app shell
+├── hooks/                Hooks shared by several pages
+├── utils/                Formatting, cn(), career sorting, insight thresholds
+└── constants/            Labels, the colour key, rule values for copy, IITM email rules
 ```
+
+Imports always use the `@/` alias (`@/components/StatusBadge`, never `../../components/...`). The tests live outside `src/`, in `frontend/tests/`.
 
 ### `src/api/`: data access
 
@@ -77,9 +81,10 @@ mocks/
 ├── db.ts                 Row types for each table, local-storage saving, id sequences
 ├── seed.ts               Sample data and demo accounts, generated from a fixed random seed
 ├── clock.ts              The mock's "now", which tests move forward
-├── google.ts             A pretend Google sign-in: builds a credential from an email
-└── api.test.ts           Acceptance tests (Vitest) that call mockApi directly
+└── google.ts             A pretend Google sign-in: builds a credential from an email
 ```
+
+Its acceptance tests are in `frontend/tests/mocks/api.test.ts` (Vitest); they call `mockApi` directly.
 
 The mock enforces the same rules as the backend (PRODUCT.md §3 and §4), so the app behaves the same in either mode.
 
@@ -89,40 +94,58 @@ The mock enforces the same rules as the backend (PRODUCT.md §3 and §4), so the
 types/
 ├── status.ts             Every status as a string union (PRODUCT.md §3), plus roles, modes, tag types
 ├── models.ts             The API's request and response shapes; field names match the backend
-└── index.ts              Re-exports both
+├── google-identity.d.ts  Types for Google Identity Services
+└── index.ts              Re-exports status.ts and models.ts
 ```
 
-### `src/auth/`: who's logged in
+### `src/context/` and `src/cachingClient/`
 
 ```
-auth/
-├── AuthProvider.tsx      Loads the current user (getMe); useAuth() gives it to pages
-├── guards.tsx            RequireAuth (role and verification checks), GuestOnly, homePath(), profilePath()
-├── GoogleSignInButton.tsx   "Sign in with Google", or the mock chooser in mock mode
-├── MockGoogleButton.tsx  The pretend Google account chooser used in mock mode
-├── useGoogleSignIn.ts    Sends the Google credential, then logs in or carries the sign-up to /register or /apply
-└── google-identity.d.ts  Types for Google Identity Services
+context/
+└── AuthProvider.tsx      Loads the current user (getMe); useAuth() gives it to pages
+
+cachingClient/
+└── query.ts              The QueryClient, and useAction(): a mutation that toasts and refreshes every query
 ```
 
 ### `src/pages/`: screens
 
+Each screen is a folder whose `index.tsx` is the page, following the npcyf-react feature-module pattern. A piece only that screen uses sits in its `components/` (or `hooks/`); a piece several screens of one role use sits in the role's `components/`.
+
 ```
 pages/
-├── LandingPage.tsx       /
-├── NotificationsPage.tsx /notifications
-├── ErrorPages.tsx        Not found and route errors
-├── auth/                 LoginPage, RegisterPage (students), ApplyPage (mentors), GoogleSignup (step 1),
-│                         PendingPage (waiting for or rejected from verification), AuthLayout
-├── student/              StudentDashboard, FindMentorsPage, MentorProfilePage (and the request form),
-│                         MyRequestsPage, StudentProfilePage
-├── mentor/               MentorDashboard, MentorInboxPage, MentorProfileEditPage
-├── mentorship/           MentorshipsPage, MentorshipPage, MessageThread, SessionItem,
-│                         ProposeSessionDialog, SafetyActions (report and block)
-└── admin/                AdminInsightsPage (+ PerformancePanel), AdminVerificationPage, AdminUsersPage,
-                          AdminReportsPage, AdminTagsPage, AdminSettingsPage, AdminAuditLogPage
+├── Landing/              /
+├── Notifications/        /notifications
+├── Errors/               Not found and route errors
+├── auth/
+│   ├── Login/  Register/ (students)  Apply/ (mentors)  Pending/ (waiting for or rejected from verification)
+│   ├── components/       AuthLayout, GoogleSignup (step 1), GoogleSignInButton, MockGoogleButton, GoogleLogo
+│   └── hooks/            useGoogleSignIn: sends the credential, then logs in or carries the sign-up on
+├── student/
+│   ├── Dashboard/  FindMentors/  MentorProfile/ (and the request form)  MyRequests/  Profile/
+│   └── components/       MentorCard
+├── mentor/
+│   ├── Dashboard/
+│   ├── Inbox/            + components/ DeclineDialog, StudentDialog
+│   ├── ProfileEdit/      + components/ CareerEditor
+│   └── components/       CapacityPanel
+├── mentorship/
+│   ├── List/
+│   └── Detail/           + components/ MessageThread, SessionItem, ProposeSessionDialog, SafetyActions
+└── admin/
+    ├── Insights/         + components/ PerformancePanel, BarList
+    └── Verification/  Users/  Reports/  Tags/  Settings/  AuditLog/
 ```
 
-### Routes and guards (`src/router.tsx`)
+### Routes and guards (`src/routes/`)
+
+```
+routes/
+├── index.tsx             The router: public and guest routes, the logged-in shell, and each role's routes
+├── student.tsx  mentor.tsx  mentorship.tsx  admin.tsx   Each role's lazy-loaded pages
+├── guards.tsx            RequireAuth (role and verification checks), GuestOnly, homePath(), profilePath()
+└── lazyPage.ts           page(): loads a screen only when its route is first visited
+```
 
 | Path | Page | Who |
 |---|---|---|
@@ -146,41 +169,41 @@ components/
 ├── ui/                   shadcn/ui primitives (button, card, dialog, select, table, tabs, ...). Don't edit for one screen
 ├── layout/               Shell (header, main, footer), nav.ts (links per role), useNavBadges,
 │                         NotificationBell, UserMenu, DemoFooter (mock-mode notice and reset)
-├── mentors/              MentorCard, CapacityPanel, CareerEditor, CareerTimeline, DeclineDialog, StudentDialog
-├── profile/              AccountCard (name, email, deactivate), VerificationBanner (resubmit)
-├── charts/               BarList: a one-series horizontal bar chart
-├── QueryState.tsx        Loading, error and data states for one query; spinners
-├── StatusBadge.tsx       A status shown in the colour key
-├── StatCard.tsx, SessionSummary.tsx, MentorshipRow.tsx, SessionCalendar.tsx
-├── TagPicker.tsx         Toggle chips for admin-managed tags
-├── Field.tsx, PageHeader.tsx, EmptyState.tsx, ConfirmButton.tsx
-└── PersonAvatar.tsx, Logo.tsx, GoogleLogo.tsx
+├── QueryState/           Loading, error and data states for one query; spinners
+├── StatusBadge/          A status shown in the colour key
+├── StatCard/  SessionSummary/  MentorshipRow/  SessionCalendar/  CareerTimeline/
+├── TagPicker/            Toggle chips for admin-managed tags
+├── AccountCard/          Name, email, deactivate.   VerificationBanner/   Resubmit after a rejection
+└── Field/  PageHeader/  EmptyState/  ConfirmButton/  PersonAvatar/  Logo/
 ```
 
-### `src/hooks/` and `src/lib/`
+Each shared component is a folder holding `<Name>.tsx` and an `index.ts` that re-exports it, so it's imported as `@/components/<Name>`.
+
+### `src/hooks/`, `src/utils/` and `src/constants/`
 
 ```
 hooks/
-└── useUpcomingSessions.ts   Every session across a user's mentorships, for dashboards and the calendar
+├── useUpcomingSessions.ts   Every session across a user's mentorships, for dashboards and the calendar
+└── useTitle.ts           Sets the browser tab title per page
 
-lib/
-├── query.ts              The QueryClient, and useAction(): a mutation that toasts and refreshes every query
+utils/
 ├── format.ts             Dates and times ("6 Nov", "7:30 PM")
+├── cn.ts                 cn(): merges Tailwind classes (the shadcn CLI's "utils" alias)
+├── career.ts             Career path limits and newest-first sorting
+└── health.ts             Thresholds for the admin performance bands (the backend copies them)
+
+constants/
 ├── labels.ts             Display text and colour for each status
 ├── tone.ts               The colour key: success, default, warning, destructive, neutral
-├── health.ts             Thresholds for the admin performance bands (the backend copies them)
 ├── rules.ts              Rule values for copy such as "2 of 3 allowed". The API enforces the live values
-├── career.ts             Career path limits and newest-first sorting
-├── iitmEmail.ts          Which IITM emails may sign in, for hints. The backend decides
-├── useTitle.ts           Sets the browser tab title per page
-└── utils.ts              cn(): merges Tailwind classes
+└── iitmEmail.ts          Which IITM emails may sign in, for hints. The backend decides
 ```
 
 ## How data flows
 
 ```
 page (pages/*)
-  → useQuery(...) or useAction(...)       lib/query.ts: caching, toasts, refresh after every change
+  → useQuery(...) or useAction(...)       cachingClient/query.ts: caching, toasts, refresh after every change
   → api.someFunction(...)                 src/api/index.ts
        ├─ VITE_USE_MOCKS != "false"  → mocks/api.ts      in the browser, saved to local storage
        └─ VITE_USE_MOCKS == "false"  → api/http.ts       fetch(VITE_API_BASE_URL + path, cookies included)
@@ -193,28 +216,30 @@ Every action refreshes every query, so counts in the header, dashboards and list
 
 ## Frontend ↔ backend
 
-| `src/api` functions (contract.ts) | Backend router (`backend/app/api/v1/`) |
+| `src/api` functions (contract.ts) | Backend router (`backend/app/modules/`) |
 |---|---|
-| Sign-in, sign-up, logout | `auth.py` |
-| `getMe`, `updateMe`, `deactivateMe`, `resubmitVerification` | `me.py` |
-| Notifications | `notifications.py` |
-| Student and mentor profile, availability | `profiles.py` |
-| `getStudent` | `students.py` |
-| `listTags` | `tags.py` |
-| `listMentors`, `getMentor`, `getMentorSuggestions` | `mentors.py` |
-| Requests | `requests.py` |
-| Admin verification, tags and settings | `admin/` |
+| Sign-in, sign-up, logout | `auth/router.py` |
+| `getMe`, `updateMe`, `deactivateMe`, `resubmitVerification` | `accounts/router.py` |
+| Notifications | `notifications/router.py` |
+| Student and mentor profile, availability | `profiles/router.py` |
+| `getStudent` | `profiles/students_router.py` |
+| `listTags` | `tags/router.py` |
+| `listMentors`, `getMentor`, `getMentorSuggestions` | `discovery/router.py` |
+| Requests | `requests/router.py` |
+| Admin verification, tags and settings | `accounts/`, `tags/` and `rules/` `admin_router.py` |
 | Mentorships, sessions, feedback, safety, the other admin functions, insights | Not built yet: backend phases 4 to 6 (`backend/plan.md`) |
 
 ## Where new code goes
 
 | You're adding | Put it in |
 |---|---|
-| A screen | `src/pages/<area>/<Name>Page.tsx`, with a route in `router.tsx` under the right guard, and a link in `components/layout/nav.ts` if it belongs in the menu |
+| A screen | `src/pages/<role>/<Name>/index.tsx`, with a route in that role's `routes/<role>.tsx` (under the right guard in `routes/index.tsx`), and a link in `components/layout/nav.ts` if it belongs in the menu |
+| A piece only one screen uses | That screen's `components/` (or `hooks/`) folder |
+| A piece several screens of one role use | `src/pages/<role>/components/` |
+| A piece used across roles | `src/components/<Name>/` with `<Name>.tsx` and an `index.ts` |
 | A backend call | `api/contract.ts`, `api/http.ts` and `mocks/api.ts` (see `mocks/README.md`) |
 | A type or status | `types/models.ts` or `types/status.ts` |
-| A piece used by more than one screen | `src/components/` (by area if it has one) |
-| A data hook used by more than one screen | `src/hooks/` |
-| Display text, colours or formatting | `lib/labels.ts`, `lib/tone.ts`, `lib/format.ts` |
+| A hook used by more than one screen | `src/hooks/` |
+| Display text, colours or formatting | `constants/labels.ts`, `constants/tone.ts`, `utils/format.ts` |
 | A shadcn/ui primitive | `src/components/ui/`, using the shadcn CLI (`components.json`) |
-| A mock rule or its test | `mocks/api.ts` and `mocks/api.test.ts` |
+| A mock rule or its test | `mocks/api.ts` and `tests/mocks/api.test.ts` |

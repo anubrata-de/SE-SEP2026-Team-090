@@ -3,7 +3,7 @@
 // verified Google account whose Workspace domain (`hd`) is the email's domain.
 // The backend checks a real Google ID token instead (backend/app/security/google.py).
 
-import { clock } from './clock';
+import { clock } from '@/mocks/clock';
 
 const CREDENTIAL_PREFIX = 'mock-google:';
 const SIGNUP_PREFIX = 'mock-signup:';

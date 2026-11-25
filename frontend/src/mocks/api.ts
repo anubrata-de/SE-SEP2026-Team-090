@@ -1,6 +1,6 @@
 import type { Api, GoogleSignInResult } from '@/api/contract';
 import type { ErrorCode } from '@/api/errors';
-import { IITM_GOOGLE_DOMAINS, MENTOR_EMAIL, STUDENT_EMAIL } from '@/lib/iitmEmail';
+import { IITM_GOOGLE_DOMAINS, MENTOR_EMAIL, STUDENT_EMAIL } from '@/constants/iitmEmail';
 import {
   CAREER_KINDS,
   DECLINE_REASONS,
@@ -28,12 +28,12 @@ import {
   type StudentPerformanceRow,
   type VerificationQueueItem,
 } from '@/types';
-import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/lib/career';
-import { HEALTH } from '@/lib/health';
-import { addDays, clock, daysBetween } from './clock';
-import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from './db';
-import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from './google';
-import { MOCK_ADMIN_EMAILS } from './seed';
+import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/utils/career';
+import { HEALTH } from '@/utils/health';
+import { addDays, clock, daysBetween } from '@/mocks/clock';
+import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
+import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
+import { MOCK_ADMIN_EMAILS } from '@/mocks/seed';
 import {
   audit,
   availability,
@@ -73,7 +73,7 @@ import {
   tagById,
   touch,
   userById,
-} from './core';
+} from '@/mocks/core';
 
 const IITM_EMAIL = /^[^\s@]+@(ds\.)?study\.iitm\.ac\.in$/i;
 const LEVEL_LABEL = { FOUNDATION: 'Foundation level', DIPLOMA: 'Diploma level', DEGREE: 'Degree level' } as const;

@@ -17,8 +17,8 @@ import type {
   Tag,
   TagGroups,
 } from '@/types';
-import { sortCareer } from '@/lib/career';
-import { addDays, clock, daysBetween } from './clock';
+import { sortCareer } from '@/utils/career';
+import { addDays, clock, daysBetween } from '@/mocks/clock';
 import {
   clearPersisted,
   loadPersisted,
@@ -30,8 +30,8 @@ import {
   type RequestRow,
   type SessionRow,
   type UserRow,
-} from './db';
-import { createSeed } from './seed';
+} from '@/mocks/db';
+import { createSeed } from '@/mocks/seed';
 
 // ---- Store -------------------------------------------------------------------
 

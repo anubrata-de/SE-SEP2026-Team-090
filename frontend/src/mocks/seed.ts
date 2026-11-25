@@ -15,9 +15,9 @@ import type {
   AccountStatus,
   MentorshipStatus,
 } from '@/types';
-import { DAY_MS, clock } from './clock';
-import { DB_VERSION, nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow } from './db';
-import { mockGoogleSub } from './google';
+import { DAY_MS, clock } from '@/mocks/clock';
+import { DB_VERSION, nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow } from '@/mocks/db';
+import { mockGoogleSub } from '@/mocks/google';
 
 // All people below are generated. Names are random combinations; no record
 // describes a real person.

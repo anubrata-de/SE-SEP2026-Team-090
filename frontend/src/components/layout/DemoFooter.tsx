@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { USE_MOCKS } from '@/api';
 import { resetDb } from '@/mocks';
 import { ConfirmButton } from '@/components/ConfirmButton';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/cn';
 
 /** Mock-mode notice with a reset, so testers can replay the demo from a clean seed. */
 export function DemoFooter({ className }: { className?: string }) {

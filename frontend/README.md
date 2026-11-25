@@ -82,7 +82,7 @@ page ──► src/api/index.ts ──► VITE_USE_MOCKS !== "false" ? src/mocks
 - Every status is a TypeScript string union from PRODUCT.md §3 (`src/types/status.ts`).
 - Failures are thrown as `ApiError` with the HTTP status and a code such as `PENDING_LIMIT`, `MENTOR_FULL` or `ONE_OFF_USED`, and screens show the message.
 - The mock handlers (`src/mocks/api.ts`) apply the rules: the pending, capacity and ongoing limits, the 30-day cooldown, expiry with reminders, allowed transitions only (409 otherwise), ACTIVE-only and one-off session rules, R10 knock-on effects, verification retry, and the admin allowlist. A short artificial delay makes loading states visible.
-- `src/mocks/api.test.ts` covers the acceptance scenarios in DESIGN.md, including concurrent proposals and confirmations.
+- `tests/mocks/api.test.ts` covers the acceptance scenarios in DESIGN.md, including concurrent proposals and confirmations.
 - [src/mocks/README.md](src/mocks/README.md) documents the mock in full: every function, the rules and error codes, the scheduled jobs, saved data and the sample data.
 
 ### Switching to the real backend (Sprint 1)
@@ -104,17 +104,23 @@ src/
   api/          contract, HTTP client, ApiError, the mock/HTTP switch
   mocks/        seed data, in-memory database, rule-enforcing handlers, tests
   types/        statuses and API shapes
-  auth/         session context and route guards
+  routes/       the router, split by role, and the route guards
+  context/      who's logged in (AuthProvider)
+  cachingClient/  the React Query client and useAction()
   components/
     ui/         shadcn/ui components, new-york style for Tailwind 3 (components.json is set up for the shadcn CLI)
     layout/     header, navigation, notification bell, demo footer
-    ...         shared pieces: status badges, cards, bar chart, form fields
-  pages/        one folder per area: auth, student, mentor, mentorship, admin
-  lib/          formatting, labels, query helpers, rule values for copy,
-                colour key (tone.ts), insight thresholds (health.ts), career sorting
+    <Name>/     shared pieces, one folder each: status badges, cards, form fields
+  pages/<role>/<Screen>/   index.tsx plus the screen's own components/ and hooks/
+  hooks/        hooks shared by several pages
+  utils/        formatting, cn(), career sorting, insight thresholds (health.ts)
+  constants/    labels, colour key (tone.ts), rule values for copy, IITM email rules
+tests/          Vitest tests, outside src/ (tests/mocks/api.test.ts)
 ```
 
-Styling is Tailwind utilities and shadcn/ui only. The one stylesheet, `src/index.css`, holds the Tailwind directives and the shadcn theme tokens. Colours follow one key, set out in [DESIGN.md](DESIGN.md#colour-key) and `src/lib/tone.ts`.
+The layout follows the npcyf-react feature-module pattern, and imports always use the `@/` alias.
+
+Styling is Tailwind utilities and shadcn/ui only. The one stylesheet, `src/index.css`, holds the Tailwind directives and the shadcn theme tokens. Colours follow one key, set out in [DESIGN.md](DESIGN.md#colour-key) and `src/constants/tone.ts`.
 
 ## Design source
 
@@ -126,10 +132,10 @@ Building against the API list surfaced four gaps to settle before Sprint 1:
 
 1. **Referrals:** mentors need to list other mentors to refer a student (US-05), but `GET /mentors` is student and admin only. The mock allows mentors and leaves out the caller.
 2. **Read-all notifications:** the UI calls `POST /me/notifications/read-all`, which isn't in the list yet.
-3. **Rule values for copy:** students see "2 of 3 allowed", but only admins can read settings. The UI uses PRODUCT.md's defaults (`src/lib/rules.ts`) while the API enforces the live values. A small public settings endpoint would fix this.
+3. **Rule values for copy:** students see "2 of 3 allowed", but only admins can read settings. The UI uses PRODUCT.md's defaults (`src/constants/rules.ts`) while the API enforces the live values. A small public settings endpoint would fix this.
 4. **Admin mentorship view:** `getMentorshipAsAdmin` calls the same `GET /mentorships/{id}` and expects only `mentorship_status` and `agreed_session_count`.
 
 The mentor's UI review added two things the backend needs to build:
 
 5. **Career path:** `career` on the mentor profile (`GET`/`PUT /me/mentor-profile`, `GET /mentors/{id}`), stored as up to 8 steps per mentor. The rules are in [src/mocks/README.md](src/mocks/README.md#career-path).
-6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/lib/health.ts`; copy them so the page's legend stays true.
+6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/utils/health.ts`; copy them so the page's legend stays true.

@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { api } from '@/api';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/cn';
 
 export function NotificationBell({ inverted }: { inverted?: boolean }) {
   const notifications = useQuery({

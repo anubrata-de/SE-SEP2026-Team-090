@@ -17,7 +17,7 @@ import type {
   StudentLevel,
   TagType,
   VerificationStatus,
-} from './status';
+} from '@/types/status';
 
 /** ISO 8601 timestamp string, as the API returns it. */
 export type IsoDate = string;
