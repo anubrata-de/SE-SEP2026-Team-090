@@ -40,9 +40,7 @@ export function LandingPage() {
                 <Button asChild variant="ghost">
                   <Link to="/login">Log in</Link>
                 </Button>
-                <Button asChild>
-                  <Link to="/register">Create account</Link>
-                </Button>
+
               </>
             )}
           </nav>
@@ -61,13 +59,8 @@ export function LandingPage() {
             </div>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="bg-primary-foreground text-ink hover:bg-primary-soft">
-                <Link to="/register">
-                  <GraduationCap /> I'm a student
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="border-ink-muted bg-transparent text-primary-foreground hover:bg-subtle">
-                <Link to="/apply">
-                  <UserRound /> I'm a graduate and want to mentor
+                <Link to="/login">
+                  <GraduationCap /> Sign in with your IITM Google account
                 </Link>
               </Button>
             </div>

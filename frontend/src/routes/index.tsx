@@ -1,4 +1,4 @@
-import { Outlet, ScrollRestoration, createBrowserRouter } from 'react-router';
+import { Navigate, Outlet, ScrollRestoration, createBrowserRouter } from 'react-router';
 import { adminRoutes } from '@/routes/admin';
 import { GuestOnly, RequireAuth } from '@/routes/guards';
 import { mentorProfileRoute, mentorRoutes } from '@/routes/mentor';
@@ -39,8 +39,11 @@ export const router = createBrowserRouter([
         element: <GuestOnly />,
         children: [
           { path: '/login', element: <LoginPage /> },
-          { path: '/register', element: <RegisterPage /> },
-          { path: '/apply', element: <ApplyPage /> },
+          // A first sign-in fills in the profile for its role; there is no separate sign-up.
+          { path: '/welcome/student', element: <RegisterPage /> },
+          { path: '/welcome/mentor', element: <ApplyPage /> },
+          { path: '/register', element: <Navigate to="/login" replace /> },
+          { path: '/apply', element: <Navigate to="/login" replace /> },
         ],
       },
       {
