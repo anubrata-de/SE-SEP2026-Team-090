@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.locks import advisory_lock
+from app.common.locks import advisory_lock
 from app.errors import ApiError
 from app.modules.accounts.models import User
 from app.modules.audit import service as audit

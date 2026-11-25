@@ -1,6 +1,6 @@
 from pydantic import ConfigDict, StrictInt, field_validator
 
-from app.core.schemas import Model
+from app.common.schemas import Model
 from app.modules.rules.constants import RULE_VALUE_MAX, RULE_VALUE_MIN
 
 RuleValue = StrictInt | None

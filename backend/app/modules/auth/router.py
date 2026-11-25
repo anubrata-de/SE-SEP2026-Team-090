@@ -3,7 +3,8 @@
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 
-from app.deps import DbDep, GoogleVerifierDep, SettingsDep, require_active
+from app.deps import DbDep, GoogleVerifierDep, SettingsDep
+from app.middlewares.auth import require_active
 from app.errors import ApiError, conflict
 from app.modules.accounts import service as accounts
 from app.modules.accounts.constants import Role
@@ -16,9 +17,9 @@ from app.modules.accounts.schemas import (
     SignupRequired,
     StudentSignupIn,
 )
-from app.security.email_rules import role_for_identity
-from app.security.sessions import end_session, start_session
-from app.security.signup_tokens import make_signup_token, read_signup_token
+from app.modules.auth.email_rules import role_for_identity
+from app.modules.auth.sessions import end_session, start_session
+from app.modules.auth.signup_tokens import make_signup_token, read_signup_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

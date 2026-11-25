@@ -49,7 +49,7 @@ python -m app.db.schema --check   # fail if it's stale; tests/test_schema.py che
 
 - **Audit log (R11).** Every status change writes one `audit_log` row in the same transaction as the change. A trigger refuses `UPDATE` and `DELETE` on `audit_log`, so nobody can rewrite history, including admins.
 - **Rule settings (R14).** Every number in PRODUCT.md §4 is a row in `rule_settings`. A rule with no row uses its default from `app/modules/rules/constants.py`, so a new database needs no seeding.
-- **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/core/locks.py`). A second request then waits for the first one and sees its result.
+- **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/common/locks.py`). A second request then waits for the first one and sees its result.
 
 ## Sign-in and sign-up
 
@@ -135,10 +135,14 @@ app/
   factory.py         create_app(): CORS, sessions, error handlers, routers
   config.py          Settings from the environment or .env
   errors.py          ApiError and the error JSON shape
-  deps.py            Current user, role checks, settings and DB dependencies
-  core/              clock (tests move time), row locks, status transitions, pagination, the base body model
+  deps.py            Settings, DB session, the Google verifier, DueJobs
+  middlewares/       auth.py: the current user and role guards
+  common/            clock (tests move time), row locks, status transitions, pagination, the base body model
   db/                Base and column helpers, engine and session, registry of every table, schema.sql
-  modules/<area>/    constants.py (schema structure), models.py, schemas.py, service.py (the rules)
+  api/v1/router.py   Mounts every module's router.py, and admin_router.py under /admin
+  modules/<area>/    router.py (+ admin_router.py), constants.py (schema structure), models.py, schemas.py,
+                     service.py (the rules)
+    auth/            /auth routes; Google token check, email rules, sign-up tokens, sessions
     accounts/        users, sign-up, verification, deactivation
     profiles/        student and mentor profiles, profile tags, career path, availability
     tags/            the admin-managed pathway, domain and skill lists
@@ -150,18 +154,16 @@ app/
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)
   jobs.py            Scheduled jobs: run before the reads that need them, and on a background loop
-  security/          Google token check, email rules, sign-up tokens, sessions
-  api/v1/router.py   Mounts every v1 router; add new areas here
-  api/v1/*.py        Thin routers that call the module services (auth, me, profiles, students, tags, mentors, requests, notifications, health)
-  api/v1/admin/      Admin routers under /admin (verification, tags, settings)
 tests/
+  <area>/            one folder per module, mirroring app/modules/
 ```
 
 To add an area such as requests:
 
 1. Create `app/modules/requests/` with `constants.py`, `models.py`, `schemas.py` and `service.py`.
 2. Import its models in `app/db/registry.py` and run `python -m app.db.schema`.
-3. Create `app/api/v1/requests.py` with `router = APIRouter(prefix="/requests", tags=["requests"])` and include it in `router.py`.
+3. Create `app/modules/requests/router.py` with `router = APIRouter(prefix="/requests", tags=["requests"])` and include it in `app/api/v1/router.py`.
+4. Put its tests in `tests/requests/`.
 
 In a service, lock the row before checking a status (`get_for_update`), check the change with `require_transition`, write `audit.record(...)` for the status change, `notify(...)` whoever should hear about it, then commit once.
 

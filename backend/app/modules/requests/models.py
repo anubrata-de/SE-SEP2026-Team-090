@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import CheckConstraint, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.db.base import Base, UTCDateTime, enum_column, fk
 from app.modules.accounts.constants import USERS_TABLE
 from app.modules.profiles.constants import Mode

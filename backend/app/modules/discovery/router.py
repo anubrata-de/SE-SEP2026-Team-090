@@ -4,8 +4,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.core.pagination import MAX_PAGE_SIZE, Page
-from app.deps import AnyRole, DbDep, DueJobs, StudentOrAdmin, StudentUser
+from app.common.pagination import MAX_PAGE_SIZE, Page
+from app.deps import DbDep, DueJobs
+from app.middlewares.auth import AnyRole, StudentOrAdmin, StudentUser
 from app.modules.discovery import service as discovery
 from app.modules.discovery.constants import MENTORS_PAGE_SIZE, SEARCH_TEXT_MAX, MentorSort
 from app.modules.discovery.schemas import MentorCard, MentorDetail, MentorSuggestion

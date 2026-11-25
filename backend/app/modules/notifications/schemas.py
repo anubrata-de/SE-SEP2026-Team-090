@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from app.core.schemas import Model
+from app.common.schemas import Model
 from app.modules.notifications.constants import NotificationType
 
 

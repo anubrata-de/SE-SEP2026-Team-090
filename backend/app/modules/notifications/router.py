@@ -2,7 +2,8 @@
 
 from fastapi import APIRouter, Response, status
 
-from app.deps import CurrentUser, DbDep, DueJobs
+from app.deps import DbDep, DueJobs
+from app.middlewares.auth import CurrentUser
 from app.modules.notifications import service as notifications
 from app.modules.notifications.schemas import NotificationOut
 

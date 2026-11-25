@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 
-from app.core.schemas import Model
+from app.common.schemas import Model
 from app.modules.accounts.constants import (
     NAME_MAX,
     NAME_MIN,

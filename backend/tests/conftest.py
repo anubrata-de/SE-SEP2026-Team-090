@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, make_url, text
 from sqlalchemy.exc import OperationalError
 
-from app.core.clock import clock
+from app.common.clock import clock
 from app.db import make_engine
 from app.db.registry import metadata
 from app.factory import create_app

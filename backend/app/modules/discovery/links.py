@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.modules.discovery.schemas import CooldownLink, MentorshipLink, PendingRequestLink, RatingSummary
 from app.modules.mentorships.constants import LINKED_STATUSES, OPEN_STATUSES
 from app.modules.mentorships.models import Mentorship

@@ -11,7 +11,7 @@ from datetime import timedelta
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
 from app.modules.notifications import service as notifications

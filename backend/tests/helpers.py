@@ -6,7 +6,7 @@ from httpx import Response
 
 from app.config import Settings
 from app.errors import ApiError
-from app.security.google import GoogleIdentity
+from app.modules.auth.google import GoogleIdentity
 
 # Tests empty this database before each test, so it must be a separate one whose name ends in "_test".
 TEST_DATABASE_URL = os.environ.get(

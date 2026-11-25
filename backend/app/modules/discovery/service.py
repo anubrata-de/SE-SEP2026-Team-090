@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, exists, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.pagination import Page, paginate
+from app.common.pagination import Page, paginate
 from app.errors import not_found
 from app.modules.accounts.constants import AccountStatus, Role, VerificationStatus
 from app.modules.accounts.models import User

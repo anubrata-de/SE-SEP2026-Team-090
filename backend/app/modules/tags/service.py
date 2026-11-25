@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.locks import get_for_update
+from app.common.locks import get_for_update
 from app.errors import ApiError, conflict, not_found
 from app.modules.accounts.models import User
 from app.modules.audit import service as audit

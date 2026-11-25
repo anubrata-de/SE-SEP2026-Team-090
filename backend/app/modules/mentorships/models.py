@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.db.base import Base, UTCDateTime, enum_column, fk
 from app.modules.accounts.constants import USERS_TABLE
 from app.modules.mentorships.constants import END_REASON_MAX, MENTORSHIPS_TABLE, MentorshipStatus

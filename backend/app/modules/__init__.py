@@ -1,9 +1,11 @@
-"""Feature modules. Each one holds:
+"""Feature modules (the npcyf-backend module pattern). Each one holds:
 
-- constants.py  table names, enums, field limits and lifecycles: the schema's structure
-- models.py     its tables, built from those constants
-- schemas.py    its request and response bodies
-- service.py    its rules; the routers in app/api/v1 stay thin and call these
+- router.py        its routes (admin_router.py for its /admin routes), thin: they call service.py
+- constants.py     table names, enums, field limits and lifecycles: the schema's structure
+- models.py        its tables, built from those constants
+- schemas.py       its request and response bodies
+- service.py       its rules
 
-Register a new module's models in app/db/registry.py and regenerate app/db/schema.sql.
+Mount a new module's routers in app/api/v1/router.py, register its models in app/db/registry.py
+and regenerate app/db/schema.sql.
 """

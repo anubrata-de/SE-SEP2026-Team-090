@@ -2,7 +2,8 @@
 
 from fastapi import APIRouter, status
 
-from app.deps import AnyRole, DbDep, DueJobs, MentorUser, StudentOrMentor, StudentUser
+from app.deps import DbDep, DueJobs
+from app.middlewares.auth import AnyRole, MentorUser, StudentOrMentor, StudentUser
 from app.modules.requests import service as requests
 from app.modules.requests.constants import RequestStatus
 from app.modules.requests.schemas import CreateRequestIn, DeclineRequestIn, MentoringRequestOut

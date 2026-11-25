@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.core.clock import utcnow
+from app.common.clock import utcnow
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
 from app.modules.mentorships.constants import (

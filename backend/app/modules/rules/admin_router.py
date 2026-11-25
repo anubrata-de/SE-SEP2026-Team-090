@@ -2,7 +2,8 @@
 
 from fastapi import APIRouter
 
-from app.deps import AdminUser, DbDep
+from app.deps import DbDep
+from app.middlewares.auth import AdminUser
 from app.modules.rules import service as rules
 from app.modules.rules.schemas import RulesUpdateIn
 from app.modules.rules.service import Rules
