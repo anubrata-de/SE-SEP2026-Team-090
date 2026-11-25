@@ -28,15 +28,15 @@ Open http://localhost:5173. **Mock mode is on by default**, so you can log in st
 
 Everyone signs in with an IITM Google account; there are no passwords. In mock mode, "Sign in with Google" opens a pretend account chooser: pick a demo account, or type any IITM email to try signing up. The log-in page also has one-click buttons for each role.
 
-The email's structure decides the role. Students use their roll number (`23f1000123@ds.study.iitm.ac.in`); mentors use a name-based IITM address (`jane.doe@study.iitm.ac.in`); admins are an allowlist. Anything else, such as a personal Gmail, is refused.
+The email's structure decides the role. Students use their roll number at their programme's subdomain (`23f1000123@ds.study.iitm.ac.in`, `22ds1000456@es.study.iitm.ac.in`); mentors use their IITM alumni address (`jane.doe@alumni.iitm.ac.in`); admins use a staff address (`@study.iitm.ac.in`) that's on the admin allowlist. Anything else, such as a personal Gmail, is refused.
 
 | Role | Email | What you'll see |
 |---|---|---|
 | Student | `22f1000101@ds.study.iitm.ac.in` (Aarav Sen) | Pending requests, an ongoing and a one-off mentorship, booked and proposed sessions, feedback to give |
-| Mentor | `meera.iyer@study.iitm.ac.in` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
+| Mentor | `meera.iyer@alumni.iitm.ac.in` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
 | Admin | `mentoring.admin@study.iitm.ac.in` | Insights, 17 accounts to verify, 2 open reports, settings, audit log |
 | Pending student | `23f1000207@ds.study.iitm.ac.in` (Neha Bose) | The "waiting for an admin" page |
-| Rejected mentor | `tarun.bhat@study.iitm.ac.in` | The rejection reason, then edit profile and resubmit |
+| Rejected mentor | `tarun.bhat@alumni.iitm.ac.in` | The rejection reason, then edit profile and resubmit |
 
 With the real backend (`VITE_USE_MOCKS=false`), set `VITE_GOOGLE_CLIENT_ID` to the backend's Google client ID; the page then shows Google's own button.
 

@@ -12,6 +12,13 @@ def _not_allowed(message: str) -> ApiError:
     return ApiError(403, "EMAIL_NOT_ALLOWED", message)
 
 
+def is_iitm_domain(domain: str | None, settings: Settings) -> bool:
+    """An allowed IITM Google Workspace domain, or a subdomain of one (ds.study.iitm.ac.in)."""
+    if not domain:
+        return False
+    return any(domain == allowed or domain.endswith(f".{allowed}") for allowed in settings.allowed_google_domains)
+
+
 def role_for_identity(identity: GoogleIdentity, settings: Settings) -> Role:
     """The role this Google account signs in as, or EMAIL_NOT_ALLOWED.
 
@@ -21,11 +28,11 @@ def role_for_identity(identity: GoogleIdentity, settings: Settings) -> Role:
     """
     if not identity.email_verified:
         raise _not_allowed("Google hasn't verified this account's email address.")
-    if identity.hosted_domain not in settings.allowed_google_domains:
+    if not is_iitm_domain(identity.hosted_domain, settings):
         raise _not_allowed("Sign in with your IITM Google account.")
 
     email = identity.email
-    if email in settings.admin_emails:
+    if email in settings.admin_emails and re.fullmatch(settings.admin_email_pattern, email, re.IGNORECASE):
         return Role.ADMIN
     if re.fullmatch(settings.student_email_pattern, email, re.IGNORECASE):
         return Role.STUDENT

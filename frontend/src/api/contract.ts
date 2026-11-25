@@ -64,7 +64,7 @@ export interface LoggedIn {
 export interface SignupRequired {
   status: 'SIGNUP_REQUIRED';
   signup_token: string;
-  /** Decided by the email's structure: roll number = student, name-based IITM address = mentor. */
+  /** Decided by the email's structure: roll number at xx.study.iitm.ac.in = student, @alumni.iitm.ac.in = mentor. */
   role: 'STUDENT' | 'MENTOR';
   email: string;
   name: string;

@@ -57,7 +57,7 @@ For local development and demos, the API can answer from mock data instead of Po
 
 1. Write the data, from `frontend/`: `npm run export:mock-data`. It fills `backend/mock_data/`, one `<table>.json` per table. The folder is gitignored.
 2. In `backend/.env`, set `USE_MOCK_DATA=true` and `ADMIN_EMAILS=mentoring.admin@study.iitm.ac.in`, keep `DEV_FAKE_GOOGLE=true`, then start the backend.
-3. Sign in as a demo person with the frontend's dev sign-in (`VITE_DEV_SIGN_IN=true`), for example the student `22f1000101@ds.study.iitm.ac.in` or the mentor `meera.iyer@study.iitm.ac.in`.
+3. Sign in as a demo person with the frontend's dev sign-in (`VITE_DEV_SIGN_IN=true`), for example the student `22f1000101@ds.study.iitm.ac.in` or the mentor `meera.iyer@alumni.iitm.ac.in`.
 
 How it works:
 - On every start, the files are loaded into a throwaway SQLite copy (`app/db/mock_data.py`). It's deleted when the app stops.
@@ -82,11 +82,11 @@ How it works:
 
 | Role | Email structure (default) | Example |
 |---|---|---|
-| Student | Roll number at `ds.study.iitm.ac.in` | `23f1000123@ds.study.iitm.ac.in` |
-| Mentor | Name-based address at `study.iitm.ac.in` or `ds.study.iitm.ac.in` | `jane.doe@study.iitm.ac.in` |
-| Admin | Listed in `ADMIN_EMAILS`; created and verified on first sign-in | `mentoring.admin@study.iitm.ac.in` |
+| Student | Roll number (year, `f` or `ds`, 6 or 7 digits) at a programme subdomain of `study.iitm.ac.in` | `23f1000123@ds.study.iitm.ac.in`, `22ds1000456@es.study.iitm.ac.in` |
+| Mentor | Their IITM alumni address | `jane.doe@alumni.iitm.ac.in` |
+| Admin | A staff address at `study.iitm.ac.in` that's also listed in `ADMIN_EMAILS`; created and verified on first sign-in | `mentoring.admin@study.iitm.ac.in` |
 
-Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`STUDENT_EMAIL_PATTERN`, `MENTOR_EMAIL_PATTERN`, `ALLOWED_GOOGLE_DOMAINS`), so you can change them without changing code.
+Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`STUDENT_EMAIL_PATTERN`, `MENTOR_EMAIL_PATTERN`, `ADMIN_EMAIL_PATTERN`, `ALLOWED_GOOGLE_DOMAINS`; a listed domain also allows its subdomains), so you can change them without changing code.
 
 **Profile photos.** `avatar_url` is the Google account's photo. It's refreshed on every sign-in and returned in `/me` and in person summaries. In the frontend, render it with `<img referrerPolicy="no-referrer">`, because Google's photo URLs can refuse requests that send a referrer.
 

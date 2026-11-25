@@ -54,7 +54,7 @@ export function LoginPage() {
         <div className="flex flex-col gap-3">
           <GoogleSignInButton text="signin_with" onCredential={google.signIn} busy={google.busy && demoKey === null} />
           <p className="text-sm text-muted-foreground">
-            Students use their roll-number email ({STUDENT_EMAIL_EXAMPLE}); mentors use their name-based IITM email. No
+            Students use their roll-number email ({STUDENT_EMAIL_EXAMPLE}); mentors use their IITM alumni email. No
             account yet? Signing in takes you to sign-up.
           </p>
         </div>

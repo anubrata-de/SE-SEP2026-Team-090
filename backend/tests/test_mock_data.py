@@ -13,7 +13,7 @@ from tests.helpers import FakeGoogle, make_settings, sign_in
 # A PostgreSQL address nothing listens on: if mock mode touched it, these tests would fail.
 UNREACHABLE = "postgresql+psycopg://nobody:nothing@127.0.0.1:1/nowhere"
 STUDENT = "22f1000101@ds.study.iitm.ac.in"
-MENTOR = "meera.iyer@study.iitm.ac.in"
+MENTOR = "meera.iyer@alumni.iitm.ac.in"
 ADMIN = "mentoring.admin@study.iitm.ac.in"
 T = "2026-09-01T09:00:00.000Z"
 

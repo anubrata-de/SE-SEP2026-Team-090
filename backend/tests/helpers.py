@@ -17,7 +17,7 @@ FRONTEND = "http://localhost:5173"
 STUDENT_EMAIL = "23f1000123@ds.study.iitm.ac.in"
 OTHER_STUDENT_EMAIL = "23f1000456@ds.study.iitm.ac.in"
 THIRD_STUDENT_EMAIL = "23f1000789@ds.study.iitm.ac.in"
-MENTOR_EMAIL = "jane.doe@study.iitm.ac.in"
+MENTOR_EMAIL = "jane.doe@alumni.iitm.ac.in"
 ADMIN_EMAIL = "mentoring.admin@study.iitm.ac.in"
 AVATAR = "https://lh3.googleusercontent.com/a/photo-1"
 

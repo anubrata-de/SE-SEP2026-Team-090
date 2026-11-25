@@ -40,7 +40,7 @@ class World:
         """A mentor signed up as `name`, verified unless told otherwise. Returns their browser and id."""
         client = self.browser()
         form = {**MENTOR_DETAILS, **details}
-        me = sign_up_mentor(client, self.google, f"{name.lower().replace(' ', '.')}@study.iitm.ac.in", name=name, **form)
+        me = sign_up_mentor(client, self.google, f"{name.lower().replace(' ', '.')}@alumni.iitm.ac.in", name=name, **form)
         tag_ids = [self.tags[tag] for tag in tags]
         if tag_ids or career:
             body = {**form, "tag_ids": tag_ids, **({"career": career} if career else {})}

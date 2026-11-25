@@ -92,7 +92,8 @@ describe('Google sign-in with an IITM account', () => {
   });
 
   it('decides the role from the email structure', async () => {
-    expect((await startSignup({ email: 'jane.doe@study.iitm.ac.in' })).role).toBe('MENTOR');
+    expect((await startSignup({ email: 'jane.doe@alumni.iitm.ac.in' })).role).toBe('MENTOR');
+    expect((await startSignup({ email: '22ds1000456@es.study.iitm.ac.in' })).role).toBe('STUDENT');
     expect((await as(ADMIN)).role).toBe('ADMIN');
   });
 
@@ -100,6 +101,8 @@ describe('Google sign-in with an IITM account', () => {
     await expectApiError(google({ email: 'asha.rao@gmail.com' }), 403, 'EMAIL_NOT_ALLOWED');
     await expectApiError(google({ email: '1234@ds.study.iitm.ac.in' }), 403, 'EMAIL_NOT_ALLOWED');
     await expectApiError(google({ email: '23f1000123@study.iitm.ac.in' }), 403, 'EMAIL_NOT_ALLOWED');
+    // A staff address isn't an admin unless it's on the allowlist.
+    await expectApiError(google({ email: 'jane.doe@study.iitm.ac.in' }), 403, 'EMAIL_NOT_ALLOWED');
     await expectApiError(api.signInWithGoogle({ credential: 'not-a-credential' }), 401, 'GOOGLE_AUTH_FAILED');
   });
 
@@ -432,7 +435,7 @@ describe('mentor career path', () => {
   });
 
   it('starts a new mentor with their current role', async () => {
-    const signup = await startSignup({ email: 'test.mentor@study.iitm.ac.in', name: 'Test Mentor' });
+    const signup = await startSignup({ email: 'test.mentor@alumni.iitm.ac.in', name: 'Test Mentor' });
     await api.applyAsMentor({
       google_signup_token: signup.signup_token, graduation_year: 2024,
       current_role: 'MS Statistics student', organisation: 'University in India',

@@ -28,7 +28,7 @@ const YEARS = Array.from({ length: THIS_YEAR - 2020 }, (_, i) => String(THIS_YEA
 
 type Key = 'name' | 'year' | 'role' | 'org' | 'experience' | 'confirms';
 
-/** Mentor application: Google first, then the application. Only name-based IITM accounts get here. */
+/** Mentor application: Google first, then the application. Only IITM alumni accounts (@alumni.iitm.ac.in) get here. */
 export function ApplyPage() {
   useTitle('Apply to mentor');
   const location = useLocation();
@@ -49,7 +49,7 @@ export function ApplyPage() {
           <GoogleSignupStep
             hint={
               <>
-                Use your name-based IITM Google account, like {MENTOR_EMAIL_EXAMPLE}. Students never see your email.
+                Use your IITM alumni Google account, like {MENTOR_EMAIL_EXAMPLE}. Students never see your email.
               </>
             }
           />

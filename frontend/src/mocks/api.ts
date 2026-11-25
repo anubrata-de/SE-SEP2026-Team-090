@@ -1,6 +1,6 @@
 import type { Api, GoogleSignInResult } from '@/api/contract';
 import type { ErrorCode } from '@/api/errors';
-import { IITM_GOOGLE_DOMAINS, MENTOR_EMAIL, STUDENT_EMAIL } from '@/constants/iitmEmail';
+import { ADMIN_EMAIL, MENTOR_EMAIL, STUDENT_EMAIL, isIitmDomain } from '@/constants/iitmEmail';
 import {
   CAREER_KINDS,
   DECLINE_REASONS,
@@ -75,7 +75,6 @@ import {
   userById,
 } from '@/mocks/core';
 
-const IITM_EMAIL = /^[^\s@]+@(ds\.)?study\.iitm\.ac\.in$/i;
 const LEVEL_LABEL = { FOUNDATION: 'Foundation level', DIPLOMA: 'Diploma level', DEGREE: 'Degree level' } as const;
 const MODE_LABEL = { ONE_OFF: 'one-off calls', ONGOING: 'ongoing mentorship', BOTH: 'one-off calls and ongoing mentorship' } as const;
 
@@ -141,8 +140,8 @@ function notAllowed(message: string): never {
 
 /** The role this Google account signs in as. The email's structure decides it. */
 function roleForGoogleAccount(email: string, hostedDomain: string | null): UserRow['role'] {
-  if (!hostedDomain || !IITM_GOOGLE_DOMAINS.includes(hostedDomain)) notAllowed('Sign in with your IITM Google account.');
-  if (MOCK_ADMIN_EMAILS.includes(email)) return 'ADMIN';
+  if (!isIitmDomain(hostedDomain)) notAllowed('Sign in with your IITM Google account.');
+  if (MOCK_ADMIN_EMAILS.includes(email) && ADMIN_EMAIL.test(email)) return 'ADMIN';
   if (STUDENT_EMAIL.test(email)) return 'STUDENT';
   if (MENTOR_EMAIL.test(email)) return 'MENTOR';
   return notAllowed("This IITM email address can't be used for a student or mentor account.");
@@ -738,7 +737,7 @@ export const mockApi: Api = {
             submitted_at: u.submitted_at,
             resubmitted: u.resubmitted,
             details,
-            iitm_email: IITM_EMAIL.test(u.email),
+            iitm_email: isIitmDomain(u.email.split('@')[1]),
           };
         });
     }),

@@ -157,7 +157,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
-| `signInWithGoogle(input)` | `POST /auth/google` | Guest | Checks the IITM Google account: Workspace domain, then the email structure decides the role (roll number = student, name-based = mentor, allowlist = admin). An existing account logs in and its Google photo is refreshed; suspended and deactivated accounts get 403. Otherwise returns `SIGNUP_REQUIRED` with a 10-minute sign-up token |
+| `signInWithGoogle(input)` | `POST /auth/google` | Guest | Checks the IITM Google account: Workspace domain, then the email structure decides the role (roll number at a `xx.study.iitm.ac.in` subdomain = student, `@alumni.iitm.ac.in` = mentor, allowlist = admin). An existing account logs in and its Google photo is refreshed; suspended and deactivated accounts get 403. Otherwise returns `SIGNUP_REQUIRED` with a 10-minute sign-up token |
 | `register(input)` | `POST /auth/register` | Guest | Student sign-up with a student sign-up token. Name (2 to 80, defaults to the Google name), level and expected graduation. Creates a PENDING student with an empty profile and logs them in |
 | `applyAsMentor(input)` | `POST /auth/mentor-applications` | Guest | Mentor application with a mentor sign-up token. `confirms_graduate` must be true (D-10); graduation year from 2021 to this year; role and organisation 2 to 80; experience 20 to 1000; modes offered. Starts at the default capacity, accepting requests, with a career path of one current step (the role and organisation, since the graduation year; a role naming a student, MS, MSc or PhD counts as study), and logs in as PENDING |
 | `logout()` | `POST /auth/logout` | Anyone | |
@@ -367,7 +367,7 @@ The database in [db.ts](db.ts) follows the entities in REQUIREMENTS-ANALYSIS.md 
 Sign in as anyone in the data by typing their email into the mock Google chooser. Emails follow a pattern:
 
 - students: a roll number, `<yy>f2<6 digits>@ds.study.iitm.ac.in` (the demo students use `22f1000101` and `23f1000207`)
-- mentors: `first.last@study.iitm.ac.in`
+- mentors: `first.last@alumni.iitm.ac.in`
 - the admin: `mentoring.admin@study.iitm.ac.in`
 
 The log-in page has buttons for the five demo accounts in [frontend/README.md](../../README.md#demo-logins).
