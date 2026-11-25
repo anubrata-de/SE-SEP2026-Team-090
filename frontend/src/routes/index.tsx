@@ -6,7 +6,6 @@ import { mentorshipRoutes } from '@/routes/mentorship';
 import { studentProfileRoute, studentRoutes } from '@/routes/student';
 import { Shell } from '@/components/layout/Shell';
 import { FullPageSpinner } from '@/components/QueryState';
-import { LandingPage } from '@/pages/Landing';
 import { NotFoundPage, RouteErrorPage } from '@/pages/Errors';
 import { NotificationsPage } from '@/pages/Notifications';
 import { ApplyPage } from '@/pages/auth/Apply';
@@ -34,10 +33,11 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     hydrateFallbackElement: <FullPageSpinner />,
     children: [
-      { path: '/', element: <LandingPage /> },
       {
         element: <GuestOnly />,
         children: [
+          // The sign-in page is also the home page; there's no separate landing page.
+          { path: '/', element: <LoginPage /> },
           { path: '/login', element: <LoginPage /> },
           // A first sign-in fills in the profile for its role; there is no separate sign-up.
           { path: '/welcome/student', element: <RegisterPage /> },

@@ -114,7 +114,6 @@ Each screen is a folder whose `index.tsx` is the page, following the npcyf-react
 
 ```
 pages/
-├── Landing/              /
 ├── Notifications/        /notifications
 ├── Errors/               Not found and route errors
 ├── auth/
@@ -151,8 +150,7 @@ routes/
 
 | Path | Page | Who |
 |---|---|---|
-| `/` | LandingPage | Anyone |
-| `/login`, `/welcome/student`, `/welcome/mentor` | LoginPage; RegisterPage and ApplyPage (a first sign-in's profile; `/register` and `/apply` redirect to `/login`) | Guests only (`GuestOnly`) |
+| `/`, `/login`, `/welcome/student`, `/welcome/mentor` | LoginPage (the home page; signed-in users go to their dashboard); RegisterPage and ApplyPage (a first sign-in's profile; `/register` and `/apply` redirect to `/login`) | Guests only (`GuestOnly`) |
 | `/pending`, `/notifications` | PendingPage, NotificationsPage | Any logged-in user, verified or not |
 | `/student/profile` | StudentProfilePage | Students, verified or not (so a rejected student can fix their profile) |
 | `/mentor/profile` | MentorProfileEditPage | Mentors, verified or not |

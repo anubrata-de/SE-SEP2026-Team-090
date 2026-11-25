@@ -61,8 +61,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 
 | Route | Page | Role |
 |---|---|---|
-| `/` | Landing page | Anyone |
-| `/login` | Sign in with Google (with the demo role switcher in mock mode and with the dev sign-in). There's no separate sign-up | Guest |
+| `/`, `/login` | The home page: sign in with Google (with the demo role switcher in mock mode and with the dev sign-in). There's no separate sign-up | Guest |
 | `/welcome/student`, `/welcome/mentor` | A first sign-in's profile for its role; the name comes from Google. Saving it creates the account | Guest, straight after a first sign-in |
 | `/pending` | Waiting for verification, or rejected with a reason and Resubmit | Student, mentor |
 | `/student`, `/mentors`, `/mentors/:id`, `/student/requests`, `/student/profile` | Dashboard, search and suggestions, mentor profile with request form, my requests, profile | Student |
