@@ -53,8 +53,8 @@ class MentorCard(TagGroups):
     current_role: str
     organisation: str
     modes_offered: ModesOffered
-    capacity: int
-    places_used: int
+    # Whether the mentor can take a request (OPEN, FULL or NOT_ACCEPTING). Students never see how many
+    # places a mentor has or has used; the mentor sees that on /me/mentor-profile.
     availability: Availability
     # Only for the calling student; null for mentors, admins, or when there's no link.
     relationship: MentorRelationship | None

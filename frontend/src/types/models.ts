@@ -144,8 +144,7 @@ export interface MentorCard extends TagGroups {
   current_role: string;
   organisation: string;
   modes_offered: ModesOffered;
-  capacity: number;
-  places_used: number;
+  /** Whether the mentor can take a request. Students never see place counts. */
   availability: Availability;
   /** Only for the calling student; null for admins or when there is no link. */
   relationship: MentorRelationship | null;
