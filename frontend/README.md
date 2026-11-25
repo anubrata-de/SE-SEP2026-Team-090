@@ -85,17 +85,22 @@ page ──► src/api/index.ts ──► VITE_USE_MOCKS !== "false" ? src/mocks
 - `tests/mocks/api.test.ts` covers the acceptance scenarios in DESIGN.md, including concurrent proposals and confirmations.
 - [src/mocks/README.md](src/mocks/README.md) documents the mock in full: every function, the rules and error codes, the scheduled jobs, saved data and the sample data.
 
-### Switching to the real backend (Sprint 1)
+### Running against the real backend
 
-Run the backend (see [backend/README.md](../backend/README.md)), then create `frontend/.env`:
+The app calls the real backend by default. Run the backend first (see [backend/README.md](../backend/README.md), including "Mock data" to start with the demo people), then create `frontend/.env.local`:
 
 ```bash
-FRONTEND_PORT=5173                              # the backend's CORS_ORIGINS must be http://localhost:5173
 VITE_USE_MOCKS=false
 VITE_API_BASE_URL=http://localhost:8000/api/v1  # the backend's PORT, on localhost (not 127.0.0.1)
+VITE_DEV_SIGN_IN=true                           # sign in without Google (the backend's DEV_FAKE_GOOGLE)
 ```
 
-Use the backend's full URL. The dev server has no proxy, so a relative `/api/v1` reaches Vite, which answers with `index.html`, and the app then treats that page as a logged-in user. If `FRONTEND_PORT` is taken, Vite stops rather than moving to a port that CORS refuses. Requests are sent with cookies (`credentials: 'include'`). See `.env.example` for every option, and set `VITE_USE_MOCKS=true` again before building the mock-mode zip.
+- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`.
+- **What isn't built yet.** The backend doesn't have mentorships, sessions, messages, feedback, safety or insights yet (backend phases 4 to 6). Their lists show as empty, and their pages say the part isn't on the backend yet. `src/api/pending.ts` lists these calls; delete each one as its phase lands.
+- **Mock mode.** `VITE_USE_MOCKS=true` runs the in-browser mock instead, with no backend. Use it for the mock-mode build.
+- **Times.** Every date and time is shown in IST (`src/utils/format.ts`), whatever the viewer's time zone. The API itself sends UTC.
+
+If `FRONTEND_PORT` is taken, Vite stops rather than moving to a port the backend's CORS refuses. Requests are sent with cookies (`credentials: 'include'`).
 
 ## Project layout
 

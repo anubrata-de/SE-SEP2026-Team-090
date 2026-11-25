@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleAlert } from 'lucide-react';
-import { USE_MOCKS } from '@/api';
+import { DEV_SIGN_IN, USE_MOCKS } from '@/api';
 import { Alert } from '@/components/ui/alert';
 import { cn } from '@/utils/cn';
 import { MockGoogleButton } from '@/pages/auth/components/MockGoogleButton';
@@ -16,7 +16,7 @@ export interface GoogleSignInButtonProps {
 
 /** "Sign in with Google". In mock mode, a stand-in that opens a demo account chooser. */
 export function GoogleSignInButton(props: GoogleSignInButtonProps) {
-  return USE_MOCKS ? <MockGoogleButton {...props} /> : <GoogleIdentityButton {...props} />;
+  return USE_MOCKS || DEV_SIGN_IN ? <MockGoogleButton {...props} /> : <GoogleIdentityButton {...props} />;
 }
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
