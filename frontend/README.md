@@ -1,20 +1,35 @@
-# Mentor Connect: frontend (Milestone 2)
+# Mentor Connect: frontend
 
-The frontend for Team 090's Student Mentoring & Career Support Platform. Every page is connected with working navigation, and all data comes from a **mock API that enforces the same rules the backend will** (PRODUCT.md §3 and §4). No backend is needed to run it.
+The React frontend for Team 090's Student Mentoring & Career Support Platform. It talks to the FastAPI backend in [backend/](../backend/README.md), or, with one setting, runs entirely in the browser on a mock API that enforces the same rules (PRODUCT.md §3 and §4).
 
 **Stack (D-14):** React 18, TypeScript (strict), Vite, React Router 7, TanStack Query, Tailwind CSS, [shadcn/ui](https://ui.shadcn.com) components on Radix primitives, [lucide-react](https://lucide.dev) icons and Sonner toasts.
 
-## Run it
+## Setup
 
-You need **Node.js 20.19 or newer** (tested on Node 24) and npm 10 or newer.
+**Prerequisites:** Node.js 20.19 or newer (tested on Node 24) and npm 10 or newer. For the real-backend modes, the backend running locally ([backend/README.md, Setup](../backend/README.md#setup)).
+
+**1. Install.**
 
 ```bash
 cd frontend
 npm install
-npm run dev
 ```
 
-Open http://localhost:5173. **Mock mode is on by default**, so you can log in straight away.
+**2. Choose a mode** in `frontend/.env.local`. Copy `.env.example`, which lists every option; `.env.local` is gitignored.
+
+| Mode | `frontend/.env.local` | Needs |
+|---|---|---|
+| Real backend, dev sign-in (the usual one for development) | `VITE_USE_MOCKS=false`<br>`VITE_API_BASE_URL=http://localhost:8000/api/v1`<br>`VITE_DEV_SIGN_IN=true` | The backend on port 8000 with `DEV_FAKE_GOOGLE=true` |
+| Real backend, real Google sign-in | `VITE_USE_MOCKS=false`<br>`VITE_API_BASE_URL=http://localhost:8000/api/v1`<br>`VITE_GOOGLE_CLIENT_ID=<the client ID>` | The backend with the same `GOOGLE_CLIENT_ID` |
+| Mock only, no backend | `VITE_USE_MOCKS=true` | Nothing else |
+
+**3. Run.**
+
+```bash
+npm run dev    # http://localhost:5173
+```
+
+Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in page (dev sign-in and mock mode), or with "Sign in with Google". Use `localhost`, not `127.0.0.1`, so the backend's session cookie is sent.
 
 | Command | What it does |
 |---|---|

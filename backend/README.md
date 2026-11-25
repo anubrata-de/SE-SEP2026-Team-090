@@ -4,9 +4,26 @@ FastAPI backend. Every route is versioned under `/api/v1`. Everyone signs in wit
 
 What's built so far and what comes next, phase by phase: [plan.md](plan.md).
 
-## Run it
+## Setup
 
-Needs Python 3.11 or later and PostgreSQL 15 or later.
+Needs Python 3.11 or later. PostgreSQL 15 or later is needed for real data and for the tests, but not for the mock-data mode.
+
+**Quickest start, no PostgreSQL: mock-data mode.** The API answers from the demo data (the same people as the frontend's mock) instead of a database:
+
+```bash
+cd frontend && npm install && npm run export:mock-data   # writes backend/mock_data/ (gitignored)
+cd ../backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env
+# In .env set USE_MOCK_DATA=true and ADMIN_EMAILS=mentoring.admin@study.iitm.ac.in
+# (DEV_FAKE_GOOGLE=true is already set, so the frontend's dev sign-in works).
+python -m app                                            # http://localhost:8000
+```
+
+Changes last until the backend restarts; see [Mock data](#mock-data). For real data, set up PostgreSQL as below.
+
+**With PostgreSQL:**
 
 **1. Start PostgreSQL and create the databases (once).** On macOS with Homebrew:
 
