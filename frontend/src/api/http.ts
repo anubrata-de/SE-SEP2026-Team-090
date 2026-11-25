@@ -1,5 +1,5 @@
-import type { Api } from './contract';
-import { ApiError, type ErrorCode } from './errors';
+import type { Api } from '@/api/contract';
+import { ApiError, type ErrorCode } from '@/api/errors';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 

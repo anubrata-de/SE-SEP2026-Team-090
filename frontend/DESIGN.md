@@ -82,7 +82,7 @@ These come from PRODUCT.md §3 and §4. If a screen can't show one of these, the
 
 ## Colour key
 
-Every status, stat and marker uses one of five tones, so a colour means the same thing on every page. The tones live in `src/lib/tone.ts` and each status's tone in `src/lib/labels.ts`.
+Every status, stat and marker uses one of five tones, so a colour means the same thing on every page. The tones live in `src/constants/tone.ts` and each status's tone in `src/constants/labels.ts`.
 
 | Tone | Means | Examples |
 |---|---|---|
@@ -96,7 +96,7 @@ Rules:
 
 - **Colour is never the only signal.** Badges carry their label, stat cards carry a word ("On track", "Watch", "Needs attention"), and calendar markers have a legend and full text for screen readers.
 - **A card that stands for one record** (request, mentorship, session) gets a 4px left edge in its tone.
-- **Stat cards get a tone only when the number is judged**: a limit reached, a reply due, or an admin metric against the thresholds in `src/lib/health.ts`. Plain counts stay uncoloured.
+- **Stat cards get a tone only when the number is judged**: a limit reached, a reply due, or an admin metric against the thresholds in `src/utils/health.ts`. Plain counts stay uncoloured.
 - **Dots and edges use the `-mark` shades** (`success-mark`, `warning-mark`), which keep at least 3:1 contrast on white. Text uses the darker `success` and `warning` tokens.
 
 ## Mock API layer

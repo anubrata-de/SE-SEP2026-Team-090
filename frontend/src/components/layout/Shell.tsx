@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { Menu } from 'lucide-react';
-import { useMe } from '@/auth/AuthProvider';
-import { homePath } from '@/auth/guards';
+import { useMe } from '@/context/AuthProvider';
+import { homePath } from '@/routes/guards';
 import { Logo } from '@/components/Logo';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -10,12 +10,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/utils';
-import { DemoFooter } from './DemoFooter';
-import { NotificationBell } from './NotificationBell';
-import { UserMenu } from './UserMenu';
-import { navFor, type NavItem } from './nav';
-import { useNavBadges } from './useNavBadges';
+import { cn } from '@/utils/cn';
+import { DemoFooter } from '@/components/layout/DemoFooter';
+import { NotificationBell } from '@/components/layout/NotificationBell';
+import { UserMenu } from '@/components/layout/UserMenu';
+import { navFor, type NavItem } from '@/components/layout/nav';
+import { useNavBadges } from '@/components/layout/useNavBadges';
 
 function SkipLink() {
   return (

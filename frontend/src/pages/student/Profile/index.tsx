@@ -1,0 +1,115 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Save } from 'lucide-react';
+import { api } from '@/api';
+import { Field } from '@/components/Field';
+import { PageHeader } from '@/components/PageHeader';
+import { QueryView, Spinner } from '@/components/QueryState';
+import { TagPicker } from '@/components/TagPicker';
+import { AccountCard } from '@/components/AccountCard';
+import { VerificationBanner } from '@/components/VerificationBanner';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { LEVEL_LABEL } from '@/constants/labels';
+import { useAction } from '@/cachingClient/query';
+import { useTitle } from '@/hooks/useTitle';
+import { STUDENT_LEVELS, type StudentLevel, type StudentProfile, type Tag } from '@/types';
+
+const YEARS = Array.from({ length: 6 }, (_, i) => String(new Date().getFullYear() - 1 + i));
+
+function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) {
+  const [level, setLevel] = useState<StudentLevel>(profile.level);
+  const [graduation, setGraduation] = useState(profile.expected_graduation);
+  const [summary, setSummary] = useState(profile.summary);
+  const [tagIds, setTagIds] = useState<number[]>([...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id));
+  useEffect(() => {
+    setLevel(profile.level);
+    setGraduation(profile.expected_graduation);
+    setSummary(profile.summary);
+  }, [profile]);
+
+  const save = useAction(
+    () => api.updateStudentProfile({ level, expected_graduation: graduation, summary, tag_ids: tagIds }),
+    { success: 'Profile saved' },
+  );
+  const ofType = (type: Tag['type']) => tags.filter((t) => t.type === type);
+  const idsOfType = (type: Tag['type']) => tagIds.filter((id) => tags.find((t) => t.id === id)?.type === type);
+  const setType = (type: Tag['type']) => (ids: number[]) => setTagIds([...tagIds.filter((id) => tags.find((t) => t.id === id)?.type !== type), ...ids]);
+  const years = YEARS.includes(graduation) ? YEARS : [graduation, ...YEARS];
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate();
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Mentoring needs</CardTitle>
+        <CardDescription>Suggested mentors are matched on these. Pick from the lists so “ML” and “Machine learning” count as the same thing.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="flex flex-col gap-6">
+          <div className="grid gap-6 md:grid-cols-2">
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-semibold">Level</legend>
+              <RadioGroup value={level} onValueChange={(v) => setLevel(v as StudentLevel)} className="flex flex-wrap gap-x-6 gap-y-2">
+                {STUDENT_LEVELS.map((l) => (
+                  <Label key={l} htmlFor={`lvl-${l}`} className="flex items-center gap-2.5 text-[15px] font-medium">
+                    <RadioGroupItem id={`lvl-${l}`} value={l} />
+                    {LEVEL_LABEL[l].replace(' level', '')}
+                  </Label>
+                ))}
+              </RadioGroup>
+            </fieldset>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="graduation">Expected graduation</Label>
+              <Select value={graduation} onValueChange={setGraduation}>
+                <SelectTrigger id="graduation">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {years.map((y) => (
+                    <SelectItem key={y} value={y}>
+                      {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <Field id="summary" label="Your situation" optional hint="A sentence or two. Mentors see this when you send a request.">
+            <Textarea rows={3} maxLength={600} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="e.g. Final-year Degree student deciding between a master's and a data role." />
+          </Field>
+          <TagPicker legend="Decisions you're facing" hint="Pathways" tags={ofType('PATHWAY')} value={idsOfType('PATHWAY')} onChange={setType('PATHWAY')} />
+          <TagPicker legend="Interests" hint="Domains" tags={ofType('DOMAIN')} value={idsOfType('DOMAIN')} onChange={setType('DOMAIN')} />
+          <TagPicker legend="Skills" tags={ofType('SKILL')} value={idsOfType('SKILL')} onChange={setType('SKILL')} />
+          <Button type="submit" size="lg" className="w-fit" disabled={save.isPending}>
+            {save.isPending ? <Spinner /> : <Save />}
+            Save profile
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function StudentProfilePage() {
+  useTitle('Your profile');
+  const profile = useQuery({ queryKey: ['student-profile'], queryFn: () => api.getStudentProfile() });
+  const tags = useQuery({ queryKey: ['tags'], queryFn: () => api.listTags() });
+  return (
+    <>
+      <PageHeader title="Your profile" description="What you're deciding, and what you're interested in." />
+      <VerificationBanner />
+      <QueryView query={profile}>
+        {(p) => <QueryView query={tags}>{(t) => <NeedsForm profile={p} tags={t} />}</QueryView>}
+      </QueryView>
+      <AccountCard />
+    </>
+  );
+}

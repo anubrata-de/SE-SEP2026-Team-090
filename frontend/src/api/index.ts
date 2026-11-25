@@ -1,6 +1,6 @@
 import { mockApi } from '@/mocks';
-import type { Api } from './contract';
-import { httpApi } from './http';
+import type { Api } from '@/api/contract';
+import { httpApi } from '@/api/http';
 
 /** Mock mode is on unless VITE_USE_MOCKS is exactly "false" (M2 default). */
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
@@ -94,5 +94,5 @@ export type {
   SignupRequired,
   RegisterInput,
   MentorApplicationInput,
-} from './contract';
-export { ApiError, isApiError, errorMessage, type ErrorCode } from './errors';
+} from '@/api/contract';
+export { ApiError, isApiError, errorMessage, type ErrorCode } from '@/api/errors';

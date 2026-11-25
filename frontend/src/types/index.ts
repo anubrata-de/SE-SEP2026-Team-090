@@ -1,2 +1,2 @@
-export * from './status';
-export * from './models';
+export * from '@/types/status';
+export * from '@/types/models';
