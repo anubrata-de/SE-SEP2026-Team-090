@@ -160,7 +160,7 @@ def test_a_students_view_of_a_mentor(world: World, monkeypatch: pytest.MonkeyPat
     full = student.get(f"{MENTORS}/{meera}").json()["request_eligibility"]
     assert (full["code"], full["message"]) == (
         "MENTOR_FULL",
-        "Meera is full right now: 2 of 2 places taken. Try a suggested mentor, or check back later.",
+        "Meera is full right now. Try a suggested mentor, or check back later.",
     )
 
     meera_client.patch("/api/v1/me/mentor-profile/availability", json={"accepting_requests": False})

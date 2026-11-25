@@ -156,7 +156,7 @@ def check_eligibility(
     if state == Availability.FULL:
         return no(
             "MENTOR_FULL",
-            f"{name} is full right now: {places_used} of {profile.capacity} places taken. "
+            f"{name} is full right now. "
             "Try a suggested mentor, or check back later.",
         )
     return Eligibility(allowed=True)

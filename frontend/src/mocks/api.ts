@@ -214,7 +214,7 @@ function eligibility(d: Db, student: UserRow, mentorId: number): Eligibility {
   const avail = availability(d, profile);
   if (avail === 'NOT_ACCEPTING') return no('NOT_ACCEPTING', `${name} isn't accepting requests right now.`);
   if (avail === 'FULL') {
-    return no('MENTOR_FULL', `${name} is full right now: ${placesUsed(d, mentorId)} of ${profile.capacity} places taken. Try a suggested mentor, or check back later.`);
+    return no('MENTOR_FULL', `${name} is full right now. Try a suggested mentor, or check back later.`);
   }
   return ok;
 }
