@@ -15,7 +15,7 @@ backend/
 ├── ARCHITECTURE.md       This file
 ├── README.md             Running it, the endpoint list, Google setup, the production checklist
 ├── plan.md               The phases: what's built, what's next, and the decisions to confirm
-├── pyproject.toml        pytest settings
+├── pyproject.toml        Dependencies ([project], the same pins as requirements*.txt) and pytest settings
 ├── requirements.txt      Runtime dependencies (pinned)
 ├── requirements-dev.txt  Adds pytest and httpx for tests
 ├── app/                  The application (below)
