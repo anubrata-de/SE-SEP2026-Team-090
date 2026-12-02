@@ -67,7 +67,7 @@ export function MessageThread({ mentorship, viewerId }: { mentorship: Mentorship
                     <p
                       className={cn(
                         'whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed',
-                        mine ? 'rounded-tr-md bg-primary text-primary-foreground' : 'rounded-tl-md bg-muted text-foreground',
+                        mine ? 'rounded-tr-md bg-primary text-primary-foreground shadow-neu-xs' : 'rounded-tl-md bg-background text-foreground shadow-neu-xs',
                       )}
                     >
                       {m.body}
@@ -86,7 +86,7 @@ export function MessageThread({ mentorship, viewerId }: { mentorship: Mentorship
       <form onSubmit={submit} className="flex flex-col gap-2 border-t px-5 py-4 sm:px-6">
         <Label htmlFor="message">Write a message</Label>
         {reason ? (
-          <p className="rounded-lg bg-muted px-4 py-3 text-[15px] text-subtle">{reason}</p>
+          <p className="rounded-2xl px-4 py-3 shadow-neu-inset-sm text-[15px] text-subtle">{reason}</p>
         ) : (
           <>
             <Textarea

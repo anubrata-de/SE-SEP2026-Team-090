@@ -15,7 +15,7 @@ export function MentorshipRow({ mentorship, viewerId }: { mentorship: Mentorship
     <Link
       to={`/mentorships/${mentorship.id}`}
       className={cn(
-        'flex items-center gap-3 rounded-xl border bg-card px-5 py-4 transition-colors hover:border-primary-border hover:bg-primary-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'flex items-center gap-3 rounded-3xl bg-card px-6 py-5 shadow-neu transition-shadow hover:shadow-neu-md active:shadow-neu-inset-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         toneEdge(statusTone({ kind: 'mentorship', status: mentorship.status })),
       )}
     >

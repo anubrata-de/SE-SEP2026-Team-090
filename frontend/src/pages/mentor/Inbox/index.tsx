@@ -207,7 +207,7 @@ export function MentorInboxPage() {
             ) : (
               <p className="text-[15px] text-muted-foreground">No sessions waiting for you to confirm.</p>
             )}
-            <div className="flex items-center justify-between rounded-lg bg-background px-4 py-3">
+            <div className="flex items-center justify-between rounded-2xl px-4 py-3 shadow-neu-inset-sm">
               <span className="flex items-center gap-2 text-[15px]">
                 <Star className="size-4 text-warning" aria-hidden="true" /> Average rating
               </span>

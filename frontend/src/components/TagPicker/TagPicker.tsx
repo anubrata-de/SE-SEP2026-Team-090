@@ -33,10 +33,10 @@ export function TagPicker({ legend, hint, tags, value, onChange }: TagPickerProp
               aria-pressed={on}
               onClick={() => toggle(tag.id)}
               className={cn(
-                'inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                'inline-flex h-10 items-center gap-1.5 rounded-full bg-background px-4 text-[15px] transition-[color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 on
-                  ? 'border-primary bg-primary font-semibold text-primary-foreground hover:bg-primary-hover'
-                  : 'border-input bg-card font-medium text-foreground hover:bg-muted',
+                  ? 'font-semibold text-primary shadow-neu-inset-xs'
+                  : 'font-medium text-foreground shadow-neu-xs hover:text-primary',
               )}
             >
               {on && <Check className="size-4" aria-hidden="true" />}

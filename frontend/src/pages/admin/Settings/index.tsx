@@ -114,7 +114,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
           </Card>
         ))}
       </div>
-      <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-4 shadow-md">
+      <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-card px-6 py-4 shadow-neu-md">
         <span className="text-[15px] text-muted-foreground">
           {changed.length ? `${changed.length} unsaved change${changed.length === 1 ? '' : 's'}` : 'No unsaved changes'}
         </span>

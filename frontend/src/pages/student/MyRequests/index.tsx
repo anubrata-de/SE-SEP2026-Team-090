@@ -123,7 +123,7 @@ function RequestItem({ request }: { request: MentoringRequest }) {
             <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
             Your request
           </summary>
-          <div className="mt-3 flex flex-col gap-2 rounded-lg bg-background p-4 leading-relaxed">
+          <div className="mt-3 flex flex-col gap-2 rounded-2xl p-4 shadow-neu-inset-sm leading-relaxed">
             <p>
               <span className="font-semibold">Question: </span>
               {request.question}

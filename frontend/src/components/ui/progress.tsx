@@ -12,7 +12,7 @@ const Progress = React.forwardRef<
       ref={ref}
       value={value}
       max={max}
-      className={cn('relative h-2.5 w-full overflow-hidden rounded-full bg-muted', className)}
+      className={cn('relative h-3 w-full overflow-hidden rounded-full bg-background shadow-neu-inset-xs', className)}
       {...props}
     >
       <ProgressPrimitive.Indicator

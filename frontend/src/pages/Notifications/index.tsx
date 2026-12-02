@@ -77,8 +77,8 @@ export function NotificationsPage() {
                     <>
                       <span
                         className={cn(
-                          'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                          n.read_at ? 'bg-muted text-muted-foreground' : 'bg-primary-soft text-primary',
+                          'flex size-10 shrink-0 items-center justify-center rounded-full bg-background',
+                          n.read_at ? 'text-muted-foreground shadow-neu-inset-xs' : 'text-primary shadow-neu-xs',
                         )}
                       >
                         <Icon className="size-5" aria-hidden="true" />

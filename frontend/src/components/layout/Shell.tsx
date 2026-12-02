@@ -34,8 +34,10 @@ function MobileNav({ items, badges, inverted }: { items: NavItem[]; badges: Reco
       <DropdownMenuTrigger
         aria-label="Open menu"
         className={cn(
-          'flex size-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden',
-          inverted ? 'border-subtle text-primary-foreground' : 'bg-card text-subtle',
+          'flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:hidden',
+          inverted
+            ? 'border border-subtle text-primary-foreground focus-visible:ring-offset-ink'
+            : 'bg-background text-foreground shadow-neu-sm active:shadow-neu-inset-xs',
         )}
       >
         <Menu className="size-5" aria-hidden="true" />
@@ -70,14 +72,14 @@ function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Rec
             end={item.end}
             className={({ isActive }) =>
               cn(
-                'inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[15px] transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 inverted
                   ? isActive
                     ? 'bg-primary-foreground font-semibold text-ink'
                     : 'font-medium text-ink-muted hover:bg-subtle hover:text-primary-foreground'
                   : isActive
-                    ? 'bg-primary-soft font-semibold text-primary-hover'
-                    : 'font-medium text-subtle hover:bg-muted hover:text-foreground',
+                    ? 'font-semibold text-primary shadow-neu-inset-sm'
+                    : 'font-medium text-foreground hover:text-primary',
               )
             }
           >
@@ -85,7 +87,7 @@ function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Rec
             {count ? (
               <span
                 className={cn(
-                  'rounded-full px-2 py-0.5 text-xs font-bold',
+                  'flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold',
                   inverted ? 'bg-primary-tint text-ink' : 'bg-primary text-primary-foreground',
                 )}
               >
@@ -99,7 +101,10 @@ function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Rec
   );
 }
 
-/** Header, main area and footer for every logged-in page. Admins get the dark header. */
+/**
+ * Header, main area and footer for every logged-in page: a raised bar floating on the page.
+ * Admins get the dark bar.
+ */
 export function Shell() {
   const user = useMe();
   const items = navFor(user);
@@ -108,20 +113,27 @@ export function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       <SkipLink />
-      <header className={cn('sticky top-0 z-40 border-b', admin ? 'border-ink bg-ink text-primary-foreground' : 'bg-card')}>
-        <div className="container flex min-h-16 items-center gap-3 py-2 lg:gap-8">
-          <MobileNav items={items} badges={badges} inverted={admin} />
-          <Link
-            to={homePath(user)}
-            className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <header className="sticky top-0 z-40 bg-background pb-2 pt-4 sm:pt-6">
+        <div className="container">
+          <div
+            className={cn(
+              'flex min-h-16 items-center gap-3 rounded-3xl px-4 py-2 shadow-neu-md sm:px-5 lg:gap-8',
+              admin ? 'bg-ink text-primary-foreground' : 'bg-background',
+            )}
           >
-            <Logo inverted={admin} />
-            {admin && <Badge className="rounded-md bg-primary-tint text-ink">Admin</Badge>}
-          </Link>
-          <DesktopNav items={items} badges={badges} inverted={admin} />
-          <div className="ml-auto flex items-center gap-3">
-            <NotificationBell inverted={admin} />
-            <UserMenu inverted={admin} />
+            <MobileNav items={items} badges={badges} inverted={admin} />
+            <Link
+              to={homePath(user)}
+              className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Logo inverted={admin} />
+              {admin && <Badge className="rounded-md bg-primary-tint text-ink shadow-none">Admin</Badge>}
+            </Link>
+            <DesktopNav items={items} badges={badges} inverted={admin} />
+            <div className="ml-auto flex items-center gap-3">
+              <NotificationBell inverted={admin} />
+              <UserMenu inverted={admin} />
+            </div>
           </div>
         </div>
       </header>

@@ -17,7 +17,7 @@ import { cn } from '@/utils/cn';
 function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <li className="flex gap-3 text-base leading-relaxed">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary-hover">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-sm font-bold text-primary shadow-neu-xs">
         {n}
       </span>
       <span>{children}</span>
@@ -41,7 +41,7 @@ export function PendingPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6">
-      <Card className="flex flex-col gap-5 rounded-2xl p-6 sm:p-10">
+      <Card className="flex flex-col gap-5 rounded-[32px] shadow-neu-xl p-6 sm:p-10">
         <span
           className={cn(
             'flex size-14 items-center justify-center rounded-2xl',
@@ -70,7 +70,7 @@ export function PendingPage() {
             </div>
           </Alert>
         )}
-        <dl className="grid grid-cols-2 gap-4 rounded-xl bg-background p-5">
+        <dl className="grid grid-cols-2 gap-4 rounded-2xl p-5 shadow-neu-inset-sm">
           <div className="flex flex-col gap-1">
             <dt className="text-sm text-muted-foreground">Account type</dt>
             <dd className="font-semibold">{ROLE_LABEL[user.role]}</dd>
@@ -100,7 +100,7 @@ export function PendingPage() {
         )}
       </Card>
 
-      <Card className="flex flex-col gap-4 rounded-2xl p-6 sm:px-10 sm:py-8">
+      <Card className="flex flex-col gap-4 rounded-[32px] shadow-neu-xl p-6 sm:px-10 sm:py-8">
         <h2 className="text-xl font-bold">{rejected ? 'How to fix it' : 'While you wait'}</h2>
         <ol className="flex flex-col gap-3.5">
           {rejected ? (
