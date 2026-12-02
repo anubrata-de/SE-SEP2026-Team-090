@@ -39,7 +39,7 @@ export function ApplyPage() {
 
   return (
     <AuthLayout>
-      <Card className="flex w-full max-w-[560px] flex-col gap-6 rounded-2xl p-6 sm:p-10">
+      <Card className="flex w-full max-w-[560px] flex-col gap-6 rounded-[32px] shadow-neu-xl p-6 sm:p-10">
         <div className="flex flex-col gap-1.5">
           <h2 className="text-[28px] font-bold">Welcome, {signup.name.split(' ')[0]}</h2>
           <p className="text-[15px] text-muted-foreground">

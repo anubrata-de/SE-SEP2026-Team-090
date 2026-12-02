@@ -16,15 +16,15 @@ export function NotificationBell({ inverted }: { inverted?: boolean }) {
       to="/notifications"
       aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
       className={cn(
-        'relative flex size-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        'relative flex size-11 items-center justify-center rounded-full transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         inverted
-          ? 'border-subtle bg-transparent text-primary-foreground hover:bg-subtle'
-          : 'border-border bg-card text-subtle hover:bg-muted',
+          ? 'border border-subtle bg-transparent text-primary-foreground hover:bg-subtle focus-visible:ring-offset-ink'
+          : 'bg-background text-foreground shadow-neu-sm hover:text-primary active:shadow-neu-inset-xs',
       )}
     >
       <Bell className="size-5" aria-hidden="true" />
       {unread > 0 && (
-        <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground">
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground">
           {unread > 9 ? '9+' : unread}
         </span>
       )}

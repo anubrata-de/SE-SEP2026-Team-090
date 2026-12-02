@@ -30,7 +30,7 @@ function MentorshipControls({ mentorshipId, open }: { mentorshipId: number; open
   if (!view.data) return <Skeleton className="h-12 w-full" />;
   const status = view.data.mentorship_status;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 shadow-neu-inset-sm">
       <span className="flex flex-wrap items-center gap-2 text-sm">
         <HeartHandshake className="size-4 text-muted-foreground" aria-hidden="true" />
         Mentorship #{mentorshipId}

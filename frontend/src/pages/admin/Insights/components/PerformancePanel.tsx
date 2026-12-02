@@ -102,8 +102,8 @@ function BandFilter({
             aria-pressed={active}
             onClick={() => onChange(band)}
             className={cn(
-              'inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              active ? (tone ? cn(TONE[tone].soft, TONE[tone].text, 'border-transparent font-semibold') : 'border-primary bg-primary text-primary-foreground') : 'bg-card hover:bg-muted',
+              'inline-flex h-9 items-center gap-2 rounded-full bg-background px-3.5 text-sm font-medium transition-[color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              active ? cn('font-semibold shadow-neu-inset-xs', tone ? TONE[tone].text : 'text-primary') : 'shadow-neu-xs hover:text-primary',
             )}
           >
             {tone && <ToneDot tone={tone} />}
@@ -147,14 +147,14 @@ function Section<T extends { band: PerformanceBand }>({
         label={`Filter ${noun} by band`}
       />
       {filtered.length ? (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-2xl shadow-neu-inset-sm">
           <Table>
             <TableHeader>{head}</TableHeader>
             <TableBody>{visible.map(row)}</TableBody>
           </Table>
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed px-4 py-3 text-[15px] text-muted-foreground">No {noun} in this band for the period.</p>
+        <p className="rounded-2xl px-4 py-3 shadow-neu-inset-sm text-[15px] text-muted-foreground">No {noun} in this band for the period.</p>
       )}
       {filtered.length > VISIBLE_ROWS && (
         <Button variant="link" size="sm" className="w-fit" onClick={() => setShowAll((v) => !v)}>

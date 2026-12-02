@@ -4,16 +4,17 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/utils/cn';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  // Soft UI: pills raised off the page that press in while held.
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-[15px] font-semibold transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-        outline: 'border border-input bg-card text-foreground hover:bg-muted',
-        'outline-primary': 'border border-primary bg-card text-primary hover:bg-primary-soft',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-primary-border',
-        ghost: 'text-subtle hover:bg-muted hover:text-foreground',
+        default: 'bg-primary text-primary-foreground shadow-neu hover:bg-primary-hover active:shadow-neu-inset-xs',
+        destructive: 'bg-destructive text-destructive-foreground shadow-neu hover:bg-destructive/90 active:shadow-neu-inset-xs',
+        outline: 'bg-background text-foreground shadow-neu-sm hover:text-primary active:shadow-neu-inset-xs',
+        'outline-primary': 'bg-background text-primary shadow-neu-sm hover:text-primary-hover active:shadow-neu-inset-xs',
+        secondary: 'bg-secondary text-secondary-foreground shadow-neu-sm hover:text-primary active:shadow-neu-inset-xs',
+        ghost: 'text-subtle hover:text-foreground hover:shadow-neu-inset-xs',
         link: 'h-auto px-0 text-primary underline-offset-4 hover:text-primary-hover hover:underline',
       },
       size: {

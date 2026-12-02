@@ -121,8 +121,8 @@ export function FindMentorsPage() {
                       aria-pressed={on}
                       onClick={() => update({ pathway: on ? undefined : t.id })}
                       className={cn(
-                        'h-10 rounded-full border px-4 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                        on ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-input bg-card font-medium hover:bg-muted',
+                        'h-10 rounded-full bg-background px-4 text-[15px] transition-[color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                        on ? 'font-semibold text-primary shadow-neu-inset-xs' : 'font-medium shadow-neu-xs hover:text-primary',
                       )}
                     >
                       {t.name}

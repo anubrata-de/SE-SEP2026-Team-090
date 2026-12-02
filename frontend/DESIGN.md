@@ -95,9 +95,26 @@ Every status, stat and marker uses one of five tones, so a colour means the same
 Rules:
 
 - **Colour is never the only signal.** Badges carry their label, stat cards carry a word ("On track", "Watch", "Needs attention"), and calendar markers have a legend and full text for screen readers.
-- **A card that stands for one record** (request, mentorship, session) gets a 4px left edge in its tone.
+- **A card that stands for one record** (request, mentorship, session) gets a 4px bar in its tone on its left side (`toneEdge()`).
 - **Stat cards get a tone only when the number is judged**: a limit reached, a reply due, or an admin metric against the thresholds in `src/utils/health.ts`. Plain counts stay uncoloured.
-- **Dots and edges use the `-mark` shades** (`success-mark`, `warning-mark`), which keep at least 3:1 contrast on white. Text uses the darker `success` and `warning` tokens.
+- **Dots and edge bars use the `-mark` shades** (`success-mark`, `warning-mark`), which keep at least 3:1 contrast on the page colour (#E4E9F1). Text uses the darker `success` and `warning` tokens.
+
+## Soft UI
+
+The app uses the soft-UI (neumorphic) look from the "Mentor Connect — Neumorphic UI" canvas. The page and every surface share one colour, #E4E9F1, and depth comes from two shadows: a dark one below-right (#C3CBD8) and a light one above-left (white). The shadow utilities live in `tailwind.config.ts`.
+
+| Use | Utility | Examples |
+|---|---|---|
+| Raised off the page | `shadow-neu-xs` to `shadow-neu-xl` | Status pills, buttons, avatars, cards, the header bar, the log-in card |
+| Pressed into the page | `shadow-neu-inset-xs` to `shadow-neu-inset` | Fields, tag chips, wells inside cards, tab tracks, the active nav item, progress tracks |
+| Dialogs | `shadow-neu-modal` | Dialogs over the dimmed backdrop |
+
+Rules:
+
+- **Depth, not lines.** Separate things with a raised or pressed shadow, not a border or a tinted fill. Thin dividers inside one card are fine.
+- **Pressed in means chosen.** A toggle chip, tab or nav item is raised when off and pressed in, with accent text, when on. Buttons press in while held.
+- **Tints are kept for messages that must stand out:** success, warning and error alerts.
+- **Text keeps its contrast** on #E4E9F1: body #141B24, secondary #56606B (5.3:1) and the accent #3347C6 (6:1).
 
 ## Mock API layer
 

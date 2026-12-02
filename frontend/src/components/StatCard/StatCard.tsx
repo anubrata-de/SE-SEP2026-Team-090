@@ -23,7 +23,7 @@ export function StatCard({ label, value, suffix, icon: Icon, footer, tone, toneL
       <span className="flex items-center gap-2 text-sm text-muted-foreground">
         {Icon &&
           (tone ? (
-            <span className={cn('flex size-6 items-center justify-center rounded-md', TONE[tone].soft, TONE[tone].text)}>
+            <span className={cn('flex size-7 items-center justify-center rounded-full bg-background shadow-neu-xs', TONE[tone].text)}>
               <Icon className="size-3.5" aria-hidden="true" />
             </span>
           ) : (

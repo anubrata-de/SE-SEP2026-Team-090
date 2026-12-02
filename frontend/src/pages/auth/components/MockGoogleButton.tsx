@@ -79,7 +79,7 @@ export function MockGoogleButton({ onCredential, text = 'continue_with', busy }:
               <button
                 type="button"
                 onClick={() => choose({ email: account.email, name: account.name })}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-shadow hover:shadow-neu-inset-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <PersonAvatar name={account.name} size="sm" />
                 <span className="min-w-0 flex-1">

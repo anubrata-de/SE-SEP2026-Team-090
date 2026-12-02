@@ -41,7 +41,7 @@ export function CapacityPanel({ className }: { className?: string }) {
               </span>
               <div className="flex gap-1.5" role="img" aria-label={`${used} of ${p.capacity} places used`}>
                 {Array.from({ length: Math.max(p.capacity, used) }, (_, i) => (
-                  <span key={i} className={cn('h-2.5 flex-1 rounded-full', i < used ? (full ? 'bg-warning' : 'bg-primary') : 'bg-muted')} />
+                  <span key={i} className={cn('h-3 flex-1 rounded-full', i < used ? (full ? 'bg-warning' : 'bg-primary') : 'bg-background shadow-neu-inset-xs')} />
                 ))}
               </div>
               <span className="text-sm text-muted-foreground">Active and paused mentorships both count.</span>

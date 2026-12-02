@@ -20,7 +20,7 @@ function FeedbackForm({ session }: { session: Session }) {
   const give = useAction(() => api.giveFeedback(session.id, { rating: rating ?? 0, comment }), { success: 'Thanks for the feedback' });
   return (
     <form
-      className="flex flex-col gap-3 rounded-lg bg-background p-4"
+      className="flex flex-col gap-3 rounded-2xl p-4 shadow-neu-inset-sm"
       onSubmit={(e) => {
         e.preventDefault();
         if (rating) give.mutate();
@@ -38,8 +38,8 @@ function FeedbackForm({ session }: { session: Session }) {
               aria-label={`${n} out of 5`}
               onClick={() => setRating(n)}
               className={cn(
-                'flex size-11 items-center justify-center rounded-lg border text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                rating !== null && n <= rating ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-card hover:bg-muted',
+                'flex size-11 items-center justify-center rounded-full text-[15px] font-semibold transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                rating !== null && n <= rating ? 'bg-primary text-primary-foreground shadow-neu-xs' : 'bg-background shadow-neu-xs hover:text-primary',
               )}
             >
               {n}
@@ -72,7 +72,7 @@ function SharedNotes({ session, editable }: { session: Session; editable: boolea
   const save = useAction(() => api.updateSession(session.id, { shared_notes: notes }), { success: 'Notes saved' });
   if (!editable && !session.shared_notes) return null;
   return (
-    <details className="group rounded-lg border px-4 py-3" open={Boolean(session.shared_notes) && !editable}>
+    <details className="group rounded-2xl px-4 py-3 shadow-neu-inset-sm" open={Boolean(session.shared_notes) && !editable}>
       <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-primary">
         <NotebookPen className="size-4" aria-hidden="true" />
         Shared notes {session.shared_notes ? '' : '(empty)'}
@@ -115,7 +115,7 @@ export function SessionItem({ session, mentorship, viewerId }: { session: Sessio
   const tone = session.status === 'PROPOSED' && !mine ? 'warning' : statusTone({ kind: 'session', status: session.status });
 
   return (
-    <Card className={cn('flex flex-col gap-3 px-5 py-4', toneEdge(tone), faded && 'bg-background')}>
+    <Card className={cn('flex flex-col gap-3 px-5 py-4', toneEdge(tone), faded && 'shadow-neu')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <StatusBadge kind="session" status={session.status} label={label} tone={tone} />
         <span className="text-sm text-muted-foreground">{session.duration_min} min</span>

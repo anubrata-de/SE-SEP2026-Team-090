@@ -142,6 +142,8 @@ The layout follows the npcyf-react feature-module pattern, and imports always us
 
 Styling is Tailwind utilities and shadcn/ui only. The one stylesheet, `src/index.css`, holds the Tailwind directives and the shadcn theme tokens. Colours follow one key, set out in [DESIGN.md](DESIGN.md#colour-key) and `src/constants/tone.ts`.
 
+The look is soft UI (neumorphism): the page and every surface share one colour, and depth comes from paired shadows set up in `tailwind.config.ts`. Use `shadow-neu-*` for something raised off the page (cards, buttons, status pills) and `shadow-neu-inset-*` for something pressed into it (fields, wells, the active tab or nav item), rather than borders or tinted backgrounds. See [DESIGN.md](DESIGN.md#soft-ui).
+
 ## Design source
 
 The visual design comes from the team's **Claude Design** canvas "Mentor Connect UI": log in, waiting for verification, student dashboard, find a mentor, mentor profile and request form, my requests, mentor request inbox, mentorship, admin insights and admin verification. The other pages (landing, sign-up, mentor application, profiles, mentor dashboard, notifications, and the remaining admin pages) were built in the same visual language. Record this split in the M2 report, as DESIGN.md asks.

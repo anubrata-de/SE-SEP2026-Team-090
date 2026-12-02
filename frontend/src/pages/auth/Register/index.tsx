@@ -34,7 +34,7 @@ export function RegisterPage() {
 
   return (
     <AuthLayout>
-      <Card className="flex w-full max-w-[480px] flex-col gap-6 rounded-2xl p-6 sm:p-10">
+      <Card className="flex w-full max-w-[480px] flex-col gap-6 rounded-[32px] shadow-neu-xl p-6 sm:p-10">
         <div className="flex flex-col gap-1.5">
           <h2 className="text-[28px] font-bold">Welcome, {signup.name.split(' ')[0]}</h2>
           <p className="text-[15px] text-muted-foreground">
@@ -109,7 +109,7 @@ function StudentSignupForm({ signup }: { signup: SignupRequired }) {
               <Label
                 key={level}
                 htmlFor={`level-${level}`}
-                className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border bg-card px-3 font-medium has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary-soft"
+                className="flex h-12 cursor-pointer items-center gap-2.5 rounded-2xl bg-background px-3.5 font-medium shadow-neu-xs transition-shadow has-[[data-state=checked]]:text-primary has-[[data-state=checked]]:shadow-neu-inset-xs"
               >
                 <RadioGroupItem id={`level-${level}`} value={level} />
                 {LEVEL_LABEL[level].replace(' level', '')}

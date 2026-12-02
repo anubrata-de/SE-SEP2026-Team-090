@@ -11,7 +11,7 @@ function Frame({ icon: Icon, title, body }: { icon: typeof Compass; title: strin
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 text-center">
       <Logo />
-      <span className="flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+      <span className="flex size-14 items-center justify-center rounded-2xl bg-background text-primary shadow-neu">
         <Icon className="size-7" aria-hidden="true" />
       </span>
       <div className="flex max-w-md flex-col gap-2">

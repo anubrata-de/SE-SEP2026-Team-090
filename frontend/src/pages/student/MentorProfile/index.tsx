@@ -239,7 +239,7 @@ export function MentorProfilePage() {
                 </div>
               </div>
 
-              <dl className="grid grid-cols-1 gap-4 rounded-xl bg-background p-5 sm:grid-cols-3">
+              <dl className="grid grid-cols-1 gap-4 rounded-2xl p-5 shadow-neu-inset-sm sm:grid-cols-3">
                 <div className="flex flex-col gap-1">
                   <dt className="text-sm text-muted-foreground">Places</dt>
                   <dd>
@@ -296,7 +296,7 @@ export function MentorProfilePage() {
                 <h2 className="text-lg font-bold">Offers</h2>
                 <p className="text-base text-subtle">{MODES_OFFERED_LABEL[mentor.modes_offered]}</p>
               </section>
-              <p className="flex items-start gap-2.5 rounded-xl bg-primary-soft px-4 py-3 text-[15px] text-primary-hover">
+              <p className="flex items-start gap-2.5 rounded-2xl px-4 py-3 text-[15px] text-primary-hover shadow-neu-inset-sm">
                 <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 Contact details stay private on both sides. You'll talk through the mentorship thread and session links.
               </p>

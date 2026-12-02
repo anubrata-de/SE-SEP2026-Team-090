@@ -47,7 +47,7 @@ export function MentorCard({ mentor, suggestion }: { mentor: MentorCardData | Me
   const first = mentor.name.split(' ')[0];
   const canAsk = mentor.availability === 'OPEN' && !mentor.relationship;
   return (
-    <Card className={cn('flex h-full flex-col gap-3.5 p-5', suggestion && 'border-primary-border')}>
+    <Card className={cn('flex h-full flex-col gap-3.5 p-6', suggestion && 'shadow-neu-xl')}>
       <div className="flex items-center gap-3">
         <PersonAvatar name={mentor.name} size="lg" />
         <div className="flex min-w-0 flex-col">
@@ -63,7 +63,7 @@ export function MentorCard({ mentor, suggestion }: { mentor: MentorCardData | Me
         </div>
       </div>
       {suggestion && reasons.length > 0 ? (
-        <div className="flex flex-col gap-1.5 rounded-lg bg-background px-3.5 py-3">
+        <div className="flex flex-col gap-1.5 rounded-2xl px-4 py-3 shadow-neu-inset-sm">
           <span className="flex items-center gap-1.5 text-[13px] font-semibold text-primary-hover">
             <Sparkles className="size-3.5" aria-hidden="true" />
             Why we suggested {first}

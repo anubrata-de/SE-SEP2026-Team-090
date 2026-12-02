@@ -32,7 +32,7 @@ export function ErrorState({ error, onRetry, className }: { error: unknown; onRe
   return (
     <div
       role="alert"
-      className={cn('flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-10 text-center', className)}
+      className={cn('flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 shadow-neu-lg text-center', className)}
     >
       <CircleAlert className="size-8 text-destructive" aria-hidden="true" />
       <div className="flex flex-col gap-1">

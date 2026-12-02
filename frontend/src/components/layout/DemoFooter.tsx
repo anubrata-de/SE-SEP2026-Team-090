@@ -13,7 +13,7 @@ export function DemoFooter({ className }: { className?: string }) {
   const navigate = useNavigate();
   if (!USE_MOCKS) return null;
   return (
-    <footer className={cn('border-t bg-card', className)}>
+    <footer className={cn('bg-background', className)}>
       <div className="container flex flex-wrap items-center justify-between gap-3 py-4 text-sm text-muted-foreground">
         <p className="flex items-center gap-2">
           <Database className="size-4" aria-hidden="true" />

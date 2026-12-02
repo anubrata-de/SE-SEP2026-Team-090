@@ -16,7 +16,7 @@ function Node({ icon, last, children }: { icon: ReactNode; last?: boolean; child
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
       {!last && <span aria-hidden="true" className="absolute left-5 top-11 h-[calc(100%-2.75rem)] w-px bg-border" />}
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background text-subtle">{icon}</span>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-background text-subtle shadow-neu-sm">{icon}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">{children}</div>
     </li>
   );

@@ -20,7 +20,7 @@ frontend/
 ├── package.json          Scripts: dev, build (type-check, then bundle), preview, typecheck, test
 ├── package-lock.json
 ├── postcss.config.js     Tailwind and Autoprefixer
-├── tailwind.config.ts    The theme: colours from the shadcn tokens in src/index.css, IBM Plex Sans
+├── tailwind.config.ts    The theme: colours from the shadcn tokens in src/index.css, the soft-UI shadows, IBM Plex Sans
 ├── tsconfig.json         Strict TypeScript, with the @/ alias for src/
 ├── vite.config.ts        Dev server on FRONTEND_PORT (fails if it's taken), the @/ alias, Vitest
 ├── public/

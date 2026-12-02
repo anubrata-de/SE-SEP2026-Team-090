@@ -143,7 +143,7 @@ function SessionsPanel({ m, viewerId, otherName }: { m: Mentorship; viewerId: nu
       </div>
       {blocked && m.status === 'ACTIVE' && <p className="-mt-2 text-sm text-muted-foreground">{blocked}</p>}
       {m.mode === 'ONE_OFF' && (
-        <p className="flex items-start gap-2 rounded-lg bg-primary-soft px-4 py-3 text-sm text-primary-hover">
+        <p className="flex items-start gap-2 rounded-2xl px-4 py-3 text-sm text-primary-hover shadow-neu-inset-sm">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           One-off call: one agreed session. A declined or withdrawn proposal doesn't use it up; a confirmed session does, even if it's later
           cancelled or missed.

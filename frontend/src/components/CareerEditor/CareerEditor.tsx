@@ -167,7 +167,7 @@ export function CareerEditor({
       <legend className="mb-1 text-sm font-semibold">{legend}</legend>
       <p className="text-sm text-muted-foreground">{hint}</p>
       {value.length ? (
-        <ol className="flex flex-col divide-y rounded-lg border">
+        <ol className="flex flex-col divide-y rounded-2xl shadow-neu-inset-sm">
           {value.map((entry, i) => {
             const Icon = entry.kind === 'WORK' ? Briefcase : GraduationCap;
             return (
@@ -194,7 +194,7 @@ export function CareerEditor({
           })}
         </ol>
       ) : (
-        <p className="rounded-lg border border-dashed px-4 py-3 text-[15px] text-muted-foreground">No steps yet. Add what you do now.</p>
+        <p className="rounded-2xl px-4 py-3 shadow-neu-inset-sm text-[15px] text-muted-foreground">No steps yet. Add what you do now.</p>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" onClick={() => setEditing(-1)} disabled={full} className="w-fit">

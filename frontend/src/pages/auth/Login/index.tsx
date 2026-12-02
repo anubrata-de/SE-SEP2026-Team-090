@@ -37,7 +37,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <Card className="flex w-full max-w-[440px] flex-col gap-6 rounded-2xl p-6 sm:p-10">
+      <Card className="flex w-full max-w-[440px] flex-col gap-6 rounded-[32px] shadow-neu-xl p-6 sm:p-10">
         <div className="flex flex-col gap-1.5">
           <h2 className="text-[28px] font-bold">Log in</h2>
           <p className="text-[15px] text-muted-foreground">Use your IITM Google account.</p>
@@ -59,7 +59,7 @@ export function LoginPage() {
         </div>
 
         {(USE_MOCKS || DEV_SIGN_IN) && (
-          <div className="flex flex-col gap-3 border-t pt-5">
+          <div className="flex flex-col gap-3 rounded-2xl p-5 shadow-neu-inset-sm">
             <p className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">Demo: continue as</p>
             <div className="grid grid-cols-3 gap-2">
               {primary.map((account) => {

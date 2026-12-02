@@ -199,8 +199,8 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
                         onKeyDown={(e) => onKeyDown(e, day)}
                         className={cn(
                           'flex h-11 w-full flex-col items-center justify-center gap-1 rounded-lg text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          isSelected ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-muted',
-                          !isSelected && isToday && 'font-bold text-primary ring-1 ring-inset ring-primary-border',
+                          isSelected ? 'bg-primary font-semibold text-primary-foreground shadow-neu-xs' : 'hover:shadow-neu-inset-xs',
+                          !isSelected && isToday && 'font-bold text-primary shadow-neu-inset-xs',
                           !isSelected && !inMonth(day) && 'text-muted-foreground/60',
                         )}
                       >
@@ -239,7 +239,7 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
                   <Link
                     to={`/mentorships/${mentorship.id}`}
                     className={cn(
-                      'flex flex-col gap-0.5 rounded-lg border border-l-4 px-3 py-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'relative flex flex-col gap-0.5 rounded-2xl bg-background py-2.5 pl-5 pr-4 shadow-neu-xs transition-shadow before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-r-full hover:shadow-neu-sm active:shadow-neu-inset-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       TONE[tone].edge,
                     )}
                   >

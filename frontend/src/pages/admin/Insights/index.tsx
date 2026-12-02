@@ -172,7 +172,7 @@ export function AdminInsightsPage() {
             <QueryView query={load} loading={<LoadingBlock rows={1} />}>
               {(data) => (
                 <>
-                  <div className="overflow-hidden rounded-lg border">
+                  <div className="overflow-hidden rounded-2xl shadow-neu-inset-sm">
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -239,7 +239,7 @@ export function AdminInsightsPage() {
             <QueryView query={demand} loading={<LoadingBlock rows={1} />}>
               {(rows) =>
                 rows.length ? (
-                  <ul className="flex flex-col divide-y rounded-lg border">
+                  <ul className="flex flex-col divide-y rounded-2xl shadow-neu-inset-sm">
                     {rows.map((r) => (
                       <li key={r.tag.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                         <span className="flex items-center gap-2 font-medium">
