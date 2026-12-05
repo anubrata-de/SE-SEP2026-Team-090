@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { errorMessage, type SignupRequired } from '@/api';
 import { useAuth } from '@/context/AuthProvider';
-import { homePath } from '@/routes/guards';
 
 /** Router state that carries a started Google sign-up to /register or /apply. */
 export interface SignupState {
@@ -20,10 +19,11 @@ export function signupFromState(state: unknown, role: SignupRequired['role']): S
 }
 
 /**
- * Handles a Google credential: an existing account goes home (or back to `from`),
- * a new one goes to the sign-up form its email structure maps to.
+ * Handles a Google credential: an existing account is signed in, and GuestOnly then moves it on
+ * (back to the page that asked for a login, or home); a new one goes to the sign-up form its
+ * email structure maps to.
  */
-export function useGoogleSignIn({ from }: { from?: string } = {}) {
+export function useGoogleSignIn() {
   const { signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,6 @@ export function useGoogleSignIn({ from }: { from?: string } = {}) {
         if (result.status === 'LOGGED_IN') {
           const { user } = result;
           toast.success(`Welcome back, ${user.role === 'ADMIN' ? user.name : user.name.split(' ')[0]}`);
-          navigate(from && from !== '/login' ? from : homePath(user), { replace: true });
         } else {
           navigate(SIGNUP_PATH[result.role], { state: { signup: result } satisfies SignupState });
         }
@@ -48,7 +47,7 @@ export function useGoogleSignIn({ from }: { from?: string } = {}) {
         setBusy(false);
       }
     },
-    [signInWithGoogle, navigate, from],
+    [signInWithGoogle, navigate],
   );
 
   return { signIn, busy, error };

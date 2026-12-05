@@ -58,7 +58,10 @@ export function inDays(iso: string): string {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms <= 0) return 'now';
   const hours = ms / 3_600_000;
-  if (hours < 24) return `in ${Math.max(1, Math.round(hours))} hour${Math.round(hours) === 1 ? '' : 's'}`;
+  if (hours < 24) {
+    const shown = Math.max(1, Math.round(hours));
+    return `in ${shown} hour${shown === 1 ? '' : 's'}`;
+  }
   const days = Math.ceil(ms / DAY_MS);
   return days === 1 ? 'tomorrow' : `in ${days} days`;
 }

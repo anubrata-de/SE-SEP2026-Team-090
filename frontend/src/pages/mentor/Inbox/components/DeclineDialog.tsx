@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
 import { Spinner } from '@/components/QueryState';
@@ -38,6 +38,16 @@ export function DeclineDialog({
   const [note, setNote] = useState('');
   const [referred, setReferred] = useState(NONE);
   const [error, setError] = useState<string | null>(null);
+  // The dialog stays mounted while closed, so start each opening afresh. Otherwise "Refer"
+  // keeps the reason from the first render ("No time right now"), and a mentor picked in a
+  // cancelled referral would be sent with a later plain decline.
+  useEffect(() => {
+    if (!open) return;
+    setReason(refer ? 'OUTSIDE_EXPERIENCE' : 'NO_TIME');
+    setNote('');
+    setReferred(NONE);
+    setError(null);
+  }, [open, refer]);
   const mentors = useQuery({
     queryKey: ['mentors', { referral: request.decision.id }],
     queryFn: () => api.listMentors({ pathway: request.decision.id, sort: 'free', page_size: 50 }),

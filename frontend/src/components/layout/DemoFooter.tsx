@@ -1,15 +1,15 @@
 import { useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { Database, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { USE_MOCKS } from '@/api';
+import { useAuth } from '@/context/AuthProvider';
 import { resetDb } from '@/mocks';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { cn } from '@/utils/cn';
 
 /** Mock-mode notice with a reset, so testers can replay the demo from a clean seed. */
 export function DemoFooter({ className }: { className?: string }) {
-  const client = useQueryClient();
+  const { setUser } = useAuth();
   const navigate = useNavigate();
   if (!USE_MOCKS) return null;
   return (
@@ -27,8 +27,9 @@ export function DemoFooter({ className }: { className?: string }) {
           confirmLabel="Reset data"
           onConfirm={() => {
             resetDb();
-            client.clear();
-            client.setQueryData(['me'], null);
+            // Logs out the way AuthProvider does. client.clear() would also drop the 'me' query that
+            // AuthProvider watches, leaving the old user on screen with every request failing.
+            setUser(null);
             toast.success('Demo data reset');
             navigate('/login');
           }}

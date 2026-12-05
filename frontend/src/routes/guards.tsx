@@ -36,7 +36,13 @@ export function RequireAuth({ roles, verified = true }: RequireAuthProps) {
 
 export function GuestOnly() {
   const { user, isLoading } = useAuth();
+  const location = useLocation();
   if (isLoading) return <FullPageSpinner />;
-  if (user) return <Navigate to={homePath(user)} replace />;
+  if (user) {
+    // Back to the page RequireAuth sent them from, or home. This redirect is what moves a user on
+    // after signing in: navigating any earlier would reach RequireAuth before the user is in context.
+    const from = (location.state as { from?: string } | null)?.from;
+    return <Navigate to={from ?? homePath(user)} replace />;
+  }
   return <Outlet />;
 }
