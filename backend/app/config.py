@@ -34,7 +34,8 @@ class Settings(BaseSettings):
     session_https_only: bool = False
 
     google_client_id: str = ""
-    # Local development only: "dev:<email>[:<name>]" counts as a verified Google account.
+    # Local development only: "dev:<email>[:<name>]" counts as a verified Google account. With
+    # GOOGLE_CLIENT_ID set too, real Google sign-in keeps working alongside it.
     dev_fake_google: bool = False
     signup_token_ttl_seconds: int = 10 * 60
 

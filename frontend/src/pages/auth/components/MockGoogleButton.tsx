@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { DEV_SIGN_IN } from '@/api';
 import { DEMO_ACCOUNTS, mockGoogleCredential, type MockGoogleAccount } from '@/mocks';
@@ -28,8 +28,14 @@ const LABEL = {
   continue_with: 'Continue with Google',
 } as const;
 
+export interface MockGoogleButtonProps extends GoogleSignInButtonProps {
+  /** Replaces "Sign in with Google" and Google's logo, for when Google's real button is on the page too. */
+  label?: string;
+  icon?: ReactNode;
+}
+
 /** Mock mode: a pretend Google account chooser. The mock API applies the same IITM email rules as the backend. */
-export function MockGoogleButton({ onCredential, text = 'continue_with', busy }: GoogleSignInButtonProps) {
+export function MockGoogleButton({ onCredential, text = 'continue_with', busy, label, icon }: MockGoogleButtonProps) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -60,8 +66,8 @@ export function MockGoogleButton({ onCredential, text = 'continue_with', busy }:
     >
       <DialogTrigger asChild>
         <Button type="button" variant="outline" size="lg" disabled={busy} className="w-full bg-card">
-          {busy ? <Spinner /> : <GoogleLogo />}
-          {LABEL[text]}
+          {busy ? <Spinner /> : (icon ?? <GoogleLogo />)}
+          {label ?? LABEL[text]}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
