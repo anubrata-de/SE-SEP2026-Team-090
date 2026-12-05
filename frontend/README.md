@@ -21,6 +21,7 @@ npm install
 |---|---|---|
 | Real backend, dev sign-in (the usual one for development) | `VITE_USE_MOCKS=false`<br>`VITE_API_BASE_URL=http://localhost:8000/api/v1`<br>`VITE_DEV_SIGN_IN=true` | The backend on port 8000 with `DEV_FAKE_GOOGLE=true` |
 | Real backend, real Google sign-in | `VITE_USE_MOCKS=false`<br>`VITE_API_BASE_URL=http://localhost:8000/api/v1`<br>`VITE_GOOGLE_CLIENT_ID=<the client ID>` | The backend with the same `GOOGLE_CLIENT_ID` |
+| Real backend, real Google and dev sign-in together (one real account, made-up ones for the other roles) | `VITE_USE_MOCKS=false`<br>`VITE_API_BASE_URL=http://localhost:8000/api/v1`<br>`VITE_DEV_SIGN_IN=true`<br>`VITE_GOOGLE_CLIENT_ID=<the client ID>` | The backend with `DEV_FAKE_GOOGLE=true` and the same `GOOGLE_CLIENT_ID` |
 | Mock only, no backend | `VITE_USE_MOCKS=true` | Nothing else |
 
 **3. Run.**
@@ -110,7 +111,7 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1  # the backend's PORT, on localho
 VITE_DEV_SIGN_IN=true                           # sign in without Google (the backend's DEV_FAKE_GOOGLE)
 ```
 
-- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`.
+- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`. With both set, the page shows Google's button and a "Dev sign-in, without Google" button that opens the chooser.
 - **What isn't built yet.** The backend doesn't have mentorships, sessions, messages, feedback, safety or insights yet (backend phases 4 to 6). Their lists show as empty, and their pages say the part isn't on the backend yet. `src/api/pending.ts` lists these calls; delete each one as its phase lands.
 - **Mock mode.** `VITE_USE_MOCKS=true` runs the in-browser mock instead, with no backend. Use it for the mock-mode build.
 - **Times.** Every date and time is shown in IST (`src/utils/format.ts`), whatever the viewer's time zone. The API itself sends UTC.

@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -7,6 +8,7 @@ from sqlalchemy import select
 from app.factory import create_app
 from app.modules.accounts.constants import AccountStatus
 from app.modules.accounts.models import User
+from app.modules.auth import google as google_module
 from tests.helpers import (
     ADMIN_EMAIL,
     AVATAR,
@@ -235,3 +237,49 @@ def test_dev_fake_google_signs_in_without_google(google: FakeGoogle) -> None:
 
         refused = client.post("/api/v1/auth/google", json={"credential": "dev:asha@gmail.com"})
         assert refused.status_code == 403
+
+
+def test_dev_sign_in_and_real_google_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With DEV_FAKE_GOOGLE and a client ID, "dev:" skips Google and every other credential goes to Google."""
+    sent_to_google: list[str] = []
+
+    def google_checks(credential: str, _transport: object, audience: str, **_: object) -> dict[str, object]:
+        sent_to_google.append(credential)
+        if credential != "real-id-token" or audience != "client":
+            raise ValueError("Wrong number of segments in token")
+        return {"sub": "google-123", "email": STUDENT_EMAIL, "email_verified": True, "hd": "ds.study.iitm.ac.in", "name": "Asha Rao"}
+
+    monkeypatch.setattr(google_module.id_token, "verify_oauth2_token", google_checks)
+    app = create_app(make_settings(google_client_id="client", dev_fake_google=True))
+    with TestClient(app) as client:
+        made_up = client.post("/api/v1/auth/google", json={"credential": f"dev:{MENTOR_EMAIL}:Ravi Kumar"})
+        assert made_up.status_code == 200
+        assert made_up.json()["role"] == "MENTOR"
+        assert sent_to_google == []
+
+        real = client.post("/api/v1/auth/google", json={"credential": "real-id-token"})
+        assert real.status_code == 200
+        assert real.json()["role"] == "STUDENT"
+        assert real.json()["email"] == STUDENT_EMAIL
+
+        forged = client.post("/api/v1/auth/google", json={"credential": "not-a-token"})
+        assert forged.status_code == 401
+        assert forged.json()["message"] == "Google sign-in failed. Please try again."
+        assert sent_to_google == ["real-id-token", "not-a-token"]
+
+
+def test_dev_sign_in_cannot_take_over_an_account_made_with_google(monkeypatch: pytest.MonkeyPatch) -> None:
+    def google_checks(credential: str, _transport: object, _audience: str, **_: object) -> dict[str, object]:
+        return {"sub": "google-123", "email": STUDENT_EMAIL, "email_verified": True, "hd": "ds.study.iitm.ac.in"}
+
+    monkeypatch.setattr(google_module.id_token, "verify_oauth2_token", google_checks)
+    app = create_app(make_settings(google_client_id="client", dev_fake_google=True))
+    with TestClient(app) as client:
+        started = client.post("/api/v1/auth/google", json={"credential": "real-id-token"})
+        registered = client.post("/api/v1/auth/register", json={"google_signup_token": started.json()["signup_token"], **STUDENT_FORM})
+        assert registered.status_code == 201
+        client.post("/api/v1/auth/logout")
+
+        impostor = client.post("/api/v1/auth/google", json={"credential": f"dev:{STUDENT_EMAIL}"})
+        assert impostor.status_code == 409
+        assert impostor.json()["code"] == "EMAIL_TAKEN"

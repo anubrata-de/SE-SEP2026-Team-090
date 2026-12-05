@@ -224,15 +224,15 @@ In `frontend/.env`, also set `VITE_USE_MOCKS=false`.
 
 Use `localhost` for both the frontend and the backend, not `127.0.0.1`, so the browser treats them as the same site and sends the cookie.
 
-The frontend's login and sign-up pages still use email and password. They need the Google button before they can talk to this backend.
-
 ## Google Cloud setup
 
 1. In Google Cloud Console, create a project and set up the OAuth consent screen: External, scopes `openid`, `email` and `profile` only.
 2. Create an OAuth client ID of type **Web application**. Under authorised JavaScript origins, add `http://localhost:5173`, `http://localhost` and the deployed frontend URL. You don't need a redirect URI or a client secret.
-3. Put the client ID in `GOOGLE_CLIENT_ID` here and in `VITE_GOOGLE_CLIENT_ID` in the frontend. It isn't a secret. Then set `DEV_FAKE_GOOGLE=false`.
+3. Put the client ID in `GOOGLE_CLIENT_ID` here and in `VITE_GOOGLE_CLIENT_ID` in the frontend. It isn't a secret. Then set `DEV_FAKE_GOOGLE=false`, or keep it `true` locally to use both (below).
 4. While the app's publishing status is "Testing", only listed test users can sign in.
 5. On the first real student sign-in, check the `hd` claim and adjust `ALLOWED_GOOGLE_DOMAINS` if needed.
+
+**Real Google and the dev sign-in together (local development).** With `DEV_FAKE_GOOGLE=true` and `GOOGLE_CLIENT_ID` set, the backend takes both: a `dev:<email>` credential signs in without Google, and anything else is checked with Google as usual. In the frontend, set `VITE_DEV_SIGN_IN=true` and `VITE_GOOGLE_CLIENT_ID`; the login page then shows Google's button and a "Dev sign-in, without Google" button. Sign in with your real IITM account through Google, and play the other roles with made-up addresses through the dev sign-in. An address belongs to whichever sign-in created its account, and the other one is refused with `EMAIL_TAKEN`. So the dev sign-in can't get into an account made through Google, and an address you try out with the dev sign-in can't later be used with Google (reset the database to free it). Production still refuses `DEV_FAKE_GOOGLE`.
 
 ## Production checklist
 

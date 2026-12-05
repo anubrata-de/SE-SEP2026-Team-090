@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, FlaskConical } from 'lucide-react';
 import { DEV_SIGN_IN, USE_MOCKS } from '@/api';
 import { Alert } from '@/components/ui/alert';
 import { cn } from '@/utils/cn';
@@ -14,12 +14,24 @@ export interface GoogleSignInButtonProps {
   busy?: boolean;
 }
 
-/** "Sign in with Google". In mock mode, a stand-in that opens a demo account chooser. */
+const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
+
+/**
+ * "Sign in with Google". In mock mode, and with the dev sign-in, a stand-in that opens an account
+ * chooser. With the dev sign-in and a client ID, both: Google's button for a real IITM account,
+ * and the chooser for made-up ones.
+ */
 export function GoogleSignInButton(props: GoogleSignInButtonProps) {
-  return USE_MOCKS || DEV_SIGN_IN ? <MockGoogleButton {...props} /> : <GoogleIdentityButton {...props} />;
+  if (USE_MOCKS || (DEV_SIGN_IN && !CLIENT_ID)) return <MockGoogleButton {...props} />;
+  if (!DEV_SIGN_IN) return <GoogleIdentityButton {...props} />;
+  return (
+    <div className="flex flex-col gap-2">
+      <GoogleIdentityButton {...props} />
+      <MockGoogleButton {...props} label="Dev sign-in, without Google" icon={<FlaskConical />} />
+    </div>
+  );
 }
 
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
 const SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 
 let scriptLoading: Promise<void> | null = null;
