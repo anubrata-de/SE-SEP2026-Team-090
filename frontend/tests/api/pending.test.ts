@@ -13,6 +13,9 @@ describe('calls the backend has not built yet', () => {
 
   it('answers dashboard reads with empty results', async () => {
     expect(await api.listMentorships()).toEqual([]);
+    expect(await api.listMessages(1)).toEqual([]);
+    expect(await api.listSessions(1)).toEqual([]);
+    expect(await api.listReports()).toEqual([]);
     expect(await api.getFeedbackSummary()).toEqual({ count: 0, average: null, min_count: 3 });
   });
 
