@@ -37,6 +37,9 @@ class MeOut(Model):
     can_resubmit: bool
     avatar_url: str | None
     created_at: datetime
+    # The profile has a pathway and a domain, so the account is in the admin's verification queue.
+    # Always true for admins. Set by accounts.service.me_out.
+    profile_complete: bool = False
 
 
 class PersonSummary(Model):

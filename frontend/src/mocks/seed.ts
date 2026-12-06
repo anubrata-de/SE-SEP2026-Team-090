@@ -472,11 +472,13 @@ export function createSeed(): Db {
   addMentor({
     name: 'Kabir Shah', year: 2025, role: 'Data analyst', org: 'Retail company', verification: 'PENDING', createdDaysAgo: 2,
     experience: 'Analyst in retail. Offering one-off calls about first jobs.', modes: 'ONE_OFF', capacity: 2,
+    tags: ['Job', 'Analytics', 'SQL'],
   });
   addMentor({
     name: 'Riya Thomas', year: 2024, role: 'MS student', org: 'University in Ireland', verification: 'PENDING', createdDaysAgo: 1,
-    experience: 'Studying for an MS abroad.', capacity: 2,
+    experience: 'Studying for an MS abroad.', capacity: 2, tags: ['Higher studies', 'AI research'],
   });
+  // Just applied: no pathway or domain yet, so not in the verification queue.
   addMentor({
     name: 'Harsh Mehta', year: 2023, role: 'Backend engineer', org: 'SaaS company', verification: 'PENDING', createdDaysAgo: 0.4,
     experience: 'Backend engineering.', capacity: 1,
@@ -530,14 +532,19 @@ export function createSeed(): Db {
   const isha = addStudent({ name: 'Isha Verma', graduation: '2027', tags: ['Job', 'Finance', 'Quantitative finance'] });
   const om = addStudent({ name: 'Om Pandey', graduation: '2026', tags: ['Job', 'Software engineering'] });
   const yash = addStudent({ name: 'Yash Mishra', account: 'SUSPENDED', graduation: '2027', tags: ['Job', 'Analytics'] });
-  addStudent({ name: 'Neha Bose', email: NEHA_EMAIL, verification: 'PENDING', createdDaysAgo: 3, graduation: '2026', level: 'DEGREE' });
+  addStudent({
+    name: 'Neha Bose', email: NEHA_EMAIL, verification: 'PENDING', createdDaysAgo: 3, graduation: '2026', level: 'DEGREE',
+    tags: ['Higher studies', 'Data science', 'Statistics'],
+  });
+  // Signed up but hasn't chosen a pathway or domain yet, so not in the verification queue.
   addStudent({ name: 'Karan Malhotra', verification: 'PENDING', createdDaysAgo: 2, graduation: '2027', level: 'DEGREE' });
   addStudent({
     name: 'Diya Reddy', verification: 'REJECTED', createdDaysAgo: 5, graduation: '2026', level: 'DIPLOMA',
-    rejection: 'The roll number and level you gave do not match an enrolled student',
+    rejection: 'The roll number and level you gave do not match an enrolled student', tags: ['Job', 'Analytics'],
   });
 
-  // Generated students: 12 more waiting for verification, the rest verified.
+  // Generated students: 12 more waiting for verification, the rest verified. Ten of the 12 have filled in a
+  // pathway and a domain, so they're in the queue; the tags are fixed so the random sequence stays the same.
   const studentDomains = ['Data science', 'Software engineering', 'Analytics', 'Finance', 'Product management', 'Quantitative finance', 'AI research'];
   const generatedStudents: number[] = [];
   for (let i = 0; i < 51; i += 1) {
@@ -548,7 +555,7 @@ export function createSeed(): Db {
       createdDaysAgo: pending ? rand() * 3 : 30 + rand() * 120,
       level: pick(['DEGREE', 'DEGREE', 'DEGREE', 'DIPLOMA', 'FOUNDATION'] as const),
       tags: pending
-        ? []
+        ? i < 10 ? [...TAGS.PATHWAY.slice(i % 4, i % 4 + 1), ...studentDomains.slice(i % 7, i % 7 + 1)] : []
         : [...sample(TAGS.PATHWAY, 1 + Math.floor(rand() * 2)), ...sample(studentDomains, 1 + Math.floor(rand() * 2)), ...sample(TAGS.SKILL, 2 + Math.floor(rand() * 2))],
     });
     if (!pending) generatedStudents.push(id);

@@ -78,7 +78,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 | Route | Page | Role |
 |---|---|---|
 | `/`, `/login` | The home page: sign in with Google (with the demo role switcher in mock mode and with the dev sign-in). There's no separate sign-up | Guest |
-| `/welcome/student`, `/welcome/mentor` | A first sign-in's profile for its role; the name comes from Google. Saving it creates the account | Guest, straight after a first sign-in |
+| `/welcome/student`, `/welcome/mentor` | A first sign-in's profile for its role; the name comes from Google. Saving it creates the account and opens the full profile | Guest, straight after a first sign-in |
 | `/pending` | Waiting for verification, or rejected with a reason and Resubmit | Student, mentor |
 | `/student`, `/mentors`, `/mentors/:id`, `/student/requests`, `/student/profile` | Dashboard, search and suggestions, mentor profile with request form, my requests, profile | Student |
 | `/mentor`, `/mentor/requests`, `/mentor/profile` | Dashboard, request inbox, profile with capacity | Mentor |
@@ -86,7 +86,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 | `/notifications` | Notifications | Any logged-in user |
 | `/admin`, `/admin/verification`, `/admin/users`, `/admin/reports`, `/admin/tags`, `/admin/settings`, `/admin/audit-log` | Insights, verification queue, users, safety reports, tags, rule settings, audit log | Admin |
 
-Unverified students and mentors can only reach the pending, profile and notification pages. Each role's pages load on demand.
+Unverified students and mentors can only reach the pending, profile and notification pages. A new account goes to its profile first: once that has at least one pathway and one domain, saving it sends the account to the admin's verification queue and opens `/pending`. Each role's pages load on demand.
 
 ## How data flows
 

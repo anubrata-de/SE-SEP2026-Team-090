@@ -22,7 +22,7 @@ from app.modules.accounts.constants import (
     VerificationStatus,
 )
 from app.modules.accounts.models import User
-from app.modules.accounts.schemas import MentorApplicationIn, PersonSummary, StudentSignupIn, VerificationQueueItem
+from app.modules.accounts.schemas import MentorApplicationIn, MeOut, PersonSummary, StudentSignupIn, VerificationQueueItem
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
 from app.modules.mentorships import service as mentorships
@@ -30,7 +30,7 @@ from app.modules.notifications import service as notifications
 from app.modules.notifications.constants import NotificationType
 from app.modules.profiles.constants import MODES_OFFERED_LABEL
 from app.modules.profiles.models import MentorProfile, StudentProfile
-from app.modules.profiles.service import starting_career
+from app.modules.profiles.service import filled_in, starting_career
 from app.modules.requests import service as requests
 from app.modules.rules.service import get_rules
 from app.modules.auth.google import GoogleIdentity
@@ -161,8 +161,18 @@ def _details(user: User) -> list[str]:
     return []
 
 
+def me_out(db: Session, user: User) -> MeOut:
+    """The logged-in user, with whether their profile is filled in enough for the verification queue."""
+    complete = user.role == Role.ADMIN or user.id in filled_in(db, [user.id])
+    return MeOut.model_validate(user).model_copy(update={"profile_complete": complete})
+
+
 def verification_queue(db: Session, role: Role | None = None) -> list[VerificationQueueItem]:
-    """PENDING students and mentors, oldest first."""
+    """PENDING students and mentors whose profile is filled in, oldest first.
+
+    A new account waits outside the queue until its profile has a pathway and a domain, so admins
+    never review an empty profile.
+    """
     query = (
         select(User)
         .where(User.verification_status == VerificationStatus.PENDING, User.role != Role.ADMIN)
@@ -171,6 +181,8 @@ def verification_queue(db: Session, role: Role | None = None) -> list[Verificati
     )
     if role is not None:
         query = query.where(User.role == role)
+    pending = list(db.scalars(query))
+    ready = filled_in(db, (user.id for user in pending))
     return [
         VerificationQueueItem(
             user=PersonSummary.model_validate(user),
@@ -178,7 +190,8 @@ def verification_queue(db: Session, role: Role | None = None) -> list[Verificati
             resubmitted=user.resubmitted,
             details=_details(user),
         )
-        for user in db.scalars(query)
+        for user in pending
+        if user.id in ready
     ]
 
 

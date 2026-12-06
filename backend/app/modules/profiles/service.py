@@ -18,7 +18,13 @@ from app.modules.accounts.constants import Role
 from app.modules.accounts.models import User
 from app.modules.mentorships.constants import OPEN_STATUSES
 from app.modules.mentorships.models import Mentorship
-from app.modules.profiles.constants import MIN_CAPACITY, PROFILE_LINK_FIELDS, STUDY_ROLE_PATTERN, CareerKind
+from app.modules.profiles.constants import (
+    FILLED_IN_TAG_TYPES,
+    MIN_CAPACITY,
+    PROFILE_LINK_FIELDS,
+    STUDY_ROLE_PATTERN,
+    CareerKind,
+)
 from app.modules.profiles.models import CareerStep, MentorProfile, ProfileTag, StudentProfile
 from app.modules.profiles.schemas import (
     AvailabilityIn,
@@ -46,6 +52,15 @@ def tags_by_user(db: Session, user_ids: Iterable[int]) -> dict[int, list[Tag]]:
         for user_id, tag in db.execute(query):
             found[user_id].append(tag)
     return found
+
+
+def filled_in(db: Session, user_ids: Iterable[int]) -> set[int]:
+    """The users among `user_ids` whose profile has at least one pathway and one domain."""
+    return {
+        user_id
+        for user_id, chosen in tags_by_user(db, user_ids).items()
+        if FILLED_IN_TAG_TYPES <= {tag.type for tag in chosen}
+    }
 
 
 def _tags_of(db: Session, user_id: int) -> list[Tag]:

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Save } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Save, Send } from 'lucide-react';
 import { api, isApiError } from '@/api';
 import { useMe } from '@/context/AuthProvider';
 import { Field } from '@/components/Field';
@@ -22,6 +23,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { MODES_OFFERED_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { useTitle } from '@/hooks/useTitle';
+import { needsProfile } from '@/routes/guards';
 import { MODES_OFFERED, type CareerEntry, type MentorProfile, type ModesOffered, type Tag } from '@/types';
 
 const THIS_YEAR = new Date().getFullYear();
@@ -38,9 +40,12 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [links, setLinks] = useState(() => linkValues(profile));
   const me = useMe();
+  const navigate = useNavigate();
+  // A new application's first full save sends it for verification (D-11).
+  const sending = needsProfile(me);
 
   const save = useAction(
-    () =>
+    (_sending: boolean) =>
       api.updateMentorProfile({
         graduation_year: Number(year),
         current_role: role.trim(),
@@ -51,7 +56,13 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
         modes_offered: modes,
         tag_ids: tagIds,
       }),
-    { success: 'Profile saved', toastError: false },
+    {
+      success: (_, sent) => (sent ? 'Application sent for verification' : 'Profile saved'),
+      onSuccess: (_, sent) => {
+        if (sent) navigate('/pending');
+      },
+      toastError: false,
+    },
   );
   const typeOf = (id: number) => tags.find((t) => t.id === id)?.type;
   const ofType = (type: Tag['type']) => tags.filter((t) => t.type === type);
@@ -63,9 +74,14 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
     if (role.trim().length < 2) next.role = 'Tell students what you do now.';
     if (org.trim().length < 2) next.org = 'Add your organisation or university.';
     if (experience.trim().length < 20) next.experience = 'Write at least 20 characters.';
+    // Until it's verified, an account stays in the admin's queue only with a pathway and a domain.
+    if (me.verification_status !== 'VERIFIED') {
+      if (!tagIds.some((id) => typeOf(id) === 'PATHWAY')) next.pathway = 'Choose at least one pathway.';
+      if (!tagIds.some((id) => typeOf(id) === 'DOMAIN')) next.domain = 'Choose at least one domain.';
+    }
     setErrors(next);
     if (Object.keys(next).length) return;
-    save.mutate(undefined, {
+    save.mutate(sending, {
       onError: (err) => setErrors({ form: isApiError(err) ? err.message : 'Could not save.' }),
     });
   };
@@ -117,13 +133,25 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
               ))}
             </RadioGroup>
           </fieldset>
-          <TagPicker legend="Pathways you can speak to" tags={ofType('PATHWAY')} value={tagIds.filter((id) => typeOf(id) === 'PATHWAY')} onChange={setType('PATHWAY')} />
-          <TagPicker legend="Domains" tags={ofType('DOMAIN')} value={tagIds.filter((id) => typeOf(id) === 'DOMAIN')} onChange={setType('DOMAIN')} />
+          <TagPicker
+            legend="Pathways you can speak to"
+            tags={ofType('PATHWAY')}
+            value={tagIds.filter((id) => typeOf(id) === 'PATHWAY')}
+            onChange={setType('PATHWAY')}
+            error={errors.pathway}
+          />
+          <TagPicker
+            legend="Domains"
+            tags={ofType('DOMAIN')}
+            value={tagIds.filter((id) => typeOf(id) === 'DOMAIN')}
+            onChange={setType('DOMAIN')}
+            error={errors.domain}
+          />
           <TagPicker legend="Skills" tags={ofType('SKILL')} value={tagIds.filter((id) => typeOf(id) === 'SKILL')} onChange={setType('SKILL')} />
           {errors.form && <p className="text-sm font-medium text-destructive-text">{errors.form}</p>}
           <Button type="submit" size="lg" className="w-fit" disabled={save.isPending}>
-            {save.isPending ? <Spinner /> : <Save />}
-            Save profile
+            {save.isPending ? <Spinner /> : sending ? <Send /> : <Save />}
+            {sending ? 'Save and send for verification' : 'Save profile'}
           </Button>
         </form>
       </CardContent>

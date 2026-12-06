@@ -9,7 +9,16 @@ from app.modules.accounts.router import resubmit_verification
 from app.errors import ApiError
 from app.modules.accounts.constants import VerificationStatus
 from app.modules.accounts.models import User
-from tests.helpers import ADMIN_EMAIL, STUDENT_EMAIL, FakeGoogle, sign_in, sign_up_mentor, sign_up_student
+from tests.helpers import (
+    ADMIN_EMAIL,
+    STUDENT_EMAIL,
+    STUDENT_FORM,
+    FakeGoogle,
+    create_tag,
+    sign_in,
+    sign_up_mentor,
+    sign_up_student,
+)
 
 RESUBMIT = "/api/v1/me/resubmit-verification"
 REASON = "The roll number and level don't match an enrolled student."
@@ -25,6 +34,13 @@ def _reject(admin: TestClient, user_id: int) -> None:
     assert admin.post(f"/api/v1/admin/users/{user_id}/reject", json={"reason": REASON}).status_code == 204
 
 
+def _fill_in(student: TestClient, admin: TestClient) -> None:
+    """A pathway and a domain, which put the student in the verification queue."""
+    tag_ids = [create_tag(admin, "PATHWAY", "Job")["id"], create_tag(admin, "DOMAIN", "Data science")["id"]]
+    form = {**STUDENT_FORM, "summary": "", "tag_ids": tag_ids}
+    assert student.put("/api/v1/me/student-profile", json=form).status_code == 200
+
+
 def _expect_conflict(client: TestClient, code: str) -> None:
     response = client.post(RESUBMIT, json={})
     assert response.status_code == 409, response.text
@@ -37,6 +53,7 @@ def test_rejected_student_resubmits_after_a_saved_profile_edit(
     student = browser()
     me = sign_up_student(student, google)
     admin = _admin(browser, google)
+    _fill_in(student, admin)
     _reject(admin, me["id"])
 
     edited = student.patch("/api/v1/me", json={"name": "Asha Rao Kumar"}).json()

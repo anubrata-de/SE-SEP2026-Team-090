@@ -43,6 +43,11 @@ export interface Me {
   /** The Google account's profile photo, refreshed on every sign-in. */
   avatar_url: string | null;
   created_at: IsoDate;
+  /**
+   * The profile has at least one pathway and one domain, so the account is in the admin's verification
+   * queue. Until then a new student or mentor is sent to their profile. Always true for admins.
+   */
+  profile_complete: boolean;
 }
 
 /** Another user as everyone else sees them: name and role, never contact details (R7). */

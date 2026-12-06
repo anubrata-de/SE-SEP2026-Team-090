@@ -4,6 +4,7 @@ import { CircleAlert, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage, isApiError, type SignupRequired } from '@/api';
 import { useAuth } from '@/context/AuthProvider';
+import { homePath } from '@/routes/guards';
 import { signupFromState } from '@/pages/auth/hooks/useGoogleSignIn';
 import { Spinner } from '@/components/QueryState';
 import { Alert } from '@/components/ui/alert';
@@ -38,7 +39,7 @@ export function RegisterPage() {
         <div className="flex flex-col gap-1.5">
           <h2 className="text-[28px] font-bold">Welcome, {signup.name.split(' ')[0]}</h2>
           <p className="text-[15px] text-muted-foreground">
-            One step before you start: tell us where you are in the programme. An admin checks every new account before you
+            First, tell us where you are in the programme. Next you'll fill in your profile, and an admin checks it before you
             can send requests.
           </p>
         </div>
@@ -78,8 +79,10 @@ function StudentSignupForm({ signup }: { signup: SignupRequired }) {
         expected_graduation: form.graduation,
       });
       setUser(user);
-      toast.success('Profile saved', { description: 'An admin will verify your account shortly.' });
-      navigate('/pending', { replace: true });
+      toast.success('Account created', {
+        description: "Next, tell us what you're deciding. An admin verifies your account once your profile is filled in.",
+      });
+      navigate(homePath(user), { replace: true });
     } catch (err) {
       if (isApiError(err) && err.code === 'SIGNUP_EXPIRED') {
         toast.error(err.message);
