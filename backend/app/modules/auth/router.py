@@ -61,7 +61,7 @@ def sign_in_with_google(
         accounts.record_sign_in(db, user, identity)
 
     start_session(request, user)
-    return LoggedIn(user=MeOut.model_validate(user))
+    return LoggedIn(user=accounts.me_out(db, user))
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -70,7 +70,7 @@ def register_student(body: StudentSignupIn, request: Request, db: DbDep, setting
     claims = read_signup_token(settings, body.google_signup_token, Role.STUDENT)
     user = accounts.register_student(db, claims, body)
     start_session(request, user)
-    return MeOut.model_validate(user)
+    return accounts.me_out(db, user)
 
 
 @router.post("/mentor-applications", status_code=status.HTTP_201_CREATED)
@@ -79,7 +79,7 @@ def apply_as_mentor(body: MentorApplicationIn, request: Request, db: DbDep, sett
     claims = read_signup_token(settings, body.google_signup_token, Role.MENTOR)
     user = accounts.register_mentor(db, claims, body)
     start_session(request, user)
-    return MeOut.model_validate(user)
+    return accounts.me_out(db, user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)

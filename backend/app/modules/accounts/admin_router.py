@@ -17,6 +17,8 @@ router = APIRouter()
 def verification_queue(
     _: AdminUser, db: DbDep, role: Literal["STUDENT", "MENTOR"] | None = None
 ) -> list[VerificationQueueItem]:
+    """PENDING students and mentors, oldest first. An account joins once its profile has at least one
+    pathway and one domain (`profile_complete` on /me)."""
     return accounts.verification_queue(db, Role(role) if role else None)
 
 

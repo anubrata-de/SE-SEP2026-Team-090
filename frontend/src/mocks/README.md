@@ -52,6 +52,8 @@ The mock uses no cookies. The logged-in user is `current_user_id` inside the sav
 
 Each handler checks the caller's role (403 `FORBIDDEN`). Pending and rejected users can log in. The UI keeps them on the pending, profile and notification pages; in the mock, sending and accepting requests are the calls that check verification (403 `NOT_VERIFIED`).
 
+A new account joins the verification queue once its profile has at least one pathway and one domain. `profile_complete` on the user says whether it has (always true for admins), and the UI sends a new student or mentor to their profile until then.
+
 ### Saved data
 
 - The database is stored under the local-storage key `mentor-connect.mock-db`.
@@ -158,14 +160,14 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
 | `signInWithGoogle(input)` | `POST /auth/google` | Guest | Checks the IITM Google account: Workspace domain, then the email structure decides the role (roll number at a `xx.study.iitm.ac.in` subdomain = student, `@alumni.iitm.ac.in` = mentor, allowlist = admin). An existing account logs in and its Google photo is refreshed; suspended and deactivated accounts get 403. Otherwise returns `SIGNUP_REQUIRED` with a 10-minute sign-up token |
-| `register(input)` | `POST /auth/register` | Guest | A student's first sign-in profile, with the sign-up token from `signInWithGoogle`. Name (2 to 80; the app leaves it out, so it's the Google name), level and expected graduation. Creates a PENDING student with an empty profile and logs them in |
+| `register(input)` | `POST /auth/register` | Guest | A student's first sign-in profile, with the sign-up token from `signInWithGoogle`. Name (2 to 80; the app leaves it out, so it's the Google name), level and expected graduation. Creates a PENDING student with an empty profile (`profile_complete` false, so not yet in the queue) and logs them in |
 | `applyAsMentor(input)` | `POST /auth/mentor-applications` | Guest | Mentor application with a mentor sign-up token. `confirms_graduate` must be true (D-10); graduation year from 2021 to this year; role and organisation 2 to 80; experience 20 to 1000; modes offered. Starts at the default capacity, accepting requests, with a career path of one current step (the role and organisation, since the graduation year; a role naming a student, MS, MSc or PhD counts as study), and logs in as PENDING |
 | `logout()` | `POST /auth/logout` | Anyone | |
 | `getMe()` | `GET /me` | Logged in | The only response that contains an email (R7). `can_resubmit` turns true once a rejected user saves a profile change |
 | `updateMe(input)` | `PATCH /me` | Logged in | Name (2 to 80; counts as a profile edit for D-11) |
 | `deactivateMe()` | `POST /me/deactivate` | Student, mentor | ACTIVE accounts only. Cancels the user's pending requests, ends their ACTIVE and PAUSED mentorships, notifies the other participant of each, and logs out (R10) |
 | `resubmitVerification()` | `POST /me/resubmit-verification` | Student, mentor | REJECTED accounts only, and only after a saved profile edit. Moves back to PENDING, clears the reason and marks the account as resubmitted (D-11) |
-| `getVerificationQueue(params)` | `GET /admin/verification-queue` | Admin | PENDING students and mentors, oldest first, filtered by `role`. Each item has profile details, `resubmitted`, and `iitm_email` (whether the email is an IITM address) |
+| `getVerificationQueue(params)` | `GET /admin/verification-queue` | Admin | PENDING students and mentors whose profile has a pathway and a domain, oldest first, filtered by `role`. Each item has profile details, `resubmitted`, and `iitm_email` (whether the email is an IITM address) |
 | `verifyUser(id)` | `POST /admin/users/{id}/verify` | Admin | PENDING to VERIFIED. Notifies the user |
 | `rejectUser(id, reason)` | `POST /admin/users/{id}/reject` | Admin | PENDING to REJECTED with a reason (5 to 300) that the user sees |
 
@@ -387,6 +389,7 @@ The people the demo story uses:
 |---|---|---|
 | Aarav Sen | Student (demo login) | Pending requests, an ongoing mentorship with Meera, a one-off with Vikram, sessions and feedback to give |
 | Neha Bose | Student (demo login) | Waiting for verification |
+| Karan Malhotra, Harsh Mehta | Student, mentor | Signed up without a pathway or domain yet, so not in the verification queue |
 | Diya Reddy | Student | Rejected |
 | Yash Mishra | Student | Suspended |
 | Meera Iyer | Mentor (demo login) | 1 of 2 places used, two requests waiting, a session to confirm, 7 student ratings averaging 4.6, a three-step career path. Banded High |

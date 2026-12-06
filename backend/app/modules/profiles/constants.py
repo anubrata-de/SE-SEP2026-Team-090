@@ -4,6 +4,8 @@
 import re
 from enum import StrEnum
 
+from app.modules.tags.constants import TagType
+
 # ---- Tables ------------------------------------------------------------------------------
 
 STUDENT_PROFILES_TABLE = "student_profiles"
@@ -70,6 +72,11 @@ CAREER_EARLIEST_YEAR = 2015
 CAREER_TITLE_MIN, CAREER_TITLE_MAX = 2, 80
 CAREER_ORGANISATION_MIN, CAREER_ORGANISATION_MAX = 2, 80
 CAREER_SUMMARY_MAX = 300
+
+# ---- Filled in --------------------------------------------------------------------------
+# A new account goes to the admin's verification queue once its profile has at least one pathway
+# and one domain: matching runs on these, so a profile without them has nothing to verify or match.
+FILLED_IN_TAG_TYPES = frozenset({TagType.PATHWAY, TagType.DOMAIN})
 
 # ---- Profile links -----------------------------------------------------------------------
 # Optional public links on any profile. They're profile links, not contact details (R7): only https,

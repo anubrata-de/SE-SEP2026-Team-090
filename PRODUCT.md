@@ -193,6 +193,8 @@ When a mentorship becomes PAUSED, SUSPENDED, COMPLETED or ENDED, existing propos
 
 Until an account is VERIFIED, a student can't send requests and a mentor doesn't appear in search (R5, D-11).
 
+After signing up, a new student or mentor goes straight to their profile. The account joins the admin's verification queue only once the profile has at least one pathway and one domain, the tags matching runs on, so admins never review an empty profile.
+
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:f0d411f09154bc1d645e8e26edfbb2c7283d5e98cc1fa2a2f990c013935c7d0d -->

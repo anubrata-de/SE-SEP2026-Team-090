@@ -50,6 +50,7 @@ import {
   isStale,
   medianReplyDays,
   meView,
+  profileComplete,
   mentorCard,
   mentorProfileRow,
   mentorProfileView,
@@ -656,7 +657,7 @@ export const mockApi: Api = {
       requireActiveAccount(user);
       user.avatar_url = identity.picture; // Refreshed on every sign-in, as the backend does.
       d.current_user_id = user.id;
-      return { status: 'LOGGED_IN', user: meView(user) };
+      return { status: 'LOGGED_IN', user: meView(d, user) };
     }),
 
   register: (input) =>
@@ -667,7 +668,7 @@ export const mockApi: Api = {
       const graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
       const user = newUser(d, claims, name);
       d.student_profiles.push({ user_id: user.id, level: input.level, expected_graduation: graduation, summary: '', career: [], linkedin_url: null, github_url: null, cv_url: null, tag_ids: [] });
-      return meView(user);
+      return meView(d, user);
     }),
 
   applyAsMentor: (input) =>
@@ -694,7 +695,7 @@ export const mockApi: Api = {
         linkedin_url: null, github_url: null, cv_url: null, 
         tag_ids: [],
       });
-      return meView(user);
+      return meView(d, user);
     }),
 
   logout: () =>
@@ -702,7 +703,7 @@ export const mockApi: Api = {
       d.current_user_id = null;
     }),
 
-  getMe: () => handle((d) => meView(currentUser(d))),
+  getMe: () => handle((d) => meView(d, currentUser(d))),
 
   updateMe: (input) =>
     handle((d) => {
@@ -711,7 +712,7 @@ export const mockApi: Api = {
         user.name = requireText(input.name, 'name', 'Name', 2, 80);
         markProfileEdited(user);
       }
-      return meView(user);
+      return meView(d, user);
     }),
 
   deactivateMe: () =>
@@ -744,7 +745,7 @@ export const mockApi: Api = {
       user.submitted_at = clock.nowIso();
       user.resubmitted = true;
       audit(d, user.id, 'USER', user.id, 'RESUBMIT', 'REJECTED', 'PENDING');
-      return meView(user);
+      return meView(d, user);
     }),
 
   getVerificationQueue: (params) =>
@@ -752,6 +753,8 @@ export const mockApi: Api = {
       requireRole(d, 'ADMIN');
       return d.users
         .filter((u) => u.verification_status === 'PENDING' && u.role !== 'ADMIN' && (!params?.role || u.role === params.role))
+        // A new account waits outside the queue until its profile has a pathway and a domain.
+        .filter((u) => profileComplete(d, u))
         .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
         .map((u): VerificationQueueItem => {
           let details: string[];

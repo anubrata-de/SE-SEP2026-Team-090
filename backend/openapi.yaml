@@ -1180,6 +1180,9 @@ paths:
       tags:
       - admin
       summary: Verification Queue
+      description: |-
+        PENDING students and mentors, oldest first. An account joins once its profile has at least one
+        pathway and one domain (`profile_complete` on /me).
       operationId: verification_queue_api_v1_admin_verification_queue_get
       parameters:
       - name: role
@@ -1768,6 +1771,10 @@ components:
           type: string
           format: date-time
           title: Created At
+        profile_complete:
+          type: boolean
+          title: Profile Complete
+          default: false
       type: object
       required:
       - id
