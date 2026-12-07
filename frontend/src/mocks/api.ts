@@ -398,7 +398,8 @@ function adminOnly<T>(d: Db, fn: () => T): T {
 }
 
 function csvEscape(value: string | number): string {
-  const s = String(value);
+  // People choose their own names, so text a spreadsheet would run as a formula gets a leading quote.
+  const s = String(value).replace(/^[=+\-@\t\r]/, "'$&");
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -485,7 +486,7 @@ function feedbackInsight(d: Db, period?: InsightsPeriod) {
 }
 
 // ---- Performance bands (admin insights) ------------------------------------------
-// Thresholds come from src/lib/health.ts, which the insights page also uses for its
+// Thresholds come from src/utils/health.ts, which the insights page also uses for its
 // colours and legend. Only counts and ratings are read, never message or note content (D-12).
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -1625,7 +1626,8 @@ export const mockApi: Api = {
         ['feedback', 'average rating', fb.average ?? ''],
         ['feedback', 'ratings', fb.count],
         ['activity', 'stale mentorships', load.stale_mentorships],
-        ...load.rows.map((r) => ['mentor load', r.mentor.name, `${r.places_used}/${r.capacity}`]),
+        // "1 of 2", because a spreadsheet would read 1/2 as a date.
+        ...load.rows.map((r) => ['mentor load', r.mentor.name, `${r.places_used} of ${r.capacity}`]),
         ...unmetDemand(d).map((u) => ['unmet demand', u.tag.name, u.students]),
         ...perf.mentors.map((r) => ['mentor performance', r.mentor.name, r.band]),
         ...perf.students.map((r) => ['student performance', r.student.name, r.band]),

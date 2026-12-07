@@ -96,9 +96,14 @@ def _next_session(sessions: Sequence[MentoringSession], now: datetime) -> Mentor
     return min(booked or proposed, key=lambda s: (s.scheduled_at, s.id), default=None)
 
 
+def _stale_since(db: Session) -> datetime:
+    """An open mentorship with no activity since then is stale (R12, D-08)."""
+    return utcnow() - timedelta(days=get_rules(db).stale_flag_days)
+
+
 def _views(db: Session, mentorships: Sequence[Mentorship], viewer: User) -> list[MentorshipOut]:
     now = utcnow()
-    stale_before = now - timedelta(days=get_rules(db).stale_flag_days)
+    stale_since = _stale_since(db)
     by_mentorship: defaultdict[int, list[MentoringSession]] = defaultdict(list)
     query = (
         select(MentoringSession)
@@ -133,7 +138,7 @@ def _views(db: Session, mentorships: Sequence[Mentorship], viewer: User) -> list
                 next_session=next_sessions.get(mentorship.id),
                 one_off_used=mentorship.mode == Mode.ONE_OFF and agreed > 0,
                 blocked_by_me=mentorship.other_participant(viewer.id) in blocked,
-                is_stale=mentorship.status in OPEN_STATUSES and mentorship.last_activity_at <= stale_before,
+                is_stale=mentorship.status in OPEN_STATUSES and mentorship.last_activity_at <= stale_since,
             )
         )
     return views
@@ -183,6 +188,12 @@ def _admin_view(db: Session, mentorship: Mentorship) -> AdminMentorshipOut:
         .where(MentoringSession.mentorship_id == mentorship.id, MentoringSession.confirmed_at.is_not(None))
     )
     return AdminMentorshipOut(mentorship_status=mentorship.status, agreed_session_count=agreed or 0)
+
+
+def count_stale(db: Session) -> int:
+    """Open mentorships with no activity for stale_flag_days, for the admin's insights."""
+    is_stale = (Mentorship.status.in_(OPEN_STATUSES), Mentorship.last_activity_at <= _stale_since(db))
+    return db.scalar(select(func.count()).select_from(Mentorship).where(*is_stale)) or 0
 
 
 # ---- Changing ----------------------------------------------------------------------------

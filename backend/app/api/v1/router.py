@@ -12,6 +12,7 @@ from app.modules.accounts import router as accounts
 from app.modules.audit import admin_router as audit_admin
 from app.modules.auth import router as auth
 from app.modules.discovery import router as discovery
+from app.modules.insights import admin_router as insights_admin
 from app.modules.mentorships import admin_router as mentorships_admin
 from app.modules.mentorships import router as mentorships
 from app.modules.notifications import router as notifications
@@ -34,6 +35,7 @@ admin_router.include_router(safety_admin.router)
 admin_router.include_router(mentorships_admin.router)
 admin_router.include_router(tags_admin.router)
 admin_router.include_router(rules_admin.router)
+admin_router.include_router(insights_admin.router)
 admin_router.include_router(audit_admin.router)
 
 api_router = APIRouter()

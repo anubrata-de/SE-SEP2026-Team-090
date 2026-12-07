@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import select
 
-from app.common.clock import utcnow
+from app.common.clock import clock, utcnow
 from app.modules.accounts.models import User
 from app.modules.audit.models import AuditLog
 from tests.helpers import MENTOR_FORM, STUDENT_EMAIL, FakeGoogle, sign_up_mentor, sign_up_student
@@ -106,6 +106,19 @@ class World:
         response = self.propose(proposer, mentorship_id, **changes)
         assert response.status_code == 201, response.text
         return response.json()["id"]
+
+    def held(self, student: TestClient, mentor: TestClient, mentorship_id: int, *, missed: bool = False) -> int:
+        """The id of an agreed session whose time has passed, marked complete, or missed. Takes two hours."""
+        session_id = self.proposed(student, mentorship_id, hours=1)
+        assert mentor.post(f"/api/v1/sessions/{session_id}/confirm", json={}).status_code == 200
+        clock.advance(hours=2)
+        marked = student.post(f"/api/v1/sessions/{session_id}/{'missed' if missed else 'complete'}", json={})
+        assert marked.status_code == 200, marked.text
+        return session_id
+
+    def rated(self, client: TestClient, session_id: int, rating: int, comment: str = "") -> None:
+        body = {"rating": rating, "comment": comment}
+        assert client.post(f"/api/v1/sessions/{session_id}/feedback", json=body).status_code == 201
 
     def audit(self, entity: str) -> list[tuple]:
         """The entity type's audit rows, oldest first: (actor, entity id, action, from, to, reason)."""

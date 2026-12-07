@@ -3,7 +3,8 @@ import type { Tone } from '@/constants/tone';
 /**
  * Where a number turns green or red on the admin insights page. The mock API
  * uses the same values to band mentors and students, so the legend, the cell
- * colours and the bands always agree. The backend should copy these values.
+ * colours and the bands always agree. The backend bands them with the same values in
+ * backend/app/modules/insights/constants.py; change both together.
  */
 export const HEALTH = {
   /** Average rating out of 5. */

@@ -8,7 +8,6 @@
 Callers use these functions through the module (`links.student_links(...)`), so tests can stand in for them.
 """
 
-import statistics
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -17,6 +16,7 @@ from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.clock import utcnow
+from app.common.numbers import median_days, one_decimal
 from app.modules.discovery.schemas import CooldownLink, MentorshipLink, PendingRequestLink, RatingSummary
 from app.modules.mentorships.constants import LINKED_STATUSES, OPEN_STATUSES
 from app.modules.mentorships.models import Mentorship
@@ -98,7 +98,7 @@ def student_links(db: Session, student_id: int) -> StudentLinks:
 
 
 def rating_summary(db: Session, mentor_id: int, rules: Rules) -> RatingSummary:
-    """Students' ratings of this mentor's sessions (R8). The average stays hidden below rating_min_count (D-07)."""
+    """Students' ratings of this mentor's sessions (R8)."""
     count, total = db.execute(
         select(func.count(), func.coalesce(func.sum(Feedback.rating), 0))
         .select_from(Feedback)
@@ -106,10 +106,12 @@ def rating_summary(db: Session, mentor_id: int, rules: Rules) -> RatingSummary:
         .join(Mentorship, Mentorship.id == MentoringSession.mentorship_id)
         .where(Mentorship.mentor_id == mentor_id, Feedback.given_by_id == Mentorship.student_id)
     ).one()
-    average = None
-    if count and count >= rules.rating_min_count:
-        # To one decimal place, halves up (4.25 is 4.3), as the frontend rounds. round() would give 4.2.
-        average = (20 * total + count) // (2 * count) / 10
+    return summarise_ratings(count, total, rules)
+
+
+def summarise_ratings(count: int, total: int, rules: Rules) -> RatingSummary:
+    """`count` ratings adding up to `total`. The average stays hidden below rating_min_count (D-07)."""
+    average = one_decimal(total / count) if count and count >= rules.rating_min_count else None
     return RatingSummary(count=count, average=average, min_count=rules.rating_min_count)
 
 
@@ -140,5 +142,4 @@ def median_reply_days(db: Session, mentor_id: int) -> float | None:
             MentoringRequest.decided_at.is_not(None),
         )
     )
-    days = [(decided_at - created_at) / timedelta(days=1) for created_at, decided_at in replies]
-    return round(statistics.median(days), 1) if days else None
+    return median_days([decided_at - created_at for created_at, decided_at in replies])

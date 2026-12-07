@@ -3200,6 +3200,282 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/admin/insights/funnel:
+    get:
+      tags:
+      - admin
+      summary: Get Funnel
+      description: |-
+        The requests sent in the period: how many were accepted, led to an agreed session (D-13) and to a second one,
+        and how many are in each status.
+      operationId: get_funnel_api_v1_admin_insights_funnel_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FunnelInsight'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/mentor-load:
+    get:
+      tags:
+      - admin
+      summary: Get Mentor Load
+      description: |-
+        Each mentor students can find, with their places used, capacity and availability, fullest first. Also the number
+        of open mentorships with no activity for `stale_flag_days` (D-08). Always the current state.
+      operationId: get_mentor_load_api_v1_admin_insights_mentor_load_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentorLoadInsight'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/response-times:
+    get:
+      tags:
+      - admin
+      summary: Get Response Times
+      description: |-
+        Median days from a request to the mentor accepting or declining it, the replies grouped by how long they took,
+        and the requests that expired with no reply.
+      operationId: get_response_times_api_v1_admin_insights_response_times_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseTimeInsight'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/unmet-demand:
+    get:
+      tags:
+      - admin
+      summary: Get Unmet Demand
+      description: |-
+        The pathways and domains that verified students chose but no mentor with a free place covers, most wanted first.
+        Always the current state.
+      operationId: get_unmet_demand_api_v1_admin_insights_unmet_demand_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/UnmetDemandRow'
+                type: array
+                title: Response Get Unmet Demand Api V1 Admin Insights Unmet Demand Get
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/feedback:
+    get:
+      tags:
+      - admin
+      summary: Get Feedback
+      description: |-
+        The ratings given in the period, by students and mentors: how many, their average, and the count of each from 5
+        to 1. Never the comments.
+      operationId: get_feedback_api_v1_admin_insights_feedback_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackInsight'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/performance:
+    get:
+      tags:
+      - admin
+      summary: Get Performance
+      description: |-
+        Mentors banded on ratings and replies, and students with a mentorship banded on attendance and ratings: `HIGH`,
+        `LOW` (needs support), `STEADY` or `NEW` (not enough data), in that order, with the counts and reasons behind each.
+      operationId: get_performance_api_v1_admin_insights_performance_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceInsight'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/export:
+    get:
+      tags:
+      - admin
+      summary: Export Insights
+      description: Every insight as one CSV with the columns `section`, `metric` and `value`.
+      operationId: export_insights_api_v1_admin_insights_export_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/admin/audit-log:
     get:
       tags:
@@ -3609,6 +3885,56 @@ components:
       - comment
       - created_at
       title: FeedbackGiven
+    FeedbackInsight:
+      properties:
+        average:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Average
+        count:
+          type: integer
+          title: Count
+        distribution:
+          items:
+            $ref: '#/components/schemas/RatingCount'
+          type: array
+          title: Distribution
+      type: object
+      required:
+      - average
+      - count
+      - distribution
+      title: FeedbackInsight
+    FunnelInsight:
+      properties:
+        requests:
+          type: integer
+          title: Requests
+        accepted:
+          type: integer
+          title: Accepted
+        first_session:
+          type: integer
+          title: First Session
+        continued:
+          type: integer
+          title: Continued
+        outcomes:
+          additionalProperties:
+            type: integer
+          propertyNames:
+            $ref: '#/components/schemas/RequestStatus'
+          type: object
+          title: Outcomes
+      type: object
+      required:
+      - requests
+      - accepted
+      - first_session
+      - continued
+      - outcomes
+      title: FunnelInsight
     GiveFeedbackIn:
       properties:
         rating:
@@ -3637,6 +3963,13 @@ components:
       required:
       - credential
       title: GoogleSignInIn
+    InsightsPeriod:
+      type: string
+      enum:
+      - 30d
+      - term
+      - all
+      title: InsightsPeriod
     LoggedIn:
       properties:
         status:
@@ -3931,6 +4264,92 @@ components:
       - request_eligibility
       - ongoing_limit_reached
       title: MentorDetail
+    MentorLoadInsight:
+      properties:
+        rows:
+          items:
+            $ref: '#/components/schemas/MentorLoadRow'
+          type: array
+          title: Rows
+        stale_mentorships:
+          type: integer
+          title: Stale Mentorships
+      type: object
+      required:
+      - rows
+      - stale_mentorships
+      title: MentorLoadInsight
+    MentorLoadRow:
+      properties:
+        mentor:
+          $ref: '#/components/schemas/PersonSummary'
+        places_used:
+          type: integer
+          title: Places Used
+        capacity:
+          type: integer
+          title: Capacity
+        availability:
+          $ref: '#/components/schemas/Availability'
+      type: object
+      required:
+      - mentor
+      - places_used
+      - capacity
+      - availability
+      title: MentorLoadRow
+    MentorPerformanceRow:
+      properties:
+        mentor:
+          $ref: '#/components/schemas/PersonSummary'
+        band:
+          $ref: '#/components/schemas/PerformanceBand'
+        reasons:
+          items:
+            type: string
+          type: array
+          title: Reasons
+        rating:
+          $ref: '#/components/schemas/RatingSummary'
+        requests_received:
+          type: integer
+          title: Requests Received
+        requests_answered:
+          type: integer
+          title: Requests Answered
+        requests_expired:
+          type: integer
+          title: Requests Expired
+        reply_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Reply Rate
+        median_reply_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Reply Days
+        sessions_completed:
+          type: integer
+          title: Sessions Completed
+        sessions_missed:
+          type: integer
+          title: Sessions Missed
+      type: object
+      required:
+      - mentor
+      - band
+      - reasons
+      - rating
+      - requests_received
+      - requests_answered
+      - requests_expired
+      - reply_rate
+      - median_reply_days
+      - sessions_completed
+      - sessions_missed
+      title: MentorPerformanceRow
     MentorProfileIn:
       properties:
         linkedin_url:
@@ -4512,6 +4931,35 @@ components:
       required:
       - request_id
       title: PendingRequestLink
+    PerformanceBand:
+      type: string
+      enum:
+      - HIGH
+      - STEADY
+      - LOW
+      - NEW
+      title: PerformanceBand
+    PerformanceInsight:
+      properties:
+        mentors:
+          items:
+            $ref: '#/components/schemas/MentorPerformanceRow'
+          type: array
+          title: Mentors
+        students:
+          items:
+            $ref: '#/components/schemas/StudentPerformanceRow'
+          type: array
+          title: Students
+        students_without_mentorship:
+          type: integer
+          title: Students Without Mentorship
+      type: object
+      required:
+      - mentors
+      - students
+      - students_without_mentorship
+      title: PerformanceInsight
     PersonSummary:
       properties:
         id:
@@ -4573,6 +5021,19 @@ components:
       - duration_min
       - agenda
       title: ProposeSessionIn
+    RatingCount:
+      properties:
+        rating:
+          type: integer
+          title: Rating
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - rating
+      - count
+      title: RatingCount
     RatingSummary:
       properties:
         count:
@@ -4603,6 +5064,19 @@ components:
       required:
       - reason
       title: RejectIn
+    ReplyBucket:
+      properties:
+        label:
+          type: string
+          title: Label
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - label
+      - count
+      title: ReplyBucket
     ReportOut:
       properties:
         id:
@@ -4703,6 +5177,23 @@ components:
       required:
       - action
       title: ResolveReportIn
+    ResponseTimeInsight:
+      properties:
+        median_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Days
+        buckets:
+          items:
+            $ref: '#/components/schemas/ReplyBucket'
+          type: array
+          title: Buckets
+      type: object
+      required:
+      - median_days
+      - buckets
+      title: ResponseTimeInsight
     Role:
       type: string
       enum:
@@ -5017,6 +5508,44 @@ components:
       - DIPLOMA
       - DEGREE
       title: StudentLevel
+    StudentPerformanceRow:
+      properties:
+        student:
+          $ref: '#/components/schemas/PersonSummary'
+        band:
+          $ref: '#/components/schemas/PerformanceBand'
+        reasons:
+          items:
+            type: string
+          type: array
+          title: Reasons
+        sessions_completed:
+          type: integer
+          title: Sessions Completed
+        sessions_missed:
+          type: integer
+          title: Sessions Missed
+        attendance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Attendance
+        rating:
+          $ref: '#/components/schemas/RatingSummary'
+        feedback_given:
+          type: integer
+          title: Feedback Given
+      type: object
+      required:
+      - student
+      - band
+      - reasons
+      - sessions_completed
+      - sessions_missed
+      - attendance
+      - rating
+      - feedback_given
+      title: StudentPerformanceRow
     StudentProfileIn:
       properties:
         linkedin_url:
@@ -5239,6 +5768,26 @@ components:
       - DOMAIN
       - SKILL
       title: TagType
+    UnmetDemandRow:
+      properties:
+        tag:
+          $ref: '#/components/schemas/TagOut'
+        students:
+          type: integer
+          title: Students
+        mentors_total:
+          type: integer
+          title: Mentors Total
+        mentors_with_room:
+          type: integer
+          title: Mentors With Room
+      type: object
+      required:
+      - tag
+      - students
+      - mentors_total
+      - mentors_with_room
+      title: UnmetDemandRow
     UpdateMeIn:
       properties:
         name:

@@ -515,6 +515,15 @@ describe('admin performance insights', () => {
     expect(recent!.rating.count).toBeLessThan(all!.rating.count);
   });
 
+  it('exports text a spreadsheet shows as written', async () => {
+    await as(AARAV);
+    await api.updateMe({ name: '=1+1' });
+    await as(ADMIN);
+    const lines = (await api.exportInsightsCsv()).split('\n');
+    expect(lines).toContain("student performance,'=1+1,NEW"); // Not run as a formula.
+    expect(lines.find((line) => line.startsWith('mentor load,Meera Iyer,'))).toMatch(/,\d of \d$/); // Not 1/2, which reads as a date.
+  });
+
   it('is admin-only and carries no message, note or feedback text (D-12, R7)', async () => {
     await as(AARAV);
     await expectApiError(api.getPerformance(), 403, 'FORBIDDEN');

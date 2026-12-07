@@ -308,7 +308,7 @@ Every admin function returns 403 for any other role. The admin mentorship functi
 | `getUnmetDemand(params)` | `GET /admin/insights/unmet-demand` | Pathway and domain tags that verified students chose but where no mentor with that tag has a free place, with the student count. Ignores `period`; it is always the current state |
 | `getFeedbackInsights(params)` | `GET /admin/insights/feedback` | The number of ratings, the average and the count for each rating from 5 to 1, from both students and mentors |
 | `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. See below |
-| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band |
+| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band. Text that a spreadsheet would run as a formula gets a leading `'` |
 
 `getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../utils/health.ts](../utils/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
 

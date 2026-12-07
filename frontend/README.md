@@ -112,7 +112,7 @@ VITE_DEV_SIGN_IN=true                           # sign in without Google (the ba
 ```
 
 - **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`. With both set, the page shows Google's button and a "Dev sign-in, without Google" button that opens the chooser.
-- **What isn't built yet.** The backend doesn't have the admin's insights yet (backend phase 6), so that page says it isn't on the backend yet. `src/api/pending.ts` lists these calls; delete each one as it's built.
+- **What's built.** Everything: the backend answers every call in `src/api/http.ts`.
 - **Mock mode.** `VITE_USE_MOCKS=true` runs the in-browser mock instead, with no backend. Use it for the mock-mode build.
 - **Times.** Every date and time is shown in IST (`src/utils/format.ts`), whatever the viewer's time zone. The API itself sends UTC.
 
@@ -158,7 +158,7 @@ Building against the API list surfaced four gaps to settle before Sprint 1:
 3. **Rule values for copy:** students see "2 of 3 allowed", but only admins can read settings. The UI uses PRODUCT.md's defaults (`src/constants/rules.ts`) while the API enforces the live values. A small public settings endpoint would fix this.
 4. **Admin mentorship view:** `getMentorshipAsAdmin` calls the same `GET /mentorships/{id}` and expects only `mentorship_status` and `agreed_session_count`.
 
-The mentor's UI review added two things the backend needs to build:
+The mentor's UI review added two things, both now on the backend:
 
 5. **Career path:** `career` on the mentor profile (`GET`/`PUT /me/mentor-profile`, `GET /mentors/{id}`), stored as up to 8 steps per mentor. The rules are in [src/mocks/README.md](src/mocks/README.md#career-path).
-6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/utils/health.ts`; copy them so the page's legend stays true.
+6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/utils/health.ts` and, with the same values, in `backend/app/modules/insights/constants.py`. Change both together so the page's legend stays true.

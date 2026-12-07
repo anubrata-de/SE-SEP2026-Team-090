@@ -176,6 +176,13 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | GET, POST | `/api/v1/admin/tags` | Admin | Every tag, inactive ones included; or create one (name 2 to 40, unique in its type ignoring case: 409 `TAG_EXISTS`) |
 | PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
 | GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order |
+| GET | `/api/v1/admin/insights/funnel` | Admin | Of the requests sent in the period: how many were accepted, led to a first agreed session and to a second, and how many are in each status |
+| GET | `/api/v1/admin/insights/mentor-load` | Admin | Each mentor students can find, with places used, capacity and availability, fullest first; and the number of open mentorships with no activity for `stale_flag_days`. Always the current state |
+| GET | `/api/v1/admin/insights/response-times` | Admin | Median days to accept or decline, the replies grouped by how long they took, and the requests that expired with no reply |
+| GET | `/api/v1/admin/insights/unmet-demand` | Admin | The pathways and domains that verified students chose but no mentor with a free place covers. Always the current state |
+| GET | `/api/v1/admin/insights/feedback` | Admin | The number of ratings given, their average, and the count of each from 5 to 1. Never the comments |
+| GET | `/api/v1/admin/insights/performance` | Admin | Mentors, and students with a mentorship, banded `HIGH`, `LOW`, `STEADY` or `NEW`, with the counts and reasons. See "Insights" below |
+| GET | `/api/v1/admin/insights/export` | Admin | Every insight as one CSV (`section,metric,value`) |
 | GET | `/api/v1/admin/audit-log` | Admin | One row per change, newest first, 25 per page. Filters: `entity_type`, `entity_id`. `actor` is null for the system. Read-only (R11) |
 
 Every status change above writes an audit row (R11), and so do hiding a mentor, tag changes and each changed setting (`SET <key>`). Blocks don't.
@@ -185,7 +192,13 @@ Every status change above writes an audit row (R11), and so do hiding a mentor, 
 - **Expiry:** an unanswered request expires at `expires_at`, which starts the cooldown and tells the student.
 - **Reminders:** the mentor is reminded on `reminder_first_day` and `reminder_second_day`.
 - **Inactivity nudge:** both participants hear once when an ACTIVE or PAUSED mentorship has had no activity for `inactivity_nudge_days`. New activity re-arms it. Nothing ends automatically.
-- **When they run:** before every request, mentor, notification and audit log read, so nothing overdue is ever shown, and every `JOB_INTERVAL_SECONDS` (default 300) in the background (`app/jobs.py`).
+- **When they run:** before every request, mentor, notification and audit log read, and every insight about requests, so nothing overdue is ever shown; and every `JOB_INTERVAL_SECONDS` (default 300) in the background (`app/jobs.py`).
+
+**Insights (US-09, US-11).** Worked out from the current rows on every read: counts and ratings only, never what anyone wrote (D-12).
+
+- **Period:** `?period=30d`, `term` (the last 120 days) or `all` (the default). Requests count by when they were sent, sessions by when they were due and ratings by when they were given.
+- **Bands:** mentors are judged on students' ratings and on answering requests before they expire, students on attendance and mentors' ratings. The thresholds are in `app/modules/insights/constants.py`. They match `frontend/src/utils/health.ts`, which the page's legend uses, and a test fails if the two drift apart.
+- **CSV:** people choose their own names, so one that a spreadsheet would run as a formula is exported with a leading `'`.
 
 **Suspending and deactivating (R10).** Both log the user out at once and cancel their pending requests, sent and received. The other people are told.
 
@@ -222,6 +235,7 @@ app/
     mentorships/     the mentorship lifecycle and message thread, and jobs.py: the inactivity nudge
     sessions/        sessions both participants agree to, and feedback after them
     safety/          reports, which admins resolve, and blocks between two people
+    insights/        the admin's counts and ratings, performance bands and CSV export
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)

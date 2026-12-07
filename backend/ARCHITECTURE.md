@@ -81,6 +81,7 @@ Each feature is a folder with the same set of files, following the npcyf-backend
 | `notifications/` | `notifications` | `/me/notifications`: list, mark one read, mark all read | In-app notifications, written in the same transaction as the change they report |
 | `audit/` | `audit_log` | Admin: read the log | The append-only audit log (R11). A database trigger refuses UPDATE and DELETE |
 | `rules/` | `rule_settings` | Admin: read and change the rule values | Admin-editable rule values (R14), with defaults in `constants.py` |
+| `insights/` | none | Admin: funnel, mentor load, response times, unmet demand, feedback, performance, CSV export | How mentoring is going, in counts and ratings only (D-12). Reads the other modules' tables and changes nothing. `bands.py` judges a mentor's or student's results |
 
 ### `app/middlewares/`: who may call a route
 
@@ -99,6 +100,7 @@ common/
 │                         advisory_lock(), and the lock order
 ├── transitions.py        require_transition(): an unlisted status change is 409 INVALID_TRANSITION (R13)
 ├── pagination.py         Page[T] {items, total, page, page_size} and paginate()
+├── numbers.py            one_decimal() and median_days(): averages and medians, rounded as the frontend does
 └── schemas.py            Model: the base for every request and response body
 ```
 
@@ -126,12 +128,12 @@ tests/
 │                         Fixtures: app, browser (another cookie jar), client, google, world
 ├── helpers.py            make_settings(), FakeGoogle, sign-in and sign-up helpers, expect_error(), and Meanwhile
 │                         for two changes at once
-├── world.py              World: builds students, mentors and requests through the API
+├── world.py              World: builds students, mentors, requests, mentorships and sessions through the API
 ├── test_app.py           Health, /api/v1 routing, CORS, the error shape
 ├── test_schema.py        schema.sql is current; every table and the audit trigger exist
 ├── accounts/             verification, resubmission, suspension, deactivation, the user list
 ├── auth/                 Google sign-in and sign-up, email rules, settings
-├── profiles/  tags/  rules/  discovery/  requests/  mentorships/  sessions/  safety/  notifications/  audit/
+├── profiles/  tags/  rules/  discovery/  requests/  mentorships/  sessions/  safety/  notifications/  audit/  insights/
 └── common/               row locks
 ```
 
@@ -145,7 +147,7 @@ HTTP request
   → SessionMiddleware         reads the signed session cookie
   → modules/<area>/router.py  the matching route; FastAPI resolves its dependencies:
        get_db                 one database session for the whole request
-       DueJobs                runs overdue jobs first (request, mentor, notification and audit log routes)
+       DueJobs                runs overdue jobs first (request, mentor, notification, insight and audit log routes)
        CurrentUser / guard    loads the user from the session: 401 if none, 403 for the wrong role
        body and query         validated against modules/<area>/schemas.py: 400 VALIDATION
   → modules/<area>/service.py
