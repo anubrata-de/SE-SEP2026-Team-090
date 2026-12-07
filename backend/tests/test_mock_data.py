@@ -26,7 +26,7 @@ def _user(id_: int, email: str, name: str, role: str) -> dict:
     }
 
 
-def _write_demo(folder: pathlib.Path) -> pathlib.Path:
+def write_demo(folder: pathlib.Path) -> pathlib.Path:
     tables = {
         "users": [_user(1, ADMIN, "Program Admin", "ADMIN"), _user(2, MENTOR, "Meera Iyer", "MENTOR"), _user(3, STUDENT, "Aarav Sen", "STUDENT")],
         "tags": [{"id": 1, "type": "PATHWAY", "name": "Higher studies", "active": True}],
@@ -60,7 +60,7 @@ def _as(client: TestClient, google: FakeGoogle, email: str) -> None:
 
 
 def test_serves_and_changes_the_mock_data_without_postgres(tmp_path: pathlib.Path, google: FakeGoogle) -> None:
-    folder = _write_demo(tmp_path)
+    folder = write_demo(tmp_path)
     with _mock_app(folder, google) as student, _mock_app(folder, google) as other_start:
         _as(student, google, STUDENT)
         assert student.get("/api/v1/me").json()["name"] == "Aarav Sen"
@@ -79,7 +79,7 @@ def test_serves_and_changes_the_mock_data_without_postgres(tmp_path: pathlib.Pat
 
 
 def test_admin_from_the_mock_data_can_use_admin_pages(tmp_path: pathlib.Path, google: FakeGoogle) -> None:
-    with _mock_app(_write_demo(tmp_path), google) as admin:
+    with _mock_app(write_demo(tmp_path), google) as admin:
         _as(admin, google, ADMIN)
         assert admin.get("/api/v1/admin/verification-queue").status_code == 200
 

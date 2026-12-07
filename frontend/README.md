@@ -103,7 +103,7 @@ page ──► src/api/index.ts ──► VITE_USE_MOCKS !== "false" ? src/mocks
 
 ### Running against the real backend
 
-The app calls the real backend by default. Run the backend first (see [backend/README.md](../backend/README.md), including "Mock data" to start with the demo people), then create `frontend/.env.local`:
+The app calls the real backend by default. Run the backend first (see [backend/README.md](../backend/README.md), including "Mock data" for the demo people, with or without PostgreSQL), then create `frontend/.env.local`:
 
 ```bash
 VITE_USE_MOCKS=false

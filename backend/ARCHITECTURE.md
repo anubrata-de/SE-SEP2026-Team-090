@@ -37,6 +37,7 @@ app/
 │                         (runs overdue jobs before a read)
 ├── errors.py             ApiError and the error body {code, message, fields}. Validation errors are 400
 ├── jobs.py               Scheduled jobs: run_due() before reads, run_forever() in the background
+├── seed.py               `python -m app.seed [--reset]`: puts the demo people from mock_data/ into PostgreSQL
 │
 ├── api/v1/               router.py mounts every module's routers under /api/v1; health.py
 ├── common/               Building blocks with no business rules
@@ -113,7 +114,8 @@ db/
 ├── registry.py           Imports every module's models, so Base.metadata has every table
 ├── schema.py             `python -m app.db.schema [--check]`: writes or checks schema.sql
 ├── schema.sql            The whole schema in one file, generated from the models
-└── mock_data.py          USE_MOCK_DATA: serves the gitignored mock_data/ folder from a throwaway SQLite copy
+└── mock_data.py          Reads the gitignored mock_data/ folder: for USE_MOCK_DATA, which serves it from a throwaway
+                          SQLite copy, and for seed.py
 ```
 
 `schema.sql` is the same DDL the app runs on startup (`metadata.create_all`), so the file and the database can't drift apart. `tests/test_schema.py` fails if the file is stale.
@@ -131,6 +133,9 @@ tests/
 ├── world.py              World: builds students, mentors, requests, mentorships and sessions through the API
 ├── test_app.py           Health, /api/v1 routing, CORS, the error shape
 ├── test_schema.py        schema.sql is current; every table and the audit trigger exist
+├── test_openapi.py       openapi.yaml is current; every call the frontend makes has a route
+├── test_mock_data.py     USE_MOCK_DATA: the demo people from a throwaway copy
+├── test_seed.py          `python -m app.seed`: added next to what's there, reset, refused in production
 ├── accounts/             verification, resubmission, suspension, deactivation, the user list
 ├── auth/                 Google sign-in and sign-up, email rules, settings
 ├── profiles/  tags/  rules/  discovery/  requests/  mentorships/  sessions/  safety/  notifications/  audit/  insights/

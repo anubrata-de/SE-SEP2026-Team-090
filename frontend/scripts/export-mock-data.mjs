@@ -1,7 +1,8 @@
 // Writes backend/mock_data/<table>.json from the frontend's demo data (src/mocks/seed.ts), so the
 // real backend can start with the same people as mock mode. The folder is gitignored.
 //
-//   npm run export:mock-data          then, in backend/.env: USE_MOCK_DATA=true
+//   npm run export:mock-data          then `python -m app.seed` in backend/ to put it in PostgreSQL,
+//                                     or USE_MOCK_DATA=true in backend/.env to run without PostgreSQL
 //
 // Every table is written except the rule settings, which start at the same defaults on both sides.
 
@@ -104,6 +105,8 @@ try {
   for (const [name, rows] of Object.entries(tables)) {
     writeFileSync(resolve(out, `${name}.json`), `${JSON.stringify(rows, null, 2)}\n`);
   }
+  // The backend moves every date on by the days since then.
+  writeFileSync(resolve(out, 'exported_at.json'), `${JSON.stringify(new Date().toISOString())}\n`);
   console.log(`Wrote ${out}:`);
   for (const [name, rows] of Object.entries(tables)) console.log(`  ${name}.json  ${rows.length} rows`);
 } finally {

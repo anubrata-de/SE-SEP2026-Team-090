@@ -47,6 +47,7 @@ cp .env.example .env            # DEV_FAKE_GOOGLE=true lets you sign in without 
 python -m app                   # http://localhost:8000, or the PORT in .env; reloads on changes in development
 ```
 
+- Demo people to try it with: see [The demo people in PostgreSQL](#the-demo-people-in-postgresql)
 - Interactive docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/v1/health
 - Tests: `pytest`. They use the `mentor_connect_test` database and a fake Google, so they never touch the network. To use another database, set `TEST_DATABASE_URL`. Its name must end in `_test`, because the tests rebuild it once per run and empty every table before each test.
@@ -92,6 +93,20 @@ How it works:
 - Every endpoint and rule works as usual, writes included. Changes last until the next restart.
 - PostgreSQL isn't used at all, so your real data is never touched.
 - The app won't start if the folder is missing, and `USE_MOCK_DATA` is refused when `APP_ENV=production`.
+
+### The demo people in PostgreSQL
+
+To keep your changes between restarts, or to use your own Google account next to the demo people, put the demo into your PostgreSQL database instead. Write the data as in step 1 above, leave `USE_MOCK_DATA` off, and list `mentoring.admin@study.iitm.ac.in` in `ADMIN_EMAILS`. Then, from `backend/`:
+
+```bash
+python -m app.seed           # adds the demo next to whatever is already there
+python -m app.seed --reset   # empties the database and starts the demo again
+```
+
+- Nothing already there is changed by the first command. It refuses to add the demo twice.
+- `--reset` deletes everything except accounts made through Google. Those keep their profile, but lose their requests, mentorships and history. Accounts made with the dev sign-in are deleted.
+- Loading moves every date forward by the days since the export, so an old export still looks recent.
+- It's refused when `APP_ENV=production`.
 
 ## Sign-in and sign-up
 
@@ -240,6 +255,7 @@ app/
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)
   jobs.py            Scheduled jobs: run before the reads that need them, and on a background loop
+  seed.py            python -m app.seed: puts the demo people into PostgreSQL
 tests/
   <area>/            one folder per module, mirroring app/modules/
 ```
