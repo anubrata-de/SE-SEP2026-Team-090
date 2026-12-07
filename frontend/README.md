@@ -112,7 +112,7 @@ VITE_DEV_SIGN_IN=true                           # sign in without Google (the ba
 ```
 
 - **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`. With both set, the page shows Google's button and a "Dev sign-in, without Google" button that opens the chooser.
-- **What isn't built yet.** The backend doesn't have mentorships, sessions, messages, feedback, safety or insights yet (backend phases 4 to 6). Their lists show as empty, and their pages say the part isn't on the backend yet. `src/api/pending.ts` lists these calls; delete each one as its phase lands.
+- **What isn't built yet.** The backend doesn't have reports and blocks, the admin's user list and audit log, or insights yet (backend phases 5 and 6). The reports list shows as empty, and the other parts say they aren't on the backend yet. `src/api/pending.ts` lists these calls; delete each one as its phase lands.
 - **Mock mode.** `VITE_USE_MOCKS=true` runs the in-browser mock instead, with no backend. Use it for the mock-mode build.
 - **Times.** Every date and time is shown in IST (`src/utils/format.ts`), whatever the viewer's time zone. The API itself sends UTC.
 

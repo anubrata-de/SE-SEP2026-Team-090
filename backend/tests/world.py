@@ -5,12 +5,17 @@ The `world` fixture in conftest.py gives each test one, with an admin and a tag 
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
+from sqlalchemy import select
 
+from app.common.clock import utcnow
 from app.modules.accounts.models import User
+from app.modules.audit.models import AuditLog
 from app.modules.profiles.models import MentorProfile
 from tests.helpers import MENTOR_FORM, STUDENT_EMAIL, FakeGoogle, sign_up_mentor, sign_up_student
 
@@ -81,12 +86,44 @@ class World:
         assert response.status_code == 201, response.text
         return response.json()
 
-    def set_user(self, user_id: int, **changes: object) -> None:
+    def mentorship(self, student: TestClient, mentor: TestClient, mentor_id: int, **changes: object) -> int:
+        """The id of an ACTIVE mentorship, started by a request the mentor accepts. One-off unless told otherwise."""
+        request = self.sent(student, mentor_id, **changes)
+        accepted = mentor.post(f"/api/v1/requests/{request['id']}/accept", json={})
+        assert accepted.status_code == 200, accepted.text
+        return accepted.json()["mentorship_id"]
+
+    def propose(self, proposer: TestClient, mentorship_id: int, *, hours: float = 48, **changes: object) -> Response:
+        """Proposes a 45-minute session `hours` from now, unless told otherwise."""
+        body = {
+            "scheduled_at": (utcnow() + timedelta(hours=hours)).isoformat(),
+            "duration_min": 45,
+            "agenda": "Compare the two offers",
+            **changes,
+        }
+        return proposer.post(f"/api/v1/mentorships/{mentorship_id}/sessions", json=body)
+
+    def proposed(self, proposer: TestClient, mentorship_id: int, **changes: Any) -> int:
+        response = self.propose(proposer, mentorship_id, **changes)
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+
+    def audit(self, entity: str) -> list[tuple]:
+        """The entity type's audit rows, oldest first: (actor, entity id, action, from, to, reason)."""
         with self.app.state.session_factory() as db:
-            user = db.get(User, user_id)
+            rows = db.scalars(select(AuditLog).where(AuditLog.entity_type == entity).order_by(AuditLog.id))
+            return [(r.actor_id, r.entity_id, r.action, r.from_status, r.to_status, r.reason) for r in rows]
+
+    def set_row(self, model: type, row_id: int, **changes: object) -> None:
+        """Puts a row in a state directly, for cases the API can't reach yet or that would take many calls."""
+        with self.app.state.session_factory() as db:
+            row = db.get(model, row_id)
             for key, value in changes.items():
-                setattr(user, key, value)
+                setattr(row, key, value)
             db.commit()
+
+    def set_user(self, user_id: int, **changes: object) -> None:
+        self.set_row(User, user_id, **changes)
 
     def hide(self, mentor_id: int) -> None:
         with self.app.state.session_factory() as db:

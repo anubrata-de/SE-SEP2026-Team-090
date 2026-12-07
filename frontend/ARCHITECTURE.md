@@ -227,7 +227,9 @@ Every action refreshes every query, so counts in the header, dashboards and list
 | `listMentors`, `getMentor`, `getMentorSuggestions` | `discovery/router.py` |
 | Requests | `requests/router.py` |
 | Admin verification, tags and settings | `accounts/`, `tags/` and `rules/` `admin_router.py` |
-| Mentorships, sessions, feedback, safety, the other admin functions, insights | Not built yet: backend phases 4 to 6 (`backend/plan.md`) |
+| Mentorships and messages | `mentorships/router.py` |
+| Sessions, feedback and `getFeedbackSummary` | `sessions/router.py` |
+| Safety, the other admin functions, insights | Not built yet: backend phases 5 and 6 (`backend/plan.md`) |
 
 ## Where new code goes
 

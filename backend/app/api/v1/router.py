@@ -11,11 +11,13 @@ from app.modules.accounts import admin_router as accounts_admin
 from app.modules.accounts import router as accounts
 from app.modules.auth import router as auth
 from app.modules.discovery import router as discovery
+from app.modules.mentorships import router as mentorships
 from app.modules.notifications import router as notifications
 from app.modules.profiles import router as profiles
 from app.modules.profiles import students_router as students
 from app.modules.requests import router as requests
 from app.modules.rules import admin_router as rules_admin
+from app.modules.sessions import router as sessions
 from app.modules.tags import admin_router as tags_admin
 from app.modules.tags import router as tags
 
@@ -34,5 +36,7 @@ api_router.include_router(profiles.router)
 api_router.include_router(students.router)
 api_router.include_router(discovery.router)
 api_router.include_router(requests.router)
+api_router.include_router(mentorships.router)
+api_router.include_router(sessions.router)
 api_router.include_router(tags.router)
 api_router.include_router(admin_router)

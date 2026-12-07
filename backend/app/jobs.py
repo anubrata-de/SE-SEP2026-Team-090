@@ -4,8 +4,6 @@ Each job runs in two places:
 - before the reads that depend on it (the `DueJobs` dependency), so nothing overdue is ever shown;
 - every JOB_INTERVAL_SECONDS in the background, started by the app's lifespan, so notifications
   go out even when nobody is using the app.
-
-Phase 4 adds the inactivity nudge here.
 """
 
 import asyncio
@@ -13,6 +11,7 @@ import logging
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.modules.mentorships import jobs as mentorship_jobs
 from app.modules.requests import jobs as request_jobs
 
 logger = logging.getLogger(__name__)
@@ -20,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 def run_due(db: Session) -> None:
     request_jobs.sweep(db)
+    mentorship_jobs.sweep(db)
 
 
 def _run_once(session_factory: sessionmaker[Session]) -> None:
