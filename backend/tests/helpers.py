@@ -1,8 +1,11 @@
 import os
+from collections.abc import Callable
+from threading import Thread
 from typing import Any
 
 from fastapi.testclient import TestClient
 from httpx import Response
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.errors import ApiError
@@ -126,3 +129,33 @@ def expect_error(response: Response, status: int, code: str, field: str | None =
     if field is not None:
         assert field in body.get("fields", {}), body
     return body
+
+
+class Meanwhile:
+    """Makes `call` in another thread, for tests where two changes overlap.
+
+    The call gets a database session of its own, closed when it's done, so a failing test leaves no locks behind.
+    """
+
+    def __init__(self, session_factory: sessionmaker[Session], call: Callable[[Session], Any]) -> None:
+        self.result: Any = None
+        self.error: Exception | None = None
+
+        def run() -> None:
+            try:
+                with session_factory() as db:
+                    self.result = call(db)
+            except Exception as exc:
+                self.error = exc
+
+        self._thread = Thread(target=run, daemon=True)
+        self._thread.start()
+
+    def is_waiting(self) -> bool:
+        """Still going after half a second, so it must be waiting for a lock."""
+        self._thread.join(timeout=0.5)
+        return self._thread.is_alive()
+
+    def finish(self) -> None:
+        self._thread.join(timeout=10)
+        assert not self._thread.is_alive(), "It never finished."

@@ -77,11 +77,11 @@ python -m app.db.schema --check   # fail if it's stale; tests/test_schema.py che
 
 - **Audit log (R11).** Every status change writes one `audit_log` row in the same transaction as the change. A trigger refuses `UPDATE` and `DELETE` on `audit_log`, so nobody can rewrite history, including admins.
 - **Rule settings (R14).** Every number in PRODUCT.md §4 is a row in `rule_settings`. A rule with no row uses its default from `app/modules/rules/constants.py`, so a new database needs no seeding.
-- **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/common/locks.py`). A second request then waits for the first one and sees its result.
+- **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/common/locks.py`). A second request then waits for the first one and sees its result. The same file gives the order to take locks in, so that two changes can't deadlock.
 
 ## Mock data
 
-For local development and demos, the API can answer from mock data instead of PostgreSQL: the same demo people as the frontend's mock mode (students, mentors, tags, profiles, requests, mentorships, messages, sessions, feedback, notifications).
+For local development and demos, the API can answer from mock data instead of PostgreSQL: the same demo people as the frontend's mock mode (students, mentors, tags, profiles, requests, mentorships, messages, sessions, feedback, reports, the audit log, notifications).
 
 1. Write the data, from `frontend/`: `npm run export:mock-data`. It fills `backend/mock_data/`, one `<table>.json` per table. The folder is gitignored.
 2. In `backend/.env`, set `USE_MOCK_DATA=true` and `ADMIN_EMAILS=mentoring.admin@study.iitm.ac.in`, keep `DEV_FAKE_GOOGLE=true`, then start the backend.
@@ -160,23 +160,39 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/sessions/{id}/complete`, `/missed` | Its student or mentor | SCHEDULED → COMPLETED or MISSED, once its time has passed (409 `TOO_EARLY` before). Completing opens feedback and completes a one-off mentorship |
 | POST | `/api/v1/sessions/{id}/feedback` | Its student or mentor | A rating of 1 to 5 and an optional comment (cut to 500) for a COMPLETED session, once each (409 `FEEDBACK_EXISTS`), within `feedback_window_days` (`FEEDBACK_CLOSED`). Can't be edited (R8) |
 | GET | `/api/v1/me/feedback-summary` | Mentor | Students' ratings of you: `count`, `min_count`, and `average`, null until there are `rating_min_count` (D-07) |
+| POST | `/api/v1/reports` | Student or mentor | Report another student or mentor to the admins in 20 to 1000 characters, with an optional `mentorship_id` (yours with that person). Messages are never attached (D-12), and the person isn't told |
+| POST, DELETE | `/api/v1/blocks/{user_id}` | Student or mentor | Block or unblock another student or mentor. Whoever blocked, neither can message the other or book a session, the student can't send the mentor a request (409 `BLOCKED`), and the mentor isn't suggested. Only the blocker sees `blocked_by_me` |
 | GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
 | POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED. Notifies the user |
 | POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason. Notifies the user with the reason |
+| GET | `/api/v1/admin/users` | Admin | Every account by name, 20 per page, with `hidden` and its count of `open_reports`. Filters: `q` (part of a name), `role`, `account_status`. No emails |
+| POST | `/api/v1/admin/users/{id}/suspend`, `/reinstate` | Admin | ACTIVE ⇄ SUSPENDED, for students and mentors. See "Suspending and deactivating" below |
+| POST | `/api/v1/admin/profiles/{id}/hide`, `/unhide` | Admin | Take a mentor out of search and suggestions, or put them back (R5) |
+| GET | `/api/v1/admin/reports` | Admin | Every report, newest first (`?status=OPEN\|RESOLVED`) |
+| POST | `/api/v1/admin/reports/{id}/resolve` | Admin | OPEN → RESOLVED with the `action` taken. `SUSPENSION` also suspends the reported account if it's still active; `NONE` and `WARNING` are only recorded |
+| POST | `/api/v1/admin/mentorships/{id}/suspend` | Admin | ACTIVE or PAUSED → SUSPENDED. Needs an open report on it or between its two people, or a suspended participant. Notifies both |
+| POST | `/api/v1/admin/mentorships/{id}/reinstate` | Admin | SUSPENDED → ACTIVE. 409 `MENTOR_FULL` without a free place (R3), or `ONGOING_LIMIT` (R4). Notifies both |
+| POST | `/api/v1/admin/mentorships/{id}/end` | Admin | SUSPENDED → ENDED, with a reason of 5 to 300 that both participants see. Notifies both |
 | GET, POST | `/api/v1/admin/tags` | Admin | Every tag, inactive ones included; or create one (name 2 to 40, unique in its type ignoring case: 409 `TAG_EXISTS`) |
 | PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
 | GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order |
+| GET | `/api/v1/admin/audit-log` | Admin | One row per change, newest first, 25 per page. Filters: `entity_type`, `entity_id`. `actor` is null for the system. Read-only (R11) |
 
-Every status change above writes an audit row (R11), and so do tag changes and each changed setting (`SET <key>`).
+Every status change above writes an audit row (R11), and so do hiding a mentor, tag changes and each changed setting (`SET <key>`). Blocks don't.
 
 **Scheduled jobs (D-02, D-08).**
 
 - **Expiry:** an unanswered request expires at `expires_at`, which starts the cooldown and tells the student.
 - **Reminders:** the mentor is reminded on `reminder_first_day` and `reminder_second_day`.
 - **Inactivity nudge:** both participants hear once when an ACTIVE or PAUSED mentorship has had no activity for `inactivity_nudge_days`. New activity re-arms it. Nothing ends automatically.
-- **When they run:** before every request, mentor and notification read, so nothing overdue is ever shown, and every `JOB_INTERVAL_SECONDS` (default 300) in the background (`app/jobs.py`).
+- **When they run:** before every request, mentor, notification and audit log read, so nothing overdue is ever shown, and every `JOB_INTERVAL_SECONDS` (default 300) in the background (`app/jobs.py`).
 
-**Deactivating (R10)** cancels the user's pending requests, sent and received, and ends their mentorships, telling the people affected. A saved change to a student or mentor profile, or to your name, counts as a profile edit, which lets a rejected account resubmit (D-11). Saving the same values again doesn't, and nor does changing availability.
+**Suspending and deactivating (R10).** Both log the user out at once and cancel their pending requests, sent and received. The other people are told.
+
+- An admin **suspending** an account also suspends its ACTIVE and PAUSED mentorships. Reinstating the account leaves them suspended until an admin reinstates each one.
+- A user **deactivating** their own account ends their mentorships. It can't be undone.
+
+**Profile edits (D-11).** A saved change to a student or mentor profile, or to your name, counts as a profile edit, which lets a rejected account resubmit (D-11). Saving the same values again doesn't, and nor does changing availability.
 
 Errors use the frontend's shape: `{"code", "message", "fields"?}`. Validation errors are `400 VALIDATION`, as in the mock API.
 
@@ -197,7 +213,7 @@ app/
   modules/<area>/    router.py (+ admin_router.py), constants.py (schema structure), models.py, schemas.py,
                      service.py (the rules)
     auth/            /auth routes; Google token check, email rules, sign-up tokens, sessions
-    accounts/        users, sign-up, verification, deactivation
+    accounts/        users, sign-up, verification, suspension and deactivation, the admin's user list
     profiles/        student and mentor profiles, profile tags, career path, availability
     tags/            the admin-managed pathway, domain and skill lists
     discovery/       mentor search, a mentor's page, suggestions, match scores and request eligibility;
@@ -205,6 +221,7 @@ app/
     requests/        mentoring requests, their limits (R1 to R6), and jobs.py: expiry and reminders
     mentorships/     the mentorship lifecycle and message thread, and jobs.py: the inactivity nudge
     sessions/        sessions both participants agree to, and feedback after them
+    safety/          reports, which admins resolve, and blocks between two people
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)

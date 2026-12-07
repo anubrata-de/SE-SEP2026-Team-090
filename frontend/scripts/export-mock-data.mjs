@@ -3,8 +3,7 @@
 //
 //   npm run export:mock-data          then, in backend/.env: USE_MOCK_DATA=true
 //
-// Only tables the backend has are written. Reports and blocks arrive with backend phase 5; add them
-// here when their tables exist.
+// Every table is written except the rule settings, which start at the same defaults on both sides.
 
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -92,6 +91,9 @@ try {
     messages: db.messages.map((m) => ({ ...m })),
     sessions: db.sessions.map(({ proposed_by, ...s }) => ({ ...s, proposed_by_id: proposed_by })),
     feedback: db.feedback.map(({ given_by, ...f }) => ({ ...f, given_by_id: given_by })),
+    reports: db.reports.map(({ resolved_by, ...r }) => ({ ...r, resolved_by_id: resolved_by })),
+    blocks: db.blocks.map((b) => ({ ...b })),
+    audit_log: db.audit.map((a) => ({ ...a })),
     notifications: db.notifications
       .filter((n) => NOTIFICATION_TYPES.has(n.type))
       .map((n) => ({ ...n })),

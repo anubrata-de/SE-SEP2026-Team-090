@@ -9,7 +9,6 @@ from app.common.clock import clock
 from app.modules.accounts import service as accounts_service
 from app.modules.accounts.constants import AccountStatus
 from app.modules.accounts.models import User
-from app.modules.discovery import links
 from app.modules.mentorships import service as mentorships_service
 from app.modules.mentorships.constants import MentorshipStatus
 from app.modules.mentorships.models import Mentorship
@@ -244,13 +243,11 @@ def test_the_thread_closes_with_the_mentorship_but_stays_readable(world: World) 
         assert [m["body"] for m in student.get(f"{MENTORSHIPS}/{mentorship_id}/messages").json()] == ["Hello", "While PAUSED"]
 
 
-def test_a_block_stops_messages_both_ways(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Blocks arrive in phase 5. Until then this stands in for the table."""
+def test_a_block_stops_messages_both_ways(world: World) -> None:
     meera, meera_id = world.mentor("Meera Iyer")
-    student, student_id = world.student()
+    student, _ = world.student()
     mentorship_id = world.mentorship(student, meera, meera_id)
-    blocks = {student_id: frozenset({meera_id})}
-    monkeypatch.setattr(links, "blocked_by", lambda db, user_id: blocks.get(user_id, frozenset()))
+    world.block(student, meera_id)
 
     expect_error(_say(student, mentorship_id, "Hello"), 409, "BLOCKED")
     expect_error(_say(meera, mentorship_id, "Hello"), 409, "BLOCKED")

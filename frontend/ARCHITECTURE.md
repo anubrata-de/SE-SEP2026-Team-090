@@ -226,10 +226,16 @@ Every action refreshes every query, so counts in the header, dashboards and list
 | `listTags` | `tags/router.py` |
 | `listMentors`, `getMentor`, `getMentorSuggestions` | `discovery/router.py` |
 | Requests | `requests/router.py` |
-| Admin verification, tags and settings | `accounts/`, `tags/` and `rules/` `admin_router.py` |
+| Admin verification, users, suspending and reinstating accounts | `accounts/admin_router.py` |
+| `hideProfile`, `unhideProfile` | `profiles/admin_router.py` |
+| Admin tags and settings | `tags/` and `rules/` `admin_router.py` |
 | Mentorships and messages | `mentorships/router.py` |
 | Sessions, feedback and `getFeedbackSummary` | `sessions/router.py` |
-| Safety, the other admin functions, insights | Not built yet: backend phases 5 and 6 (`backend/plan.md`) |
+| `createReport`, `blockUser`, `unblockUser` | `safety/router.py` |
+| Admin reports | `safety/admin_router.py` |
+| Admin suspending, reinstating and ending a mentorship | `mentorships/admin_router.py` |
+| `getAuditLog` | `audit/admin_router.py` |
+| Insights | Not built yet: backend phase 6 (`backend/plan.md`) |
 
 ## Where new code goes
 

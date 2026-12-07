@@ -451,7 +451,7 @@ If you change a row shape or the seed, bump `DB_VERSION` in [db.ts](db.ts) so br
 These came up while writing this page and are not fixed yet:
 
 1. **R2 and suspended mentorships.** PRODUCT.md says a student can't send a new request to, or be accepted by, a mentor they already have an ACTIVE, PAUSED or SUSPENDED mentorship with. The mock checks only ACTIVE and PAUSED, and `acceptRequest` doesn't check for an existing mentorship. So while a mentorship is suspended, the same pair can start a second one.
-2. **Reinstating a mentorship ignores capacity.** PRODUCT.md allows SUSPENDED to ACTIVE only while the mentor is under capacity (R3). `reinstateMentorshipAsAdmin` doesn't check, so a mentor can end up over capacity.
+2. **Reinstating a mentorship ignores capacity.** PRODUCT.md allows SUSPENDED to ACTIVE only while the mentor is under capacity (R3). `reinstateMentorshipAsAdmin` doesn't check, so a mentor can end up over capacity. Nor does it check the student's ongoing limit (R4), which the backend does.
 3. **Deactivating leaves suspended mentorships.** PRODUCT.md ends ACTIVE, PAUSED and SUSPENDED mentorships when a participant deactivates (R10). The mock ends only ACTIVE and PAUSED ones.
 
 The four gaps between the UI and the API list are in [frontend/README.md](../../README.md#notes-for-the-backend).

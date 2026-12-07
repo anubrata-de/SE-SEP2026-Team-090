@@ -2,7 +2,9 @@
 
 `app/jobs.py` runs it before reads that depend on it, so an expired request is never shown as
 pending, and every few minutes in the background. Rows are taken with FOR UPDATE SKIP LOCKED,
-so two sweeps at once never handle the same request twice.
+so two sweeps at once never handle the same request twice. The people involved are held first
+(common/locks.py), so a sweep can't deadlock with one of them being suspended or deactivated; a
+request whose student or mentor is locked waits for the next sweep.
 """
 
 import math
@@ -12,6 +14,8 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.common.clock import utcnow
+from app.common.locks import hold_free_rows
+from app.modules.accounts.models import User
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
 from app.modules.notifications import service as notifications
@@ -37,18 +41,23 @@ def sweep(db: Session) -> int:
     """Expires overdue PENDING requests and sends due reminders. Returns how many requests it changed."""
     rules = get_rules(db)
     now = utcnow()
+    is_due = (
+        MentoringRequest.status == RequestStatus.PENDING,
+        or_(
+            MentoringRequest.expires_at <= now,
+            and_(
+                MentoringRequest.reminders_sent < MAX_REMINDERS,
+                MentoringRequest.created_at <= now - timedelta(days=rules.reminder_first_day),
+            ),
+        ),
+    )
+    pairs = db.execute(select(MentoringRequest.student_id, MentoringRequest.mentor_id).where(*is_due)).all()
+    if not pairs:
+        return 0
+    held = hold_free_rows(db, User, {user_id for pair in pairs for user_id in pair})
     due = (
         select(MentoringRequest)
-        .where(
-            MentoringRequest.status == RequestStatus.PENDING,
-            or_(
-                MentoringRequest.expires_at <= now,
-                and_(
-                    MentoringRequest.reminders_sent < MAX_REMINDERS,
-                    MentoringRequest.created_at <= now - timedelta(days=rules.reminder_first_day),
-                ),
-            ),
-        )
+        .where(*is_due, MentoringRequest.student_id.in_(held), MentoringRequest.mentor_id.in_(held))
         .options(selectinload(MentoringRequest.student), selectinload(MentoringRequest.mentor))
         .with_for_update(skip_locked=True, of=MentoringRequest)
     )
@@ -91,6 +100,5 @@ def sweep(db: Session) -> int:
                 link=MENTOR_REQUESTS_PAGE,
             )
             changed += 1
-    if changed:
-        db.commit()
+    db.commit()  # Even if nothing changed, so the read that follows doesn't keep these locks.
     return changed

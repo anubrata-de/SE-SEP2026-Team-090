@@ -1,16 +1,15 @@
 """Mentorship rules (E5, PRODUCT.md §3 "Mentorship"): the lifecycle, the message thread, and what each side sees.
 
-Phase 5 adds the admin actions: suspend, reinstate and end.
-
-Every change goes through `lock_own`, which holds both participants' user rows and locks the mentorship, so
-changes to one mentorship, its thread and its sessions happen one at a time.
+A participant's change goes through `lock_own`, and an admin's through `_lock_as_admin`. Both hold the two
+participants' user rows and lock the mentorship, so changes to one mentorship, its thread and its sessions happen
+one at a time.
 """
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.orm.interfaces import ORMOption
 
@@ -18,17 +17,21 @@ from app.common.clock import utcnow
 from app.common.locks import get_for_update, hold_rows
 from app.common.transitions import require_transition
 from app.errors import conflict, not_found
+from app.modules.accounts.constants import AccountStatus
 from app.modules.accounts.models import User
 from app.modules.accounts.schemas import PersonSummary
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
 from app.modules.discovery import links
 from app.modules.mentorships.constants import (
+    ADMIN_TRANSITIONS,
     DEACTIVATION_END_REASON,
     LINKED_STATUSES,
     LIST_ORDER,
     ONE_OFF_COMPLETED_REASON,
+    OPEN_REPORT_REASON,
     OPEN_STATUSES,
+    PARTICIPANT_SUSPENDED_REASON,
     PARTICIPANT_TRANSITIONS,
     MentorshipAuditAction,
     MentorshipStatus,
@@ -37,9 +40,13 @@ from app.modules.mentorships.models import Mentorship, Message
 from app.modules.mentorships.schemas import AdminMentorshipOut, MentorshipOut, MessageOut
 from app.modules.notifications import service as notifications
 from app.modules.notifications.constants import MESSAGE_PREVIEW_CHARS, NotificationType
+from app.modules.profiles import service as profiles
 from app.modules.profiles.constants import Mode
+from app.modules.profiles.models import MentorProfile
 from app.modules.requests.models import MentoringRequest
 from app.modules.rules.service import get_rules
+from app.modules.safety.constants import ReportStatus
+from app.modules.safety.models import Report
 from app.modules.sessions.constants import SessionStatus
 from app.modules.sessions.models import MentoringSession
 from app.modules.sessions.views import session_views
@@ -156,11 +163,20 @@ def read(db: Session, user: User, mentorship_id: int) -> MentorshipOut:
     return _views(db, [own(db, user, mentorship_id)], user)[0]
 
 
-def read_as_admin(db: Session, mentorship_id: int) -> AdminMentorshipOut:
-    """Its status and its number of agreed sessions, and nothing else (R9, D-12)."""
+def _any(db: Session, mentorship_id: int) -> Mentorship:
+    """Anyone's mentorship, for an admin."""
     mentorship = db.get(Mentorship, mentorship_id)
     if mentorship is None:
         raise not_found("That mentorship")
+    return mentorship
+
+
+def read_as_admin(db: Session, mentorship_id: int) -> AdminMentorshipOut:
+    return _admin_view(db, _any(db, mentorship_id))
+
+
+def _admin_view(db: Session, mentorship: Mentorship) -> AdminMentorshipOut:
+    """Its status and its number of agreed sessions, and nothing else (R9, D-12)."""
     agreed = db.scalar(
         select(func.count())
         .select_from(MentoringSession)
@@ -188,10 +204,12 @@ def touch(mentorship: Mentorship) -> None:
 
 
 _DONE = {
-    MentorshipStatus.PAUSED: "paused",
-    MentorshipStatus.ACTIVE: "resumed",
-    MentorshipStatus.COMPLETED: "completed",
-    MentorshipStatus.ENDED: "ended",
+    MentorshipAuditAction.PAUSE: "paused",
+    MentorshipAuditAction.RESUME: "resumed",
+    MentorshipAuditAction.COMPLETE: "completed",
+    MentorshipAuditAction.END: "ended",
+    MentorshipAuditAction.SUSPEND: "suspended",
+    MentorshipAuditAction.REINSTATE: "reinstated",
 }
 
 
@@ -202,13 +220,14 @@ def _move(
     target: MentorshipStatus,
     action: MentorshipAuditAction,
     reason: str | None = None,
+    allowed: Mapping[MentorshipStatus, frozenset[MentorshipStatus]] = PARTICIPANT_TRANSITIONS,
 ) -> None:
     """Changes a locked mentorship's status, with its audit row. The caller commits."""
     require_transition(
-        PARTICIPANT_TRANSITIONS,
+        allowed,
         mentorship.status,
         target,
-        f"This mentorship is {mentorship.status.lower()}, so it can't be {_DONE[target]}.",
+        f"This mentorship is {mentorship.status.lower()}, so it can't be {_DONE[action]}.",
     )
     previous = mentorship.status
     mentorship.status = target
@@ -269,6 +288,96 @@ def complete_one_off(db: Session, mentorship: Mentorship) -> None:
     """
     if mentorship.mode == Mode.ONE_OFF and mentorship.status in OPEN_STATUSES:
         _move(db, mentorship, None, MentorshipStatus.COMPLETED, MentorshipAuditAction.COMPLETE, ONE_OFF_COMPLETED_REASON)
+
+
+# ---- What an admin changes (E6) ------------------------------------------------------------
+
+
+def _lock_as_admin(db: Session, mentorship_id: int) -> Mentorship:
+    """`lock_own` for an admin."""
+    mentorship = _any(db, mentorship_id)
+    hold_rows(db, User, (mentorship.student_id, mentorship.mentor_id))
+    locked = get_for_update(db, Mentorship, mentorship_id)
+    assert locked is not None
+    return locked
+
+
+def _tell_both(db: Session, mentorship: Mentorship, news: str) -> None:
+    for user_id in (mentorship.student_id, mentorship.mentor_id):
+        notifications.notify(db, user_id, NotificationType.MENTORSHIP_CHANGED, news, link=mentorship_page(mentorship.id))
+
+
+def _suspension_reason(db: Session, mentorship: Mentorship) -> str | None:
+    """Why an admin may suspend this mentorship now: an open report, or a suspended participant. None if they can't."""
+    pair = (mentorship.student_id, mentorship.mentor_id)
+    reported = exists().where(
+        Report.status == ReportStatus.OPEN,
+        or_(
+            Report.mentorship_id == mentorship.id,
+            and_(Report.reporter_id.in_(pair), Report.reported_user_id.in_(pair)),
+        ),
+    )
+    if db.scalar(select(reported)):
+        return OPEN_REPORT_REASON
+    if db.scalar(select(exists().where(User.id.in_(pair), User.account_status == AccountStatus.SUSPENDED))):
+        return PARTICIPANT_SUSPENDED_REASON
+    return None
+
+
+def suspend_as_admin(db: Session, admin: User, mentorship_id: int) -> AdminMentorshipOut:
+    """ACTIVE or PAUSED → SUSPENDED, while an admin looks into a report. Frees the mentor's place. Notifies both."""
+    mentorship = _lock_as_admin(db, mentorship_id)
+    reason = _suspension_reason(db, mentorship)
+    if reason is None:
+        raise conflict(
+            "INVALID_TRANSITION", "A mentorship can only be suspended for an open report or a suspended participant."
+        )
+    _move(db, mentorship, admin.id, MentorshipStatus.SUSPENDED, MentorshipAuditAction.SUSPEND, reason, ADMIN_TRANSITIONS)
+    _tell_both(db, mentorship, "Your mentorship is suspended while an admin reviews a report")
+    db.commit()
+    return _admin_view(db, mentorship)
+
+
+def reinstate_as_admin(db: Session, admin: User, mentorship_id: int) -> AdminMentorshipOut:
+    """SUSPENDED → ACTIVE, even if it was paused before. Notifies both.
+
+    A suspended mentorship doesn't count towards the mentor's capacity (R3) or the student's ongoing limit (R4), so
+    either may have filled up since. The locks are the ones accepting a request takes, so the two can't race.
+    """
+    mentorship = _any(db, mentorship_id)
+    get_for_update(db, User, mentorship.student_id)
+    hold_rows(db, User, [mentorship.mentor_id])
+    profile = get_for_update(db, MentorProfile, mentorship.mentor_id)
+    locked = get_for_update(db, Mentorship, mentorship_id)
+    assert profile is not None and locked is not None
+
+    _move(db, locked, admin.id, MentorshipStatus.ACTIVE, MentorshipAuditAction.REINSTATE, allowed=ADMIN_TRANSITIONS)
+    # Both counts below include this mentorship now. A refusal leaves nothing saved.
+    if profiles.places_used(db, locked.mentor_id) > profile.capacity:
+        raise conflict(
+            "MENTOR_FULL",
+            f"{locked.mentor.name} is at capacity ({profile.capacity} of {profile.capacity}), so this mentorship can't be "
+            "reinstated until they have a free place.",
+        )
+    limit = get_rules(db).ongoing_mentorship_limit
+    if locked.mode == Mode.ONGOING and links.student_links(db, locked.student_id).ongoing_count > limit:
+        raise conflict(
+            "ONGOING_LIMIT",
+            f"{locked.student.name} already has {limit} ongoing mentorships, the most allowed, so this one can't be reinstated.",
+        )
+    touch(locked)
+    _tell_both(db, locked, "Your mentorship is active again")
+    db.commit()
+    return _admin_view(db, locked)
+
+
+def end_as_admin(db: Session, admin: User, mentorship_id: int, reason: str) -> AdminMentorshipOut:
+    """SUSPENDED → ENDED, with a reason both participants see. Notifies both."""
+    mentorship = _lock_as_admin(db, mentorship_id)
+    _move(db, mentorship, admin.id, MentorshipStatus.ENDED, MentorshipAuditAction.END, reason, ADMIN_TRANSITIONS)
+    _tell_both(db, mentorship, "An admin ended your mentorship")
+    db.commit()
+    return _admin_view(db, mentorship)
 
 
 # ---- The message thread (US-06, R7) --------------------------------------------------------
@@ -349,12 +458,46 @@ def start(db: Session, request: MentoringRequest, actor_id: int, now: datetime) 
     return mentorship
 
 
+def linked_students(db: Session, mentor_id: int) -> set[int]:
+    """The students in this mentor's ACTIVE, PAUSED and SUSPENDED mentorships."""
+    query = select(Mentorship.student_id).where(Mentorship.mentor_id == mentor_id, Mentorship.status.in_(LINKED_STATUSES))
+    return set(db.scalars(query))
+
+
+def suspend_all_for(db: Session, admin_id: int, user_id: int) -> None:
+    """R10: an admin suspended a participant, so their ACTIVE and PAUSED mentorships are suspended. The caller commits."""
+    query = (
+        select(Mentorship)
+        .where(or_(Mentorship.student_id == user_id, Mentorship.mentor_id == user_id), Mentorship.status.in_(OPEN_STATUSES))
+        .order_by(Mentorship.id)
+        .with_for_update()
+    )
+    for mentorship in db.scalars(query):
+        _move(
+            db,
+            mentorship,
+            admin_id,
+            MentorshipStatus.SUSPENDED,
+            MentorshipAuditAction.SUSPEND,
+            PARTICIPANT_SUSPENDED_REASON,
+            ADMIN_TRANSITIONS,
+        )
+        notifications.notify(
+            db,
+            mentorship.other_participant(user_id),
+            NotificationType.MENTORSHIP_CHANGED,
+            "Your mentorship is suspended while an admin reviews an account",
+            link=mentorship_page(mentorship.id),
+        )
+
+
 def end_all_for(db: Session, user_id: int) -> None:
     """R10: a participant deactivated, so their ACTIVE, PAUSED and SUSPENDED mentorships end. The caller commits."""
     now = utcnow()
     query = (
         select(Mentorship)
         .where(or_(Mentorship.student_id == user_id, Mentorship.mentor_id == user_id), Mentorship.status.in_(LINKED_STATUSES))
+        .order_by(Mentorship.id)
         .with_for_update()
     )
     for mentorship in db.scalars(query):

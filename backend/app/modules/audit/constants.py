@@ -26,3 +26,5 @@ ACTION_MAX = 40  # e.g. "VERIFY", or "SET <rule key>" for settings
 # Statuses, or the old and new value for RENAME (tag names) and SET (rule values).
 STATUS_MAX = 80
 REASON_MAX = 500
+
+AUDIT_PAGE_SIZE = 25

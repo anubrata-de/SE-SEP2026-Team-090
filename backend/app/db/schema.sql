@@ -192,6 +192,18 @@ CREATE TABLE rule_settings (
 	CONSTRAINT fk_rule_settings_updated_by_id_users FOREIGN KEY(updated_by_id) REFERENCES users (id)
 );
 
+CREATE TABLE blocks (
+	blocker_id INTEGER NOT NULL,
+	blocked_id INTEGER NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	CONSTRAINT pk_blocks PRIMARY KEY (blocker_id, blocked_id),
+	CONSTRAINT ck_blocks_not_self CHECK (blocker_id <> blocked_id),
+	CONSTRAINT fk_blocks_blocker_id_users FOREIGN KEY(blocker_id) REFERENCES users (id),
+	CONSTRAINT fk_blocks_blocked_id_users FOREIGN KEY(blocked_id) REFERENCES users (id)
+);
+
+CREATE INDEX ix_blocks_blocked_id ON blocks (blocked_id);
+
 CREATE TABLE mentorships (
 	id SERIAL NOT NULL,
 	request_id INTEGER NOT NULL,
@@ -229,6 +241,33 @@ CREATE TABLE messages (
 );
 
 CREATE INDEX ix_messages_mentorship_id_created_at ON messages (mentorship_id, created_at);
+
+CREATE TABLE reports (
+	id SERIAL NOT NULL,
+	reporter_id INTEGER NOT NULL,
+	reported_user_id INTEGER NOT NULL,
+	mentorship_id INTEGER,
+	reason VARCHAR(1000) NOT NULL,
+	status VARCHAR(32) NOT NULL,
+	admin_action VARCHAR(32),
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	resolved_at TIMESTAMP WITH TIME ZONE,
+	resolved_by_id INTEGER,
+	CONSTRAINT pk_reports PRIMARY KEY (id),
+	CONSTRAINT ck_reports_not_self CHECK (reporter_id <> reported_user_id),
+	CONSTRAINT fk_reports_reporter_id_users FOREIGN KEY(reporter_id) REFERENCES users (id),
+	CONSTRAINT fk_reports_reported_user_id_users FOREIGN KEY(reported_user_id) REFERENCES users (id),
+	CONSTRAINT fk_reports_mentorship_id_mentorships FOREIGN KEY(mentorship_id) REFERENCES mentorships (id),
+	CONSTRAINT ck_reports_status CHECK (status IN ('OPEN', 'RESOLVED')),
+	CONSTRAINT ck_reports_admin_action CHECK (admin_action IN ('NONE', 'WARNING', 'SUSPENSION')),
+	CONSTRAINT fk_reports_resolved_by_id_users FOREIGN KEY(resolved_by_id) REFERENCES users (id)
+);
+
+CREATE INDEX ix_reports_created_at ON reports (created_at);
+
+CREATE INDEX ix_reports_mentorship_id ON reports (mentorship_id);
+
+CREATE INDEX ix_reports_reported_user_id_status ON reports (reported_user_id, status);
 
 CREATE TABLE sessions (
 	id SERIAL NOT NULL,

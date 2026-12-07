@@ -2,7 +2,7 @@
 
 A saved change to a student or mentor profile counts as a profile edit, which lets a rejected
 account resubmit for verification (D-11). Saving the same values again doesn't, and nor does
-changing availability.
+changing availability. An admin hiding a profile isn't one either.
 """
 
 import math
@@ -14,8 +14,10 @@ from sqlalchemy.orm import Session
 from app.common.clock import utcnow
 from app.common.locks import get_for_update
 from app.errors import ApiError, forbidden, not_found
-from app.modules.accounts.constants import Role
+from app.modules.accounts.constants import Role, UserAuditAction
 from app.modules.accounts.models import User
+from app.modules.audit import service as audit
+from app.modules.audit.constants import AuditEntity
 from app.modules.mentorships.constants import OPEN_STATUSES
 from app.modules.mentorships.models import Mentorship
 from app.modules.profiles.constants import (
@@ -301,3 +303,32 @@ def update_availability(db: Session, user: User, body: AvailabilityIn) -> Mentor
         profile.accepting_requests = body.accepting_requests
     db.commit()
     return _mentor_out(db, profile)
+
+
+# ---- Hiding a mentor (R5) --------------------------------------------------------------------
+
+
+def set_hidden(db: Session, admin: User, user_id: int, hidden: bool) -> None:
+    """An admin takes a mentor out of search and suggestions, or puts them back.
+
+    Their account, verification, requests and mentorships don't change. Asking for what's already so changes nothing.
+    """
+    user = db.get(User, user_id)
+    if user is None:
+        raise not_found("That user")
+    if user.role != Role.MENTOR:
+        message = "Only mentor profiles appear in search."
+        raise ApiError(400, "VALIDATION", message, {"user_id": message})
+    profile = get_for_update(db, MentorProfile, user.id)
+    assert profile is not None
+    if profile.is_hidden == hidden:
+        return
+    profile.is_hidden = hidden
+    audit.record(
+        db,
+        actor_id=admin.id,
+        entity=AuditEntity.USER,
+        entity_id=user.id,
+        action=UserAuditAction.HIDE if hidden else UserAuditAction.UNHIDE,
+    )
+    db.commit()

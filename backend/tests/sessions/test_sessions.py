@@ -11,7 +11,6 @@ from app.common.clock import clock, utcnow
 from app.errors import ApiError
 from app.modules.accounts.constants import AccountStatus
 from app.modules.accounts.models import User
-from app.modules.discovery import links
 from app.modules.mentorships import service as mentorships_service
 from app.modules.mentorships.constants import MentorshipStatus
 from app.modules.mentorships.models import Mentorship
@@ -260,11 +259,9 @@ def test_both_accounts_must_be_active(ongoing: Pair) -> None:
     expect_error(_act(ongoing.student, waiting, "confirm"), 409, "NOT_ACTIVE")
 
 
-def test_a_block_stops_proposing_and_confirming(ongoing: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Blocks arrive in phase 5. Until then this stands in for the table."""
+def test_a_block_stops_proposing_and_confirming(ongoing: Pair) -> None:
     waiting = ongoing.world.proposed(ongoing.student, ongoing.id)
-    blocks = {ongoing.mentor_id: frozenset({ongoing.student_id})}
-    monkeypatch.setattr(links, "blocked_by", lambda db, user_id: blocks.get(user_id, frozenset()))
+    ongoing.world.block(ongoing.mentor, ongoing.student_id)
     expect_error(ongoing.world.propose(ongoing.student, ongoing.id), 409, "BLOCKED")
     expect_error(ongoing.world.propose(ongoing.mentor, ongoing.id), 409, "BLOCKED")
     expect_error(_act(ongoing.mentor, waiting, "confirm"), 409, "BLOCKED")

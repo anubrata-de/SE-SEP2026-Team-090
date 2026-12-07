@@ -111,5 +111,20 @@ class VerificationQueueItem(Model):
     iitm_email: bool = True
 
 
+class AdminUserRow(Model):
+    """One account in the admin's user list. Never an email address (R7)."""
+
+    id: int
+    name: str
+    role: Role
+    account_status: AccountStatus
+    verification_status: VerificationStatus
+    # An admin hid their profile from search and suggestions (R5).
+    hidden: bool
+    created_at: datetime
+    # Reports about them that are still OPEN.
+    open_reports: int
+
+
 class RejectIn(Model):
     reason: str = Field(min_length=REJECTION_REASON_MIN, max_length=REJECTION_REASON_MAX)
