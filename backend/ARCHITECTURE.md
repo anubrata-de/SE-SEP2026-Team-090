@@ -75,7 +75,8 @@ Each feature is a folder with the same set of files, following the npcyf-backend
 | `tags/` | `tags` | `/tags`. Admin: every tag; create, rename, switch on and off | The admin-managed pathway, domain and skill lists |
 | `discovery/` | none | `/mentors`: search, suggestions, a mentor's page | Search, a mentor's page, suggestions, match scores, request eligibility. `links.py` gathers what links a student to mentors (requests, mentorships, cooldowns, blocks, ratings) |
 | `requests/` | `mentoring_requests` | `/requests`: send, list, read, accept, decline, withdraw | Requests and their limits (R1 to R6). `jobs.py` handles expiry and reminders (D-02) |
-| `mentorships/` | `mentorships` | none yet (Phase 4) | Starting a mentorship on accept, and ending them on deactivation. Phase 4 adds the lifecycle |
+| `mentorships/` | `mentorships`, `messages` | `/mentorships`: list, read, pause, resume, complete, end, messages | The mentorship lifecycle and its message thread; starting one on accept and ending them on deactivation (R10). `jobs.py` sends the inactivity nudge (D-08) |
+| `sessions/` | `sessions`, `feedback` | `/mentorships/{id}/sessions`, `/sessions/{id}`: propose, confirm, decline, cancel, complete, missed, edit, feedback; `/me/feedback-summary` | Sessions both participants agree to (D-13) and ratings after them (R8). `views.py` builds a session's response, apart from `service.py` so that `mentorships/` can use it without an import cycle |
 | `notifications/` | `notifications` | `/me/notifications`: list, mark one read, mark all read | In-app notifications, written in the same transaction as the change they report |
 | `audit/` | `audit_log` | none | The append-only audit log (R11). A database trigger refuses UPDATE and DELETE |
 | `rules/` | `rule_settings` | Admin: read and change the rule values | Admin-editable rule values (R14), with defaults in `constants.py` |
@@ -93,7 +94,7 @@ middlewares/
 ```
 common/
 ├── clock.py              utcnow(): the app's "now". Tests move it forward with clock.advance()
-├── locks.py              get_for_update() (SELECT ... FOR UPDATE) and advisory_lock()
+├── locks.py              get_for_update() (SELECT ... FOR UPDATE), hold_rows() and advisory_lock(), and the lock order
 ├── transitions.py        require_transition(): an unlisted status change is 409 INVALID_TRANSITION (R13)
 ├── pagination.py         Page[T] {items, total, page, page_size} and paginate()
 └── schemas.py            Model: the base for every request and response body
@@ -127,7 +128,7 @@ tests/
 ├── test_schema.py        schema.sql is current; every table and the audit trigger exist
 ├── accounts/             verification, resubmission, deactivation
 ├── auth/                 Google sign-in and sign-up, email rules, settings
-├── profiles/  tags/  rules/  discovery/  requests/  notifications/  audit/
+├── profiles/  tags/  rules/  discovery/  requests/  mentorships/  sessions/  notifications/  audit/
 └── common/               row locks
 ```
 
@@ -145,7 +146,7 @@ HTTP request
        CurrentUser / guard    loads the user from the session: 401 if none, 403 for the wrong role
        body and query         validated against modules/<area>/schemas.py: 400 VALIDATION
   → modules/<area>/service.py
-       lock rows              get_for_update(), student before mentor before request
+       lock rows              get_for_update(), in the order common/locks.py gives: users before the mentorship, and so on
        check                  require_transition(), limits read from get_rules()
        change                 update the rows
        record                 audit.record() for a status change; notify() whoever should know

@@ -216,3 +216,52 @@ CREATE TABLE mentorships (
 CREATE INDEX ix_mentorships_mentor_id_status ON mentorships (mentor_id, status);
 
 CREATE INDEX ix_mentorships_student_id_status ON mentorships (student_id, status);
+
+CREATE TABLE messages (
+	id SERIAL NOT NULL,
+	mentorship_id INTEGER NOT NULL,
+	sender_id INTEGER NOT NULL,
+	body TEXT NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	CONSTRAINT pk_messages PRIMARY KEY (id),
+	CONSTRAINT fk_messages_mentorship_id_mentorships FOREIGN KEY(mentorship_id) REFERENCES mentorships (id),
+	CONSTRAINT fk_messages_sender_id_users FOREIGN KEY(sender_id) REFERENCES users (id)
+);
+
+CREATE INDEX ix_messages_mentorship_id_created_at ON messages (mentorship_id, created_at);
+
+CREATE TABLE sessions (
+	id SERIAL NOT NULL,
+	mentorship_id INTEGER NOT NULL,
+	scheduled_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	duration_min INTEGER NOT NULL,
+	meet_link VARCHAR(500),
+	agenda VARCHAR(500) NOT NULL,
+	shared_notes TEXT NOT NULL,
+	status VARCHAR(32) NOT NULL,
+	proposed_by_id INTEGER NOT NULL,
+	confirmed_at TIMESTAMP WITH TIME ZONE,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	completed_at TIMESTAMP WITH TIME ZONE,
+	CONSTRAINT pk_sessions PRIMARY KEY (id),
+	CONSTRAINT ck_sessions_duration_min_range CHECK (duration_min BETWEEN 15 AND 180),
+	CONSTRAINT fk_sessions_mentorship_id_mentorships FOREIGN KEY(mentorship_id) REFERENCES mentorships (id),
+	CONSTRAINT ck_sessions_status CHECK (status IN ('PROPOSED', 'SCHEDULED', 'DECLINED', 'COMPLETED', 'MISSED', 'CANCELLED')),
+	CONSTRAINT fk_sessions_proposed_by_id_users FOREIGN KEY(proposed_by_id) REFERENCES users (id)
+);
+
+CREATE INDEX ix_sessions_mentorship_id_scheduled_at ON sessions (mentorship_id, scheduled_at);
+
+CREATE TABLE feedback (
+	id SERIAL NOT NULL,
+	session_id INTEGER NOT NULL,
+	given_by_id INTEGER NOT NULL,
+	rating INTEGER NOT NULL,
+	comment VARCHAR(500) NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	CONSTRAINT pk_feedback PRIMARY KEY (id),
+	CONSTRAINT uq_feedback_session_id_given_by_id UNIQUE (session_id, given_by_id),
+	CONSTRAINT ck_feedback_rating_range CHECK (rating BETWEEN 1 AND 5),
+	CONSTRAINT fk_feedback_session_id_sessions FOREIGN KEY(session_id) REFERENCES sessions (id),
+	CONSTRAINT fk_feedback_given_by_id_users FOREIGN KEY(given_by_id) REFERENCES users (id)
+);

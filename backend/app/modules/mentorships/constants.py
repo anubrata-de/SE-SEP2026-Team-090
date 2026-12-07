@@ -1,9 +1,10 @@
-"""Mentorships: table, statuses, lifecycle and audit actions (PRODUCT.md §3 "Mentorship")."""
+"""Mentorships and their messages: tables, statuses, lifecycle, limits and audit actions (PRODUCT.md §3 "Mentorship")."""
 
 from collections.abc import Mapping
 from enum import StrEnum
 
 MENTORSHIPS_TABLE = "mentorships"
+MESSAGES_TABLE = "messages"
 
 
 class MentorshipStatus(StrEnum):
@@ -29,6 +30,21 @@ MENTORSHIP_TRANSITIONS: Mapping[MentorshipStatus, frozenset[MentorshipStatus]] =
     MentorshipStatus.SUSPENDED: frozenset({MentorshipStatus.ACTIVE, MentorshipStatus.ENDED}),
 }
 
+# What a participant may do themselves. Only an admin, or the system on deactivation, moves a SUSPENDED mentorship.
+PARTICIPANT_TRANSITIONS: Mapping[MentorshipStatus, frozenset[MentorshipStatus]] = {
+    MentorshipStatus.ACTIVE: frozenset({MentorshipStatus.PAUSED, MentorshipStatus.COMPLETED, MentorshipStatus.ENDED}),
+    MentorshipStatus.PAUSED: frozenset({MentorshipStatus.ACTIVE, MentorshipStatus.COMPLETED, MentorshipStatus.ENDED}),
+}
+
+# A participant's list: open ones first, then latest activity.
+LIST_ORDER = (
+    MentorshipStatus.ACTIVE,
+    MentorshipStatus.PAUSED,
+    MentorshipStatus.SUSPENDED,
+    MentorshipStatus.COMPLETED,
+    MentorshipStatus.ENDED,
+)
+
 
 class MentorshipAuditAction(StrEnum):
     CREATE = "CREATE"
@@ -42,3 +58,6 @@ class MentorshipAuditAction(StrEnum):
 
 END_REASON_MIN, END_REASON_MAX = 5, 300
 DEACTIVATION_END_REASON = "A participant deactivated their account"
+ONE_OFF_COMPLETED_REASON = "One-off call completed"
+
+MESSAGE_MIN, MESSAGE_MAX = 1, 2000

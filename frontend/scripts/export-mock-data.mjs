@@ -3,8 +3,8 @@
 //
 //   npm run export:mock-data          then, in backend/.env: USE_MOCK_DATA=true
 //
-// Only tables the backend has are written. Sessions, messages, feedback, reports and blocks arrive
-// with backend phases 4 and 5; add them here when their tables exist.
+// Only tables the backend has are written. Reports and blocks arrive with backend phase 5; add them
+// here when their tables exist.
 
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -18,7 +18,7 @@ const out = resolve(frontend, '../backend/mock_data');
 const NOTIFICATION_TYPES = new Set([
   'REQUEST_RECEIVED', 'REQUEST_ACCEPTED', 'REQUEST_DECLINED', 'REQUEST_EXPIRED', 'REQUEST_REMINDER',
   'SESSION_PROPOSED', 'SESSION_CONFIRMED', 'SESSION_DECLINED', 'SESSION_CANCELLED', 'FEEDBACK_OPEN',
-  'MENTORSHIP_CHANGED', 'NEW_MESSAGE', 'ACCOUNT_VERIFIED', 'ACCOUNT_REJECTED',
+  'MENTORSHIP_CHANGED', 'NEW_MESSAGE', 'ACCOUNT_VERIFIED', 'ACCOUNT_REJECTED', 'INACTIVITY_NUDGE',
 ]);
 
 const vite = await createServer({
@@ -89,6 +89,9 @@ try {
     ),
     mentoring_requests: db.requests.map((r) => ({ ...r })),
     mentorships: db.mentorships.map((m) => ({ ...m })),
+    messages: db.messages.map((m) => ({ ...m })),
+    sessions: db.sessions.map(({ proposed_by, ...s }) => ({ ...s, proposed_by_id: proposed_by })),
+    feedback: db.feedback.map(({ given_by, ...f }) => ({ ...f, given_by_id: given_by })),
     notifications: db.notifications
       .filter((n) => NOTIFICATION_TYPES.has(n.type))
       .map((n) => ({ ...n })),

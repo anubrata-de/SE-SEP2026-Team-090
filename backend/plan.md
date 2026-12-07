@@ -9,10 +9,10 @@ The backend implements the API the frontend already calls. `frontend/src/api/htt
 | 0 | PostgreSQL, feature modules, `schema.sql`, clock, row locks, transitions, audit log, notifications, rule settings, deactivate | Merged (#12) |
 | 1 | Profiles, tags, career path, availability, admin settings (E2) | Merged (#12) |
 | 2 | Mentor search, a mentor's page, suggestions, pagination (E3) | Merged (#13) |
-| 3 | Mentoring requests, the scheduled jobs, the `mentorships` table (E4) | Done, on `backend` |
-| 4 | Mentorships, messages, sessions and feedback (E5) | Next: Sprint 2, 23 Nov to 6 Dec |
-| 5 | Safety and admin: reports, blocks, users, suspension, audit log (E6) | Sprint 2 |
-| 6 | Admin insights and CSV export (E6) | Sprint 2 |
+| 3 | Mentoring requests, the scheduled jobs, the `mentorships` table (E4) | Merged (#14) |
+| 4 | Mentorships, messages, sessions and feedback (E5) | Done, on `mentorships-and-sessions` |
+| 5 | Safety and admin: reports, blocks, users, suspension, audit log (E6) | Next |
+| 6 | Admin insights and CSV export (E6) | After phase 5 |
 | 7 | Seed data, migrations, deployment, frontend switch-over | Sprint 2 to 3, by 20 Dec |
 
 Phase 3 completed the Sprint 1 core loop: a verified student finds a mentor, sends a request, and the mentor accepts it, which starts a mentorship.
@@ -53,11 +53,11 @@ Phase 3 filled in every placeholder that depends on requests or mentorships, bec
 - `_mentor_is_linked`;
 - deactivation's knock-on effects (R10).
 
-Two placeholders are left:
+Phase 4 filled in `rating_summary`, and added `blocked_by` as a placeholder because messages and sessions check for blocks. Two placeholders are left, both about blocks:
 
 | Placeholder | Returns now | Filled in by |
 |---|---|---|
-| `discovery/links.py` `rating_summary` | No ratings | Phase 4 (feedback) |
+| `discovery/links.py` `blocked_by` (and `is_blocked_pair`, which uses it) | Nobody | Phase 5 |
 | `discovery/links.py` `student_links`: blocks | None | Phase 5 |
 
 ---
@@ -141,11 +141,13 @@ Rows are taken with `FOR UPDATE SKIP LOCKED`, so overlapping sweeps don't do the
 
 ## Phase 4: Mentorships, messages, sessions and feedback (E5)
 
+**Done.** This section describes what was built, for reference. Messages are in `modules/mentorships/`; sessions and feedback are in `modules/sessions/`. The `BLOCKED` checks are in place, and start refusing once phase 5 adds the `blocks` table.
+
 ### Tables
 
 - `messages`: `mentorship_id`, `sender_id`, `body`, `created_at`.
-- `sessions`: `mentorship_id`, `scheduled_at`, `duration_min`, `meet_link`, `agenda`, `shared_notes`, `status`, `proposed_by`, `confirmed_at`, `created_at`, `completed_at`.
-- `feedback`: `session_id`, `given_by`, `rating`, `comment`, `created_at`. Unique on `(session_id, given_by)` (R8).
+- `sessions`: `mentorship_id`, `scheduled_at`, `duration_min`, `meet_link`, `agenda`, `shared_notes`, `status`, `proposed_by_id`, `confirmed_at`, `created_at`, `completed_at`.
+- `feedback`: `session_id`, `given_by_id`, `rating`, `comment`, `created_at`. Unique on `(session_id, given_by_id)` (R8).
 
 ### Mentorships
 
@@ -217,7 +219,8 @@ The one-off allowance:
 
 ### Filling in
 
-- `student_links`: blocks.
+- `student_links`: blocks, and `blocked_by`, which messages and sessions already call.
+- `frontend/src/api/pending.ts`: delete each call as it's built. `frontend/scripts/export-mock-data.mjs`: add `reports` and `blocks`.
 - R2: a SUSPENDED mentorship also blocks a new request or acceptance for the pair. The mock checks only ACTIVE and PAUSED.
 
 ---

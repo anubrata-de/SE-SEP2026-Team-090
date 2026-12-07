@@ -81,7 +81,7 @@ python -m app.db.schema --check   # fail if it's stale; tests/test_schema.py che
 
 ## Mock data
 
-For local development and demos, the API can answer from mock data instead of PostgreSQL: the same demo people as the frontend's mock mode (students, mentors, tags, profiles, requests, mentorships, notifications).
+For local development and demos, the API can answer from mock data instead of PostgreSQL: the same demo people as the frontend's mock mode (students, mentors, tags, profiles, requests, mentorships, messages, sessions, feedback, notifications).
 
 1. Write the data, from `frontend/`: `npm run export:mock-data`. It fills `backend/mock_data/`, one `<table>.json` per table. The folder is gitignored.
 2. In `backend/.env`, set `USE_MOCK_DATA=true` and `ADMIN_EMAILS=mentoring.admin@study.iitm.ac.in`, keep `DEV_FAKE_GOOGLE=true`, then start the backend.
@@ -149,6 +149,17 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/requests/{id}/accept` | The mentor it was sent to | PENDING → ACCEPTED, starting an ACTIVE mentorship. 409 `MENTOR_FULL` (R3), `ONGOING_LIMIT` (R4) or `ALREADY_MENTORED` (R2). Notifies the student |
 | POST | `/api/v1/requests/{id}/decline` | The mentor it was sent to | PENDING → DECLINED with a reason, an optional note (cut to 300) and an optional referral to another mentor (US-05). Starts the cooldown (D-03). Notifies the student |
 | POST | `/api/v1/requests/{id}/withdraw` | The student who sent it | PENDING → WITHDRAWN. No cooldown |
+| GET | `/api/v1/mentorships` | Student or mentor | Your mentorships: active, paused, suspended, completed, ended, then latest activity first (`?status=`) |
+| GET | `/api/v1/mentorships/{id}` | Its student or mentor; admin | Participants get all of it, with `agreed_session_count`, `pending_proposals`, `next_session`, `one_off_used`, `blocked_by_me` and `is_stale`. An admin gets only `{mentorship_status, agreed_session_count}` (R9, D-12). 404 for anyone else |
+| POST | `/api/v1/mentorships/{id}/pause`, `/resume`, `/complete`, `/end` | Its student or mentor | ACTIVE ⇄ PAUSED; ACTIVE or PAUSED → COMPLETED or ENDED. `end` needs a reason of 5 to 300. Notifies the other participant |
+| GET, POST | `/api/v1/mentorships/{id}/messages` | Its student or mentor | The thread, oldest first. Post 1 to 2000 characters while ACTIVE or PAUSED (409 `THREAD_CLOSED` otherwise). Notifies the other participant with a preview |
+| GET, POST | `/api/v1/mentorships/{id}/sessions` | Its student or mentor | List sessions, latest time first; or propose a future time (with a UTC offset), 15 to 180 minutes, an agenda of 3 to 500 and an optional `https://` link. 409 `NOT_ACTIVE` unless the mentorship and both accounts are ACTIVE; for a one-off, `ONE_OFF_USED` or `PROPOSAL_PENDING` (D-13) |
+| PATCH | `/api/v1/sessions/{id}` | Its student or mentor | Agenda, meeting link (empty removes it) and shared notes (cut to 4000), while the mentorship is ACTIVE or PAUSED |
+| POST | `/api/v1/sessions/{id}/confirm`, `/decline` | The participant who didn't propose it | PROPOSED → SCHEDULED, which makes it an agreed session (R15) and notifies both; or DECLINED. 409 `TOO_LATE` to confirm a time that has passed |
+| POST | `/api/v1/sessions/{id}/cancel` | The proposer, or either once booked | Withdraw a proposal, or cancel a booked session before it starts (409 `TOO_LATE` after) |
+| POST | `/api/v1/sessions/{id}/complete`, `/missed` | Its student or mentor | SCHEDULED → COMPLETED or MISSED, once its time has passed (409 `TOO_EARLY` before). Completing opens feedback and completes a one-off mentorship |
+| POST | `/api/v1/sessions/{id}/feedback` | Its student or mentor | A rating of 1 to 5 and an optional comment (cut to 500) for a COMPLETED session, once each (409 `FEEDBACK_EXISTS`), within `feedback_window_days` (`FEEDBACK_CLOSED`). Can't be edited (R8) |
+| GET | `/api/v1/me/feedback-summary` | Mentor | Students' ratings of you: `count`, `min_count`, and `average`, null until there are `rating_min_count` (D-07) |
 | GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
 | POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED. Notifies the user |
 | POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason. Notifies the user with the reason |
@@ -158,10 +169,11 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 
 Every status change above writes an audit row (R11), and so do tag changes and each changed setting (`SET <key>`).
 
-**Scheduled jobs (D-02).**
+**Scheduled jobs (D-02, D-08).**
 
 - **Expiry:** an unanswered request expires at `expires_at`, which starts the cooldown and tells the student.
 - **Reminders:** the mentor is reminded on `reminder_first_day` and `reminder_second_day`.
+- **Inactivity nudge:** both participants hear once when an ACTIVE or PAUSED mentorship has had no activity for `inactivity_nudge_days`. New activity re-arms it. Nothing ends automatically.
 - **When they run:** before every request, mentor and notification read, so nothing overdue is ever shown, and every `JOB_INTERVAL_SECONDS` (default 300) in the background (`app/jobs.py`).
 
 **Deactivating (R10)** cancels the user's pending requests, sent and received, and ends their mentorships, telling the people affected. A saved change to a student or mentor profile, or to your name, counts as a profile edit, which lets a rejected account resubmit (D-11). Saving the same values again doesn't, and nor does changing availability.
@@ -191,7 +203,8 @@ app/
     discovery/       mentor search, a mentor's page, suggestions, match scores and request eligibility;
                      links.py gathers what links a student to mentors (requests, mentorships, blocks, ratings)
     requests/        mentoring requests, their limits (R1 to R6), and jobs.py: expiry and reminders
-    mentorships/     the mentorships table, started on accept; Phase 4 adds the lifecycle
+    mentorships/     the mentorship lifecycle and message thread, and jobs.py: the inactivity nudge
+    sessions/        sessions both participants agree to, and feedback after them
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)

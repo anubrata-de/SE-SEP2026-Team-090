@@ -2,8 +2,8 @@
 
 - requests: pending requests, cooldowns after a decline or expiry, reply times
 - mentorships: open mentorships and the ongoing count
-- feedback (phase 4): ratings. Not built yet, so a mentor has none.
-- blocks (phase 5): not built yet, so nobody is blocked.
+- feedback: students' ratings of a mentor's sessions
+- blocks (phase 5): not built yet, so nobody is blocked. Mentorships and sessions ask here too.
 
 Callers use these functions through the module (`links.student_links(...)`), so tests can stand in for them.
 """
@@ -24,6 +24,7 @@ from app.modules.profiles.constants import Mode
 from app.modules.requests.constants import COOLDOWN_STATUSES, REPLIED_STATUSES, RequestStatus
 from app.modules.requests.models import MentoringRequest
 from app.modules.rules.service import Rules, get_rules
+from app.modules.sessions.models import Feedback, MentoringSession
 
 
 @dataclass(frozen=True)
@@ -95,11 +96,29 @@ def student_links(db: Session, student_id: int) -> StudentLinks:
 
 
 def rating_summary(db: Session, mentor_id: int, rules: Rules) -> RatingSummary:
-    """Students' ratings of this mentor's sessions (R8). The average stays hidden below rating_min_count (D-07).
+    """Students' ratings of this mentor's sessions (R8). The average stays hidden below rating_min_count (D-07)."""
+    count, total = db.execute(
+        select(func.count(), func.coalesce(func.sum(Feedback.rating), 0))
+        .select_from(Feedback)
+        .join(MentoringSession, MentoringSession.id == Feedback.session_id)
+        .join(Mentorship, Mentorship.id == MentoringSession.mentorship_id)
+        .where(Mentorship.mentor_id == mentor_id, Feedback.given_by_id == Mentorship.student_id)
+    ).one()
+    average = None
+    if count and count >= rules.rating_min_count:
+        # To one decimal place, halves up (4.25 is 4.3), as the frontend rounds. round() would give 4.2.
+        average = (20 * total + count) // (2 * count) / 10
+    return RatingSummary(count=count, average=average, min_count=rules.rating_min_count)
 
-    Feedback arrives in phase 4, so there are no ratings yet.
-    """
-    return RatingSummary(count=0, average=None, min_count=rules.rating_min_count)
+
+def blocked_by(db: Session, user_id: int) -> frozenset[int]:
+    """Everyone this user has blocked. Blocks arrive in phase 5, so nobody yet."""
+    return frozenset()
+
+
+def is_blocked_pair(db: Session, a: int, b: int) -> bool:
+    """Whether either of the two has blocked the other: a block works both ways."""
+    return b in blocked_by(db, a) or a in blocked_by(db, b)
 
 
 def median_reply_days(db: Session, mentor_id: int) -> float | None:

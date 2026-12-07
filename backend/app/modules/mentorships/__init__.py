@@ -1,1 +1,1 @@
-"""Mentorships (E5): started when a mentor accepts a request. Phase 4 adds their lifecycle, messages and sessions."""
+"""Mentorships (E5): started when a mentor accepts a request, with a lifecycle and a message thread."""
