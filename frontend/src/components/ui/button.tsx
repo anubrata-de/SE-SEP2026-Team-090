@@ -9,12 +9,18 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-neu hover:bg-primary-hover active:shadow-neu-inset-xs',
-        destructive: 'bg-destructive text-destructive-foreground shadow-neu hover:bg-destructive/90 active:shadow-neu-inset-xs',
-        outline: 'bg-background text-foreground shadow-neu-sm hover:text-primary active:shadow-neu-inset-xs',
-        'outline-primary': 'bg-background text-primary shadow-neu-sm hover:text-primary-hover active:shadow-neu-inset-xs',
-        secondary: 'bg-secondary text-secondary-foreground shadow-neu-sm hover:text-primary active:shadow-neu-inset-xs',
-        ghost: 'text-subtle hover:text-foreground hover:shadow-neu-inset-xs',
+        // Every button that shares the page colour also gets a visible border, so its edge
+        // doesn't depend on the soft shadow alone (the shadow is hard to see on some screens).
+        default: 'border border-primary-hover bg-primary text-primary-foreground shadow-neu hover:bg-primary-hover active:shadow-neu-inset-xs',
+        destructive:
+          'border border-destructive bg-destructive text-destructive-foreground shadow-neu hover:bg-destructive/90 active:shadow-neu-inset-xs',
+        outline:
+          'border border-button-edge bg-card text-foreground shadow-neu-xs hover:border-primary/50 hover:bg-primary-soft hover:text-primary active:shadow-neu-inset-xs',
+        'outline-primary':
+          'border border-primary/45 bg-card text-primary shadow-neu-xs hover:border-primary hover:bg-primary-soft hover:text-primary-hover active:shadow-neu-inset-xs',
+        secondary:
+          'border border-button-edge bg-secondary text-secondary-foreground shadow-neu-xs hover:border-primary/50 hover:text-primary active:shadow-neu-inset-xs',
+        ghost: 'border border-transparent text-subtle hover:border-button-edge hover:bg-card hover:text-foreground',
         link: 'h-auto px-0 text-primary underline-offset-4 hover:text-primary-hover hover:underline',
       },
       size: {

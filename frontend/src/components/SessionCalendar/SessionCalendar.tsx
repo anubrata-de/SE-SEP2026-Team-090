@@ -76,7 +76,21 @@ interface Entry {
  * student and mentor dashboards. Pick a day to see its sessions; arrow keys
  * move between days and Page Up / Page Down change the month.
  */
-export function SessionCalendar({ items, viewerId, isPending }: { items: UpcomingSession[]; viewerId: number; isPending: boolean }) {
+export function SessionCalendar({
+  items,
+  viewerId,
+  isPending,
+  compact = false,
+  showLegend = true,
+}: {
+  items: UpcomingSession[];
+  viewerId: number;
+  isPending: boolean;
+  /** Shorter day cells, for dashboards that fit on one screen. */
+  compact?: boolean;
+  /** Hide the colour key when the page shows its own. */
+  showLegend?: boolean;
+}) {
   const today = istDay(new Date());
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(today);
@@ -137,7 +151,7 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
   });
 
   return (
-    <Card className="flex flex-col gap-4 p-5">
+    <Card className={cn('flex flex-col p-5', compact ? 'gap-3 border border-button-edge/40 shadow-neu-sm' : 'gap-4')}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <h2 className="whitespace-nowrap text-lg font-bold" aria-live="polite">
@@ -147,21 +161,21 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
             {isPending ? 'Loading sessions…' : `${monthCount} session${monthCount === 1 ? '' : 's'} this month`}
           </span>
         </div>
-        <div className="flex shrink-0 items-center">
-          <Button variant="ghost" size="icon" className="size-9" aria-label="Previous month" onClick={() => setMonth((m) => addMonths(m, -1))}>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button variant="outline" size="icon" className="size-9" aria-label="Previous month" onClick={() => setMonth((m) => addMonths(m, -1))}>
             <ChevronLeft />
           </Button>
-          <Button variant="ghost" size="sm" className="px-2" onClick={() => select(today)}>
+          <Button variant="outline" size="sm" className="px-3" onClick={() => select(today)}>
             Today
           </Button>
-          <Button variant="ghost" size="icon" className="size-9" aria-label="Next month" onClick={() => setMonth((m) => addMonths(m, 1))}>
+          <Button variant="outline" size="icon" className="size-9" aria-label="Next month" onClick={() => setMonth((m) => addMonths(m, 1))}>
             <ChevronRight />
           </Button>
         </div>
       </div>
 
       {isPending ? (
-        <Skeleton className="h-60 w-full" />
+        <Skeleton className={cn('w-full', compact ? 'h-52' : 'h-60')} />
       ) : (
         <table className="w-full table-fixed border-collapse" aria-label={`Sessions in ${monthTitle.format(month)}`}>
           <thead>
@@ -198,7 +212,8 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
                         onClick={() => select(day)}
                         onKeyDown={(e) => onKeyDown(e, day)}
                         className={cn(
-                          'flex h-11 w-full flex-col items-center justify-center gap-1 rounded-lg text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'mx-auto flex w-full max-w-12 flex-col items-center justify-center gap-1 rounded-lg text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          compact ? 'h-9' : 'h-11',
                           isSelected ? 'bg-primary font-semibold text-primary-foreground shadow-neu-xs' : 'hover:shadow-neu-inset-xs',
                           !isSelected && isToday && 'font-bold text-primary shadow-neu-inset-xs',
                           !isSelected && !inMonth(day) && 'text-muted-foreground/60',
@@ -220,15 +235,17 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
         </table>
       )}
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1.5" aria-label="Colour key">
-        {MARKER.map((m) => (
-          <li key={m.tone} className="flex items-center gap-1.5 text-xs text-subtle">
-            <ToneDot tone={m.tone} /> {m.label}
-          </li>
-        ))}
-      </ul>
+      {showLegend && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1.5" aria-label="Colour key">
+          {MARKER.map((m) => (
+            <li key={m.tone} className="flex items-center gap-1.5 text-xs text-subtle">
+              <ToneDot tone={m.tone} /> {m.label}
+            </li>
+          ))}
+        </ul>
+      )}
 
-      <section className="flex flex-col gap-2 border-t pt-4" aria-label={`Sessions on ${dayTitle.format(selected)}`}>
+      <section className={cn('flex flex-col gap-2 border-t', compact ? 'pt-3' : 'pt-4')} aria-label={`Sessions on ${dayTitle.format(selected)}`}>
         <h3 className="text-[15px] font-semibold">{sameDay(selected, today) ? `Today, ${shortDay.format(selected)}` : dayTitle.format(selected)}</h3>
         {dayEntries.length ? (
           <ul className="flex flex-col gap-2">
@@ -257,7 +274,7 @@ export function SessionCalendar({ items, viewerId, isPending }: { items: Upcomin
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">Nothing on this day.</p>
             {next && (
-              <Button variant="link" size="sm" onClick={() => select(istDay(next.session.scheduled_at))}>
+              <Button variant="outline-primary" size="sm" onClick={() => select(istDay(next.session.scheduled_at))}>
                 Next: {shortDay.format(new Date(next.session.scheduled_at))}
               </Button>
             )}
