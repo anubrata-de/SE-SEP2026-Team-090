@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/mocks/core';
 import { currentPath, renderApp } from '../setup/render';
@@ -62,12 +62,12 @@ describe('demo footer', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 }))); // nobody signed in
     // Loaded fresh, so the provider must come from the same fresh modules as the footer.
     const [{ DemoFooter }, { AuthProvider }] = await Promise.all([import('@/components/layout/DemoFooter'), import('@/context/AuthProvider')]);
+    // A data router, because the footer reads the route's handle to size itself.
+    const footer = createMemoryRouter([{ path: '/', element: <DemoFooter /> }]);
     const { container } = render(
       <QueryClientProvider client={new QueryClient()}>
         <AuthProvider>
-          <MemoryRouter>
-            <DemoFooter />
-          </MemoryRouter>
+          <RouterProvider router={footer} />
         </AuthProvider>
       </QueryClientProvider>,
     );

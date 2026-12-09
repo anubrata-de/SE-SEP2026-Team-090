@@ -4,8 +4,11 @@ import { mockApi } from '@/mocks';
 import { getDb } from '@/mocks/core';
 import { heading, renderApp, seedUser, signIn } from '../../setup/render';
 
-/** A stat card's label, which also holds its tone label. The stat cards come before the section of the same name. */
-const statLabel = (label: string) => screen.getAllByText(label)[0]!;
+/**
+ * A stat tile, found by its label. The tiles come before the panel of the same name, and the label
+ * sits in the tile's top row, with the tone label in the row below.
+ */
+const statLabel = (label: string) => screen.getAllByText(label)[0]!.parentElement!.parentElement!;
 const aarav = () => seedUser('Aarav Sen').id;
 
 async function open() {
@@ -25,7 +28,7 @@ describe('student dashboard', () => {
   it('counts pending requests and mentorships against the limits', async () => {
     await open();
     await waitFor(() => expect(within(statLabel('Pending requests')).getByText('Waiting for replies')).toBeTruthy());
-    expect(within(statLabel('Ongoing mentorships')).getByText('Active')).toBeTruthy();
+    expect(within(statLabel('Ongoing mentorships')).getByText(/^\d+ open in total$/)).toBeTruthy();
   });
 
   it('marks the limits once they are reached', async () => {
@@ -47,8 +50,8 @@ describe('student dashboard', () => {
     const proposal = getDb().sessions.find((s) => s.status === 'PROPOSED')!;
     proposal.proposed_by = seedUser('Meera Iyer').id;
     await open();
-    expect(await screen.findByText('1 to confirm')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Review and confirm' })).toBeTruthy();
+    expect(await screen.findByText('1 for you to confirm')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /waiting for you to confirm$/ })).toBeTruthy();
   });
 
   it('marks booked sessions in the week ahead', async () => {
@@ -61,8 +64,8 @@ describe('student dashboard', () => {
 
   it('withdraws a pending request from its card', async () => {
     const { user } = await open();
-    // The expiry line and the Withdraw button share a row on the card.
-    const row = screen.getByText(/if Rohan doesn't reply/).parentElement!;
+    // The expiry line and the Withdraw button share a row in the list.
+    const row = screen.getByText(/if Rohan doesn't reply/).closest('li')!;
     await user.click(within(row).getByRole('button', { name: 'Withdraw' }));
     expect(await screen.findByText('Withdraw your request to Rohan?')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Withdraw request' }));
@@ -84,9 +87,9 @@ describe('student dashboard', () => {
     db.mentorships = db.mentorships.filter((m) => m.student_id !== id);
     db.student_profiles.find((p) => p.user_id === id)!.tag_ids = [];
     await renderApp('/student', 'student');
-    expect(await screen.findByText('No pending requests')).toBeTruthy();
-    expect(await screen.findByText('Nothing booked')).toBeTruthy();
-    expect(screen.getByText('No mentorships yet')).toBeTruthy();
+    expect(await screen.findByText(/^No pending requests\./)).toBeTruthy();
+    expect(await screen.findByText(/^Nothing booked\. Propose a time/)).toBeTruthy();
+    expect(screen.getByText('When a mentor accepts a request, the mentorship shows up here.')).toBeTruthy();
     expect(screen.getByText('Tell us what you are deciding to get mentor suggestions.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Complete your profile' }).getAttribute('href')).toBe('/student/profile');
   });

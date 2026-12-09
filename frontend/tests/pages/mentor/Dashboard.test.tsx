@@ -13,8 +13,8 @@ async function open() {
   return view;
 }
 
-/** A stat card's label, which also holds its tone label. */
-const stat = (label: string) => screen.getByText(label);
+/** A stat tile, found by its label. The label sits in the tile's top row; the tone label is in the row below. */
+const stat = (label: string) => screen.getByText(label).parentElement!.parentElement!;
 
 describe('mentor dashboard', () => {
   it('links to the inbox with the number waiting', async () => {
@@ -27,8 +27,8 @@ describe('mentor dashboard', () => {
     await waitFor(() => expect(within(stat('Places used')).getByText('Room for more')).toBeTruthy());
     expect(screen.getByRole('progressbar', { name: 'Places used' })).toBeTruthy();
     // Ishaan's request expires within two days.
-    expect(within(stat('Waiting for your reply')).getByText('Expiring')).toBeTruthy();
-    expect(screen.getByText(/^next expires in \dd$/)).toBeTruthy();
+    expect(within(stat('Waiting for your reply')).getByText('Expiring soon')).toBeTruthy();
+    expect(within(stat('Waiting for your reply')).getByText(/^next in \dd$/)).toBeTruthy();
     await waitFor(() => expect(within(stat('Sessions to confirm')).getByText('Needs you')).toBeTruthy());
     await waitFor(() => expect(within(stat('Average rating')).getByText('Top rated')).toBeTruthy());
     expect(screen.getByText('from 7')).toBeTruthy();
@@ -51,14 +51,14 @@ describe('mentor dashboard', () => {
     }
     await open();
     await waitFor(() => expect(within(stat('Waiting for your reply')).getByText('Waiting')).toBeTruthy());
-    expect(screen.getAllByText('5d left')).toHaveLength(2);
+    expect(screen.getAllByText('5 days left to reply')).toHaveLength(2);
   });
 
   it('says when the mentor is all caught up', async () => {
     getDb().requests = getDb().requests.filter((r) => !(r.status === 'PENDING' && r.mentor_id === meera()));
     await open();
     await waitFor(() => expect(within(stat('Waiting for your reply')).getByText('All caught up')).toBeTruthy());
-    expect(screen.getByText("You're all caught up")).toBeTruthy();
+    expect(screen.getByText(/^You're all caught up\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: /^Review requests$/ })).toBeTruthy();
   });
 
@@ -74,7 +74,9 @@ describe('mentor dashboard', () => {
   it('holds the average back until there are enough ratings (D-07)', async () => {
     vi.spyOn(mockApi, 'getFeedbackSummary').mockResolvedValue({ average: null, count: 1, min_count: 3 });
     await open();
-    expect(await screen.findByText('shown after 3 ratings (1 so far)')).toBeTruthy();
+    await waitFor(() => expect(within(stat('Average rating')).getByText('After 3 ratings')).toBeTruthy());
+    expect(within(stat('Average rating')).getByText('1 so far')).toBeTruthy();
+    expect(within(stat('Average rating')).getByText('–')).toBeTruthy();
   });
 
   it('asks a mentor with no pathways to update their profile', async () => {
@@ -87,7 +89,7 @@ describe('mentor dashboard', () => {
   it('shows empty states with no mentorships or sessions', async () => {
     getDb().mentorships = getDb().mentorships.filter((m) => m.mentor_id !== meera());
     await open();
-    expect(await screen.findByText('No active mentorships')).toBeTruthy();
-    expect(await screen.findByText('Nothing booked')).toBeTruthy();
+    expect(await screen.findByText('When you accept a request, the mentorship starts here.')).toBeTruthy();
+    expect(await screen.findByText(/^Nothing booked\./)).toBeTruthy();
   });
 });

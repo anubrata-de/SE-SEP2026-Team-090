@@ -27,12 +27,11 @@ describe('choosing the data source', () => {
     expect(getMe).toBe(mockApi.getMe);
   });
 
-  it('uses the real backend otherwise, with the unbuilt calls answered locally', async () => {
-    const { api, USE_MOCKS, httpApi } = await load({ VITE_USE_MOCKS: 'false' });
+  it('uses the real backend otherwise, for every call', async () => {
+    const { api, USE_MOCKS, httpApi, getMentorship } = await load({ VITE_USE_MOCKS: 'false' });
     expect(USE_MOCKS).toBe(false);
-    expect(api.getMe).toBe(httpApi.getMe);
-    expect(api.getMentorship).not.toBe(httpApi.getMentorship);
-    await expect(api.getMentorship(1)).rejects.toMatchObject({ code: 'NOT_AVAILABLE' });
+    expect(api).toBe(httpApi);
+    expect(getMentorship).toBe(httpApi.getMentorship);
   });
 
   it('treats anything but exactly "true" as the real backend', async () => {

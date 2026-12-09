@@ -18,13 +18,13 @@ describe('waiting for verification (D-11)', () => {
     expect(screen.getByText(/before it can send mentoring requests/)).toBeTruthy();
     expect(screen.getByText('Student')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'While you wait' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Complete your profile' }).getAttribute('href')).toBe('/student/profile');
+    expect(screen.getByRole('link', { name: 'Edit your profile' }).getAttribute('href')).toBe('/student/profile');
   });
 
   it('tells a mentor the same, for receiving requests', async () => {
     await open({ email: seedUser('Kabir Shah').email });
     expect(screen.getByText(/before it can receive mentoring requests/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Complete your profile' }).getAttribute('href')).toBe('/mentor/profile');
+    expect(screen.getByRole('link', { name: 'Edit your profile' }).getAttribute('href')).toBe('/mentor/profile');
   });
 
   it('sends a verified user or an admin to their dashboard', async () => {

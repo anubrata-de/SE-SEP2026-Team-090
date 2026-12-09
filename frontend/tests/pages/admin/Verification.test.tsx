@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { getDb } from '@/mocks/core';
 import { choose, heading, renderApp, seedUser } from '../../setup/render';
 
-// Seed: 14 students and 3 mentors (Kabir Shah, Riya Thomas, Harsh Mehta) wait for verification.
+// Seed: 11 students and 2 mentors (Kabir Shah, Riya Thomas) are in the queue. Other pending accounts
+// have no pathway or domain on their profile yet, so they wait outside it.
 
 const waiting = () => getDb().users.filter((u) => u.role !== 'ADMIN' && u.verification_status === 'PENDING');
 
@@ -19,10 +20,10 @@ const row = (name: string) => screen.getByRole('cell', { name: new RegExp(`^${na
 describe('verification queue (D-11)', () => {
   it('counts who is waiting, oldest first, without full email addresses', async () => {
     await open();
-    expect(within(screen.getByText('Students waiting').parentElement!).getByText('14')).toBeTruthy();
-    expect(within(screen.getByText('Mentors waiting').parentElement!).getByText('3')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'All · 17' })).toBeTruthy();
-    expect(screen.getByText(/Showing 17 of 17 · oldest first\. Admins never see full email addresses here\./)).toBeTruthy();
+    expect(within(screen.getByText('Students waiting').parentElement!).getByText('11')).toBeTruthy();
+    expect(within(screen.getByText('Mentors waiting').parentElement!).getByText('2')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'All · 13' })).toBeTruthy();
+    expect(screen.getByText(/Showing 13 of 13 · oldest first\. Admins never see full email addresses here\./)).toBeTruthy();
     expect(within(row('Neha Bose')).getByText('IITM email')).toBeTruthy();
     expect(within(row('Kabir Shah')).getByText('Check against alumni records.')).toBeTruthy();
     expect(screen.queryByText(/@/)).toBeNull();
@@ -30,10 +31,10 @@ describe('verification queue (D-11)', () => {
 
   it('filters by account type', async () => {
     const { user } = await open();
-    await user.click(screen.getByRole('tab', { name: 'Mentors · 3' }));
-    expect(screen.getByText(/Showing 3 of 17/)).toBeTruthy();
-    await user.click(screen.getByRole('tab', { name: 'Students · 14' }));
-    expect(screen.getByText(/Showing 14 of 17/)).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'Mentors · 2' }));
+    expect(screen.getByText(/Showing 2 of 13/)).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'Students · 11' }));
+    expect(screen.getByText(/Showing 11 of 13/)).toBeTruthy();
   });
 
   it('flags a resubmission and an address that is not an IITM one', async () => {
@@ -49,7 +50,7 @@ describe('verification queue (D-11)', () => {
     const { user } = await open();
     await user.click(within(row('Neha Bose')).getByRole('button', { name: /Verify/ }));
     expect(await screen.findByText('Verified')).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'All · 16' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'All · 12' })).toBeTruthy());
     expect(seedUser('Neha Bose').verification_status).toBe('VERIFIED');
   });
 
@@ -70,15 +71,15 @@ describe('verification queue (D-11)', () => {
 
   it('selects a whole tab at once, and clears it again', async () => {
     const { user } = await open();
-    await user.click(screen.getByRole('tab', { name: 'Mentors · 3' }));
+    await user.click(screen.getByRole('tab', { name: 'Mentors · 2' }));
     const all = screen.getByRole('checkbox', { name: 'Select all' });
     await user.click(all);
-    expect(screen.getByRole('button', { name: /Verify 3 selected/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Verify 2 selected/ })).toBeTruthy();
     await user.click(all);
     expect(screen.getByRole('button', { name: /^Verify\s+selected$/ })).toBeTruthy();
     await user.click(all);
-    await user.click(screen.getByRole('button', { name: /Verify 3 selected/ }));
-    expect(await screen.findByText('Verified 3 accounts')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Verify 2 selected/ }));
+    expect(await screen.findByText('Verified 2 accounts')).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Mentors · 0' })).toBeTruthy());
   });
 

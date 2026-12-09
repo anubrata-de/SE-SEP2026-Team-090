@@ -43,13 +43,13 @@ describe('student sign-up', () => {
     expect(account(NEW_STUDENT)).toBeUndefined();
   });
 
-  it('creates the account, which then waits for an admin (D-11)', async () => {
+  it('creates the account, then asks for the profile an admin checks (D-11)', async () => {
     const { user } = await startSignup(NEW_STUDENT, 'Riya Kumar');
     await user.click(screen.getByLabelText('Degree'));
     await choose(user, 'Expected graduation', String(THIS_YEAR + 1));
     await user.click(save());
-    expect(await screen.findByText('Profile saved')).toBeTruthy();
-    await waitFor(() => expect(currentPath()).toBe('/pending'));
+    expect(await screen.findByText('Account created')).toBeTruthy();
+    await waitFor(() => expect(currentPath()).toBe('/student/profile'));
     expect(account(NEW_STUDENT)).toMatchObject({ role: 'STUDENT', verification_status: 'PENDING', name: 'Riya Kumar' });
   });
 
@@ -113,12 +113,12 @@ describe('mentor sign-up', () => {
     await user.click(screen.getByLabelText(/I have graduated from the IIT Madras BS programme/));
   }
 
-  it('creates the application for an admin to check', async () => {
+  it('creates the application, then asks for the profile an admin checks', async () => {
     const { user } = await startSignup(NEW_MENTOR, 'Kiran Rao');
     await fillApplication(user);
     await user.click(save());
-    expect(await screen.findByText('Profile saved')).toBeTruthy();
-    await waitFor(() => expect(currentPath()).toBe('/pending'));
+    expect(await screen.findByText('Application started')).toBeTruthy();
+    await waitFor(() => expect(currentPath()).toBe('/mentor/profile'));
     const created = account(NEW_MENTOR)!;
     expect(created).toMatchObject({ role: 'MENTOR', verification_status: 'PENDING' });
     expect(getDb().mentor_profiles.find((p) => p.user_id === created.id)).toMatchObject({
