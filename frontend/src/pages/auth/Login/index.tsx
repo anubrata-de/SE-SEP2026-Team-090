@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router';
 import { CircleAlert, GraduationCap, ShieldCheck, UserRound } from 'lucide-react';
 import { DEV_SIGN_IN, USE_MOCKS } from '@/api';
 import { GoogleSignInButton } from '@/pages/auth/components/GoogleSignInButton';
@@ -21,9 +20,7 @@ type DemoAccount = (typeof DEMO_ACCOUNTS)[number];
 
 export function LoginPage() {
   useTitle('Log in');
-  const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
-  const google = useGoogleSignIn({ from });
+  const google = useGoogleSignIn();
   const [demoKey, setDemoKey] = useState<string | null>(null);
 
   // Demo shortcuts sign in exactly as the account chooser would (mock mode or the dev sign-in).

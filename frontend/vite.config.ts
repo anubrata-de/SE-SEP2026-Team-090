@@ -33,8 +33,35 @@ export default defineConfig(({ mode }) => {
       },
     },
     test: {
-      environment: 'node',
-      include: ['tests/**/*.test.ts'],
+      // Fixed values, so tests never depend on a developer's .env. Pages run against the in-browser mock API.
+      env: {
+        VITE_USE_MOCKS: 'true',
+        VITE_DEV_SIGN_IN: 'false',
+        VITE_API_BASE_URL: 'http://api.test/api/v1',
+        VITE_GOOGLE_CLIENT_ID: '',
+      },
+      // .test.ts files run in Node; .test.tsx files render React in jsdom.
+      projects: [
+        { extends: true, test: { name: 'unit', environment: 'node', include: ['tests/**/*.test.ts'] } },
+        {
+          extends: true,
+          test: {
+            name: 'dom',
+            environment: 'jsdom',
+            include: ['tests/**/*.test.tsx'],
+            setupFiles: ['tests/setup/dom.ts'],
+          },
+        },
+      ],
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}'],
+        // Type declarations only: no code to run.
+        exclude: ['src/**/*.d.ts'],
+        reporter: ['text', 'text-summary', 'json-summary', 'lcovonly'],
+        // A coverage run fails if a change drops below these.
+        thresholds: { statements: 99, branches: 94, functions: 98, lines: 99 },
+      },
     },
   };
 });

@@ -38,7 +38,8 @@ Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in pa
 | `npm run build` | Type-check, then build to `dist/` (must pass with no TypeScript errors before zipping) |
 | `npm run preview` | Serve the built `dist/` locally, on the same port |
 | `npm run typecheck` | Type-check only |
-| `npm test` | Run the mock API's acceptance tests (Vitest) |
+| `npm test` | Run all the tests (Vitest) |
+| `npm run test:coverage` | Run the tests and report coverage; fails if coverage drops below the thresholds in `vite.config.ts` |
 
 ## Demo logins
 
@@ -136,7 +137,7 @@ src/
   hooks/        hooks shared by several pages
   utils/        formatting, cn(), career sorting, insight thresholds (health.ts)
   constants/    labels, colour key (tone.ts), rule values for copy, IITM email rules
-tests/          Vitest tests, outside src/ (tests/mocks/api.test.ts)
+tests/          Vitest tests, outside src/, in folders that mirror src/ (see Tests)
 ```
 
 The layout follows the npcyf-react feature-module pattern, and imports always use the `@/` alias.
@@ -144,6 +145,15 @@ The layout follows the npcyf-react feature-module pattern, and imports always us
 Styling is Tailwind utilities and shadcn/ui only. The one stylesheet, `src/index.css`, holds the Tailwind directives and the shadcn theme tokens. Colours follow one key, set out in [DESIGN.md](DESIGN.md#colour-key) and `src/constants/tone.ts`.
 
 The look is soft UI (neumorphism): the page and every surface share one colour, and depth comes from paired shadows set up in `tailwind.config.ts`. Use `shadow-neu-*` for something raised off the page (cards, buttons, status pills) and `shadow-neu-inset-*` for something pressed into it (fields, wells, the active tab or nav item), rather than borders or tinted backgrounds. See [DESIGN.md](DESIGN.md#soft-ui).
+
+## Tests
+
+`npm test` runs every test in `tests/`, whose folders mirror `src/`. The file extension decides where a test runs:
+
+- `*.test.ts` run in Node: plain functions, the HTTP client, and the mock API's rules (`tests/mocks/`).
+- `*.test.tsx` run in jsdom with React Testing Library: they render a page on the mock API, act as a user would (click, type, choose) and check what's on screen. `tests/setup/render.tsx` has the helpers (`renderApp(path, as)` signs in as a demo account and opens a page); `tests/setup/dom.ts` resets the mock database, storage and toasts between tests.
+
+`npm run test:coverage` adds a coverage report (text, plus `coverage/lcov.info`). The run fails if statements, branches, functions or lines fall below the thresholds in `vite.config.ts`.
 
 ## Design source
 
