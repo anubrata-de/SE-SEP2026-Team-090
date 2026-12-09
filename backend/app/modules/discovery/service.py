@@ -59,6 +59,10 @@ def _mentors(db: Session, *conditions: ColumnElement[bool]) -> list[tuple[User, 
     return [(user, profile) for user, profile in db.execute(query)]
 
 
+def discoverable_mentors(db: Session) -> list[tuple[User, MentorProfile]]:
+    return _mentors(db, *_DISCOVERABLE)
+
+
 def _has_tag(tag_id: int) -> ColumnElement[bool]:
     return exists().where(ProfileTag.user_id == User.id, ProfileTag.tag_id == tag_id)
 
@@ -298,7 +302,7 @@ def suggestions(db: Session, student: User) -> list[MentorSuggestion]:
     mine = profiles.tags_by_user(db, [student.id])[student.id]
     if not mine:
         return []
-    rows = _mentors(db, *_DISCOVERABLE)
+    rows = discoverable_mentors(db)
     facts = _facts(db, student, [user.id for user, _ in rows])
     assert facts.student_links is not None
 

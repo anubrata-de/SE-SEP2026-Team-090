@@ -12,10 +12,10 @@ The backend implements the API the frontend already calls. `frontend/src/api/htt
 | 3 | Mentoring requests, the scheduled jobs, the `mentorships` table (E4) | Merged (#14) |
 | 4 | Mentorships, messages, sessions and feedback (E5) | Done, on `mentorships-and-sessions` |
 | 5 | Safety and admin: reports, blocks, users, suspension, audit log (E6) | Done, on `safety-and-admin` |
-| 6 | Admin insights and CSV export (E6) | Next |
-| 7 | Seed data, migrations, deployment, frontend switch-over | Sprint 2 to 3, by 20 Dec |
+| 6 | Admin insights and CSV export (E6) | Done, on `admin-insights` |
+| 7 | Seed data, migrations, deployment, frontend switch-over | Started: the seed command, the contract test and the walk-through are done. No deployment for now: it runs on localhost |
 
-Phase 3 completed the Sprint 1 core loop: a verified student finds a mentor, sends a request, and the mentor accepts it, which starts a mentorship.
+Phase 3 completed the Sprint 1 core loop: a verified student finds a mentor, sends a request, and the mentor accepts it, which starts a mentorship. With Phase 6, the backend answers every call the frontend makes.
 
 ## How each phase is built
 
@@ -238,28 +238,30 @@ Admins only. `period` is `30d`, `term` (the last 120 days) or `all` (the default
 | `GET /admin/insights/response-times` | Median days to accept or decline, and counts under 1 day, 1 to 3 days, 3 or more, and expired with no reply |
 | `GET /admin/insights/unmet-demand` | Pathway and domain tags verified students chose where no mentor with that tag has a free place. Ignores `period` |
 | `GET /admin/insights/feedback` | The number of ratings, the average, and the count for each rating from 5 to 1 |
-| `GET /admin/insights/performance` | Mentors and students banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts and plain-language reasons. Copy the thresholds from `frontend/src/lib/health.ts` so the page's legend stays true |
+| `GET /admin/insights/performance` | Mentors and students banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts and plain-language reasons. The thresholds match `frontend/src/utils/health.ts`, so the page's legend stays true |
 | `GET /admin/insights/export` | All of the above as one CSV (`section,metric,value`), as `text/csv` |
 
-Tests: the bands on a fixed dataset, the period filter, admin-only access, and no content text in any response.
+Tests: the bands at the edges of each threshold, that the thresholds match the frontend's, the period filter, admin-only access, and no content text in any response.
+
+The CSV differs from the mock's first version in two ways, and the mock now does the same: places used are written `1 of 2`, because a spreadsheet reads `1/2` as a date, and a name that a spreadsheet would run as a formula gets a leading `'`.
 
 ---
 
 ## Phase 7: Seed data, migrations, deployment and switch-over
 
-- **Seed data:** load the same people, ids and story the frontend was built against.
-  - Run the mock's `createSeed()` in Node, dump it to JSON, and load it with `python -m app.seed --reset`.
-  - Dates stay relative to the moment of loading.
+- **Seed data (done):** the same people and story the frontend was built against, in PostgreSQL.
+  - `npm run export:mock-data` writes the mock's data as JSON, and `python -m app.seed` loads it next to what's there. `--reset` starts again, keeping accounts made through Google. See `README.md`, "The demo people in PostgreSQL".
+  - Dates move forward by the days since the export.
   - The demo logins in `frontend/README.md` sign in through `DEV_FAKE_GOOGLE`.
 - **Migrations:** switch from `create_all` to Alembic before the shared demo database holds data worth keeping, with the first migration matching `schema.sql`.
-- **Deployment:**
+- **Deployment (not for now; the app runs on localhost):**
   - Neon or Supabase for PostgreSQL (TA reply, 1 Nov), and a host for the API.
   - Meet the production checklist in `README.md`.
   - Set up the Google OAuth client and real `ADMIN_EMAILS`.
 - **API spec:** export the OpenAPI document as Swagger-compatible YAML each sprint, as the project statement asks.
-- **Contract test:** parse the paths in `frontend/src/api/http.ts` and assert each one exists in the OpenAPI document.
+- **Contract test (done):** `tests/test_openapi.py` checks that every call in `frontend/src/api/http.ts` has a route.
 - **Switch-over:**
-  - Set `VITE_USE_MOCKS=false`, walk through every page for each role, and record what differs from the mock.
+  - Done on 7 Dec: the main journey in the browser against the real backend, from sign-up to feedback, with the admin pages, and the rules in PRODUCT.md §1, §3 and §4 over HTTP. The one difference from PRODUCT.md is decision 3 below: mentors can list mentors.
   - Fix the mock's three known differences from PRODUCT.md, so tests on both sides agree.
 
 ---

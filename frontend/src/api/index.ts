@@ -1,7 +1,6 @@
 import { mockApi } from '@/mocks';
 import type { Api } from '@/api/contract';
 import { httpApi } from '@/api/http';
-import { withPendingEndpoints } from '@/api/pending';
 
 /** The app calls the real backend unless VITE_USE_MOCKS is exactly "true" (the in-browser mock). */
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
@@ -14,7 +13,7 @@ export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 export const DEV_SIGN_IN = !USE_MOCKS && import.meta.env.DEV && import.meta.env.VITE_DEV_SIGN_IN === 'true';
 
 /** The single entry point for data. Screens never call fetch or the mocks directly. */
-export const api: Api = USE_MOCKS ? mockApi : withPendingEndpoints(httpApi);
+export const api: Api = USE_MOCKS ? mockApi : httpApi;
 
 export const {
   signInWithGoogle,

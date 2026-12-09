@@ -235,7 +235,7 @@ Every action refreshes every query, so counts in the header, dashboards and list
 | Admin reports | `safety/admin_router.py` |
 | Admin suspending, reinstating and ending a mentorship | `mentorships/admin_router.py` |
 | `getAuditLog` | `audit/admin_router.py` |
-| Insights | Not built yet: backend phase 6 (`backend/plan.md`) |
+| Insights and the CSV export | `insights/admin_router.py` |
 
 ## Where new code goes
 

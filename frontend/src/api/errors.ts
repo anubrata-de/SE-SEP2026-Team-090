@@ -32,7 +32,6 @@ export type ErrorCode =
   | 'THREAD_CLOSED'
   | 'NO_EDIT_SINCE_REJECTION'
   | 'TAG_EXISTS'
-  | 'NOT_AVAILABLE'
   | 'NETWORK';
 
 /** Every API failure is thrown as this, in mock mode and against the real backend. */

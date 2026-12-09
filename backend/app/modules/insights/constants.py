@@ -1,0 +1,61 @@
+"""Admin insights: periods, bands and the thresholds behind them (frontend/src/mocks/README.md "Insights (admin)").
+Insights have no tables of their own."""
+
+from collections.abc import Mapping
+from enum import StrEnum
+from typing import NamedTuple
+
+from app.modules.tags.constants import TagType
+
+
+class InsightsPeriod(StrEnum):
+    LAST_30_DAYS = "30d"
+    TERM = "term"
+    ALL = "all"
+
+
+# How far back each period goes. ALL has no start.
+PERIOD_DAYS: Mapping[InsightsPeriod, int] = {InsightsPeriod.LAST_30_DAYS: 30, InsightsPeriod.TERM: 120}
+
+
+class PerformanceBand(StrEnum):
+    HIGH = "HIGH"
+    STEADY = "STEADY"
+    LOW = "LOW"  # Shown as "Needs support".
+    NEW = "NEW"  # Not enough data to judge.
+
+
+# The bands worth acting on come first.
+BAND_ORDER: Mapping[PerformanceBand, int] = {
+    PerformanceBand.HIGH: 0,
+    PerformanceBand.LOW: 1,
+    PerformanceBand.STEADY: 2,
+    PerformanceBand.NEW: 3,
+}
+
+
+class Threshold(NamedTuple):
+    good: float  # At or above this counts towards HIGH.
+    low: float  # Below this is LOW.
+
+
+# The same values as frontend/src/utils/health.ts, which the insights page explains the bands with.
+# tests/insights/test_bands.py fails if the two drift apart.
+RATING = Threshold(good=4.5, low=3.5)  # Average out of 5
+REPLY_RATE = Threshold(good=0.8, low=0.5)  # Share of a mentor's requests answered before they expired
+ATTENDANCE = Threshold(good=0.9, low=0.75)  # Share of a student's agreed sessions that took place
+MIN_EVIDENCE = 2  # Fewer answered-or-expired requests, or due sessions, than this isn't enough to judge.
+HIGH_SESSIONS = 3  # A student needs this many due sessions to be HIGH on attendance alone.
+
+# Reply times, by the number of days they took: at least the first number, under the second.
+REPLY_BUCKETS: tuple[tuple[str, float, float], ...] = (
+    ("Under 1 day", 0, 1),
+    ("1 to 3 days", 1, 3),
+    ("3 to 7 days", 3, float("inf")),
+)
+EXPIRED_BUCKET = "No reply, expired"
+
+# The tags that unmet demand is worked out for: the ones matching runs on.
+DEMAND_TAG_TYPES = frozenset({TagType.PATHWAY, TagType.DOMAIN})
+
+CSV_COLUMNS = ("section", "metric", "value")
