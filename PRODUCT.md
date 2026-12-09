@@ -149,7 +149,7 @@ stateDiagram-v2
     PAUSED --> ENDED: either participant, with reason
     ACTIVE --> SUSPENDED: admin, open report
     PAUSED --> SUSPENDED: admin, open report
-    SUSPENDED --> ACTIVE: admin, under capacity (R3)
+    SUSPENDED --> ACTIVE: admin, under the limits (R3, R4)
     SUSPENDED --> ENDED: admin, or system on deactivation
     COMPLETED --> [*]
     ENDED --> [*]
@@ -162,7 +162,7 @@ stateDiagram-v2
 | ACTIVE or PAUSED → ENDED | Either participant | A reason is given |
 | ACTIVE, PAUSED or SUSPENDED → ENDED | System | A participant deactivates their account (R10) |
 | ACTIVE or PAUSED → SUSPENDED | Admin | There is an open report, or a participant is suspended (R10) |
-| SUSPENDED → ACTIVE | Admin | Mentor is under capacity (R3) |
+| SUSPENDED → ACTIVE | Admin | Mentor is under capacity (R3) and, for an ongoing mentorship, the student is under the ongoing limit (R4) |
 | SUSPENDED → ENDED | Admin | — |
 
 After COMPLETED or ENDED, the message thread stays readable but closed to new messages. To start again, the student sends a new request (answers M1 Q-05).
@@ -192,6 +192,8 @@ When a mentorship becomes PAUSED, SUSPENDED, COMPLETED or ENDED, existing propos
 ### Account verification (students and mentors)
 
 Until an account is VERIFIED, a student can't send requests and a mentor doesn't appear in search (R5, D-11).
+
+After signing up, a new student or mentor goes straight to their profile. The account joins the admin's verification queue only once the profile has at least one pathway and one domain, the tags matching runs on, so admins never review an empty profile.
 
 <!-- coderabbit-ai-generated:v1 -->
 

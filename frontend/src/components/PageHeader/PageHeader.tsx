@@ -40,7 +40,7 @@ export function BackLink({ to, label }: { to: string; label: string }) {
 
 export function SectionHeader({ title, action, className }: { title: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-wrap items-baseline justify-between gap-3', className)}>
+    <div className={cn('flex flex-wrap items-center justify-between gap-3', className)}>
       <h2 className="text-xl font-bold">{title}</h2>
       {action}
     </div>

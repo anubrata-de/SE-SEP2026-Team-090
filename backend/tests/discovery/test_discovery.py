@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from app.modules.accounts.constants import AccountStatus
 from app.modules.discovery import links
 from app.modules.discovery.links import StudentLinks
 from app.modules.profiles import service as profiles_service
@@ -42,7 +41,7 @@ def test_search_lists_only_verified_active_visible_mentors(world: World) -> None
     _, bhavna = world.mentor("Bhavna Desai")
     world.hide(bhavna)
     _, yash = world.mentor("Yash Mishra")
-    world.set_user(yash, account_status=AccountStatus.SUSPENDED)
+    world.suspend(yash)
 
     student, _ = world.student(verify=False)  # Pending students can browse.
     page = student.get(MENTORS).json()

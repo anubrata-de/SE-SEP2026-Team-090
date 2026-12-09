@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router';
-import { CircleX, Clock, RotateCcw } from 'lucide-react';
+import { CircleX, Clock, ListChecks, RotateCcw } from 'lucide-react';
 import { api } from '@/api';
 import { useMe } from '@/context/AuthProvider';
 import { Spinner } from '@/components/QueryState';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useAction } from '@/cachingClient/query';
+import { needsProfile } from '@/routes/guards';
 
 /** On profile pages: why the account isn't verified yet, and the resubmit button once a change is saved. */
 export function VerificationBanner() {
@@ -16,6 +17,21 @@ export function VerificationBanner() {
     onSuccess: () => navigate('/pending'),
   });
   if (user.verification_status === 'VERIFIED') return null;
+  if (needsProfile(user)) {
+    return (
+      <Alert>
+        <ListChecks aria-hidden="true" />
+        <div className="flex flex-col gap-0.5">
+          <span className="font-semibold">Finish your profile to send it for verification</span>
+          <span>
+            {user.role === 'STUDENT'
+              ? "Choose at least one decision you're facing and one interest, then save. An admin checks every new account before it can send requests."
+              : 'Choose at least one pathway and one domain you can speak to, then save. An admin checks every mentor before students can find them.'}
+          </span>
+        </div>
+      </Alert>
+    );
+  }
   if (user.verification_status === 'PENDING') {
     return (
       <Alert variant="warning">

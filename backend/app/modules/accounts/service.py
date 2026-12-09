@@ -1,20 +1,22 @@
-"""Account rules: sign-up, verification (D-11) and deactivation (R10).
+"""Account rules: sign-up, verification (D-11), and suspension and deactivation (R10).
 
 Each function commits its own transaction. A row lock it takes is held until the change, its
 audit row (R11) and its notifications are saved together, or none of them are.
 """
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.common.clock import utcnow
-from app.common.locks import get_for_update
+from app.common.locks import get_for_update, hold_rows
+from app.common.pagination import Page, paginate
 from app.common.transitions import require_transition
-from app.errors import conflict, not_found
+from app.errors import conflict, forbidden, not_found
 from app.modules.accounts.constants import (
     ACCOUNT_TRANSITIONS,
     ADMIN_ALLOWLIST_REASON,
+    USERS_PAGE_SIZE,
     VERIFICATION_TRANSITIONS,
     AccountStatus,
     Role,
@@ -22,7 +24,14 @@ from app.modules.accounts.constants import (
     VerificationStatus,
 )
 from app.modules.accounts.models import User
-from app.modules.accounts.schemas import MentorApplicationIn, PersonSummary, StudentSignupIn, VerificationQueueItem
+from app.modules.accounts.schemas import (
+    AdminUserRow,
+    MentorApplicationIn,
+    MeOut,
+    PersonSummary,
+    StudentSignupIn,
+    VerificationQueueItem,
+)
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
 from app.modules.mentorships import service as mentorships
@@ -30,9 +39,11 @@ from app.modules.notifications import service as notifications
 from app.modules.notifications.constants import NotificationType
 from app.modules.profiles.constants import MODES_OFFERED_LABEL
 from app.modules.profiles.models import MentorProfile, StudentProfile
-from app.modules.profiles.service import starting_career
+from app.modules.profiles.service import filled_in, starting_career
 from app.modules.requests import service as requests
 from app.modules.rules.service import get_rules
+from app.modules.safety.constants import ReportStatus
+from app.modules.safety.models import Report
 from app.modules.auth.google import GoogleIdentity
 from app.modules.auth.signup_tokens import SignupClaims
 
@@ -161,8 +172,18 @@ def _details(user: User) -> list[str]:
     return []
 
 
+def me_out(db: Session, user: User) -> MeOut:
+    """The logged-in user, with whether their profile is filled in enough for the verification queue."""
+    complete = user.role == Role.ADMIN or user.id in filled_in(db, [user.id])
+    return MeOut.model_validate(user).model_copy(update={"profile_complete": complete})
+
+
 def verification_queue(db: Session, role: Role | None = None) -> list[VerificationQueueItem]:
-    """PENDING students and mentors, oldest first."""
+    """PENDING students and mentors whose profile is filled in, oldest first.
+
+    A new account waits outside the queue until its profile has a pathway and a domain, so admins
+    never review an empty profile.
+    """
     query = (
         select(User)
         .where(User.verification_status == VerificationStatus.PENDING, User.role != Role.ADMIN)
@@ -171,6 +192,8 @@ def verification_queue(db: Session, role: Role | None = None) -> list[Verificati
     )
     if role is not None:
         query = query.where(User.role == role)
+    pending = list(db.scalars(query))
+    ready = filled_in(db, (user.id for user in pending))
     return [
         VerificationQueueItem(
             user=PersonSummary.model_validate(user),
@@ -178,7 +201,8 @@ def verification_queue(db: Session, role: Role | None = None) -> list[Verificati
             resubmitted=user.resubmitted,
             details=_details(user),
         )
-        for user in db.scalars(query)
+        for user in pending
+        if user.id in ready
     ]
 
 
@@ -261,7 +285,57 @@ def resubmit(db: Session, user: User) -> User:
     return locked
 
 
-# ---- Deactivation (R10) ---------------------------------------------------------------------
+# ---- Suspension and deactivation (R10) --------------------------------------------------------
+
+
+def lock_leaving(db: Session, user_id: int) -> User:
+    """The user, locked until commit, before suspending or deactivating them.
+
+    Their requests and mentorships change too, and the other people are told, which holds those people's rows.
+    Students are locked before mentors (common/locks.py), so a mentor's students are held first.
+    """
+    user = db.get(User, user_id)
+    if user is None:
+        raise not_found("That user")
+    if user.role == Role.MENTOR:
+        hold_rows(db, User, requests.waiting_students(db, user.id) | mentorships.linked_students(db, user.id))
+    locked = get_for_update(db, User, user_id)
+    assert locked is not None
+    return locked
+
+
+def suspend_locked(db: Session, admin: User, user: User) -> None:
+    """ACTIVE → SUSPENDED for a user from `lock_leaving`. They're logged out at once. The caller commits.
+
+    R10: their pending requests, sent and received, are cancelled, and their ACTIVE and PAUSED mentorships are
+    suspended. The other people involved are told.
+    """
+    previous = user.account_status
+    require_transition(ACCOUNT_TRANSITIONS, previous, AccountStatus.SUSPENDED, f"{user.name} is {previous.lower()}.")
+    user.account_status = AccountStatus.SUSPENDED
+    _audit_user(db, admin.id, user, UserAuditAction.SUSPEND, previous, user.account_status)
+    requests.cancel_pending_of(db, user.id)
+    mentorships.suspend_all_for(db, admin.id, user.id)
+
+
+def suspend(db: Session, admin: User, user_id: int) -> None:
+    user = lock_leaving(db, user_id)
+    if user.role == Role.ADMIN:
+        raise forbidden("Admins can't be suspended here.")
+    suspend_locked(db, admin, user)
+    db.commit()
+
+
+def reinstate(db: Session, admin: User, user_id: int) -> None:
+    """SUSPENDED → ACTIVE. Their mentorships stay suspended until an admin reinstates each one."""
+    user = get_for_update(db, User, user_id)
+    if user is None:
+        raise not_found("That user")
+    previous = user.account_status
+    require_transition(ACCOUNT_TRANSITIONS, previous, AccountStatus.ACTIVE, f"{user.name} isn't suspended.")
+    user.account_status = AccountStatus.ACTIVE
+    _audit_user(db, admin.id, user, UserAuditAction.REINSTATE, previous, user.account_status)
+    db.commit()
 
 
 def deactivate(db: Session, user: User) -> None:
@@ -270,9 +344,7 @@ def deactivate(db: Session, user: User) -> None:
     R10: their pending requests, sent and received, are cancelled, and their ACTIVE, PAUSED and
     SUSPENDED mentorships end. The other people involved are told.
     """
-    locked = get_for_update(db, User, user.id)
-    if locked is None:
-        raise not_found("That user")
+    locked = lock_leaving(db, user.id)
     require_transition(
         ACCOUNT_TRANSITIONS,
         locked.account_status,
@@ -285,3 +357,54 @@ def deactivate(db: Session, user: User) -> None:
     requests.cancel_pending_of(db, locked.id)
     mentorships.end_all_for(db, locked.id)
     db.commit()
+
+
+# ---- The admin's user list ------------------------------------------------------------------
+
+
+def list_users(
+    db: Session,
+    q: str | None = None,
+    role: Role | None = None,
+    account_status: AccountStatus | None = None,
+    page: int = 1,
+    page_size: int = USERS_PAGE_SIZE,
+) -> Page[AdminUserRow]:
+    """Every account, admins included, by name. `q` is part of a name, in any case."""
+    query = select(User.id, User.name)
+    if q:
+        query = query.where(User.name.icontains(q, autoescape=True))
+    if role is not None:
+        query = query.where(User.role == role)
+    if account_status is not None:
+        query = query.where(User.account_status == account_status)
+    by_name = sorted(db.execute(query), key=lambda row: (row.name.lower(), row.id))
+    found = paginate([row.id for row in by_name], page, page_size)
+
+    people = select(User).where(User.id.in_(found.items))
+    people = people.options(selectinload(User.student_profile), selectinload(User.mentor_profile))
+    users = {user.id: user for user in db.scalars(people)}
+    open_reports = {
+        user_id: count
+        for user_id, count in db.execute(
+            select(Report.reported_user_id, func.count())
+            .where(Report.reported_user_id.in_(found.items), Report.status == ReportStatus.OPEN)
+            .group_by(Report.reported_user_id)
+        )
+    }
+    rows = [_admin_row(users[user_id], open_reports.get(user_id, 0)) for user_id in found.items]
+    return Page[AdminUserRow](items=rows, total=found.total, page=found.page, page_size=found.page_size)
+
+
+def _admin_row(user: User, open_reports: int) -> AdminUserRow:
+    profile = user.mentor_profile or user.student_profile
+    return AdminUserRow(
+        id=user.id,
+        name=user.name,
+        role=user.role,
+        account_status=user.account_status,
+        verification_status=user.verification_status,
+        hidden=profile is not None and profile.is_hidden,
+        created_at=user.created_at,
+        open_reports=open_reports,
+    )

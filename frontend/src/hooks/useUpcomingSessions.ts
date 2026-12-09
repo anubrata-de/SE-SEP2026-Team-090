@@ -35,5 +35,6 @@ export function useUpcomingSessions(mentorships: Mentorship[] | undefined): { it
       session.status === 'PROPOSED' || (session.status === 'SCHEDULED' && new Date(session.scheduled_at).getTime() > now),
     )
     .sort((a, b) => a.session.scheduled_at.localeCompare(b.session.scheduled_at));
-  return { items, isPending: results.some((r) => r.isPending) };
+  // Still loading while the mentorships themselves are: an empty list then would read as "0 sessions".
+  return { items, isPending: mentorships === undefined || results.some((r) => r.isPending) };
 }

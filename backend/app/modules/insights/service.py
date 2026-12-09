@@ -1,0 +1,383 @@
+"""Admin insights (E6, US-09, US-11), worked out from the current rows on every read.
+
+The queries select ids, statuses, times and ratings, never message, note, agenda or comment text (D-12).
+"""
+
+import csv
+import io
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+from sqlalchemy import ColumnElement, case, func, select
+from sqlalchemy.orm import InstrumentedAttribute, Session
+
+from app.common.clock import utcnow
+from app.common.numbers import median_days, one_decimal
+from app.modules.accounts.constants import AccountStatus, Role, VerificationStatus
+from app.modules.accounts.models import User
+from app.modules.accounts.schemas import PersonSummary
+from app.modules.discovery import links
+from app.modules.discovery import service as discovery
+from app.modules.discovery.constants import Availability
+from app.modules.discovery.schemas import RatingSummary
+from app.modules.insights.bands import mentor_band, student_band
+from app.modules.insights.constants import (
+    BAND_ORDER,
+    CSV_COLUMNS,
+    DEMAND_TAG_TYPES,
+    EXPIRED_BUCKET,
+    PERIOD_DAYS,
+    REPLY_BUCKETS,
+    InsightsPeriod,
+)
+from app.modules.insights.schemas import (
+    FeedbackInsight,
+    FunnelInsight,
+    MentorLoadInsight,
+    MentorLoadRow,
+    MentorPerformanceRow,
+    PerformanceInsight,
+    RatingCount,
+    ReplyBucket,
+    ResponseTimeInsight,
+    StudentPerformanceRow,
+    UnmetDemandRow,
+)
+from app.modules.mentorships import service as mentorships
+from app.modules.mentorships.models import Mentorship
+from app.modules.profiles import service as profiles
+from app.modules.profiles.models import ProfileTag
+from app.modules.requests.constants import REPLIED_STATUSES, RequestStatus
+from app.modules.requests.models import MentoringRequest
+from app.modules.rules.service import Rules, get_rules
+from app.modules.sessions.constants import RATING_MAX, RATING_MIN, SessionStatus
+from app.modules.sessions.models import Feedback, MentoringSession
+from app.modules.tags.models import Tag
+from app.modules.tags.schemas import TagOut
+
+
+def _within(period: InsightsPeriod, column: InstrumentedAttribute[datetime]) -> list[ColumnElement[bool]]:
+    """The conditions that keep rows whose `column` falls in the period: none for ALL."""
+    days = PERIOD_DAYS.get(period)
+    return [] if days is None else [column >= utcnow() - timedelta(days=days)]
+
+
+# ---- Requests ----------------------------------------------------------------------------
+
+
+def funnel(db: Session, period: InsightsPeriod) -> FunnelInsight:
+    """How far the requests sent in the period got, whenever the later steps happened."""
+    sent = _within(period, MentoringRequest.created_at)
+    outcomes = dict.fromkeys(RequestStatus, 0)
+    by_status = select(MentoringRequest.status, func.count()).where(*sent).group_by(MentoringRequest.status)
+    for status, count in db.execute(by_status):
+        outcomes[status] = count
+    agreed_sessions = db.scalars(
+        select(func.count())
+        .select_from(MentoringSession)
+        .join(Mentorship, Mentorship.id == MentoringSession.mentorship_id)
+        .join(MentoringRequest, MentoringRequest.id == Mentorship.request_id)
+        .where(MentoringSession.confirmed_at.is_not(None), *sent)
+        .group_by(Mentorship.id)
+    ).all()
+    return FunnelInsight(
+        requests=sum(outcomes.values()),
+        accepted=outcomes[RequestStatus.ACCEPTED],
+        first_session=len(agreed_sessions),
+        continued=sum(count >= 2 for count in agreed_sessions),
+        outcomes=outcomes,
+    )
+
+
+def response_times(db: Session, period: InsightsPeriod) -> ResponseTimeInsight:
+    """How long mentors took to accept or decline the requests sent in the period, and how many got no reply."""
+    sent = _within(period, MentoringRequest.created_at)
+    replies = [
+        decided_at - created_at
+        for created_at, decided_at in db.execute(
+            select(MentoringRequest.created_at, MentoringRequest.decided_at).where(
+                MentoringRequest.status.in_(REPLIED_STATUSES), MentoringRequest.decided_at.is_not(None), *sent
+            )
+        )
+    ]
+    expired = db.scalar(
+        select(func.count()).select_from(MentoringRequest).where(MentoringRequest.status == RequestStatus.EXPIRED, *sent)
+    )
+    days = [reply / timedelta(days=1) for reply in replies]
+    buckets = [
+        ReplyBucket(label=label, count=sum(start <= day < end for day in days)) for label, start, end in REPLY_BUCKETS
+    ]
+    return ResponseTimeInsight(
+        median_days=median_days(replies), buckets=[*buckets, ReplyBucket(label=EXPIRED_BUCKET, count=expired or 0)]
+    )
+
+
+# ---- Mentors' places ---------------------------------------------------------------------
+
+
+def mentor_load(db: Session) -> MentorLoadInsight:
+    """Every mentor students can find (R5) with the places they've used (R3), fullest first."""
+    found = discovery.discoverable_mentors(db)
+    places = profiles.places_used_by(db, [user.id for user, _ in found])
+    found.sort(key=lambda row: (-places[row[0].id] / row[1].capacity, row[0].name.lower(), row[0].id))
+    rows = [
+        MentorLoadRow(
+            mentor=PersonSummary.model_validate(user),
+            places_used=places[user.id],
+            capacity=profile.capacity,
+            availability=discovery.availability(profile, places[user.id]),
+        )
+        for user, profile in found
+    ]
+    return MentorLoadInsight(rows=rows, stale_mentorships=mentorships.count_stale(db))
+
+
+def unmet_demand(db: Session) -> list[UnmetDemandRow]:
+    """The pathways and domains students chose that no mentor with a free place covers, most wanted first."""
+    wanted_by = {
+        tag_id: count
+        for tag_id, count in db.execute(
+            select(ProfileTag.tag_id, func.count())
+            .join(User, User.id == ProfileTag.user_id)
+            .where(
+                User.role == Role.STUDENT,
+                User.verification_status == VerificationStatus.VERIFIED,
+                User.account_status == AccountStatus.ACTIVE,
+            )
+            .group_by(ProfileTag.tag_id)
+        )
+    }
+    found = discovery.discoverable_mentors(db)
+    mentor_ids = [user.id for user, _ in found]
+    places, chosen = profiles.places_used_by(db, mentor_ids), profiles.tags_by_user(db, mentor_ids)
+    mentors_total: Counter[int] = Counter()
+    mentors_with_room: Counter[int] = Counter()
+    for user, profile in found:
+        tag_ids = [tag.id for tag in chosen[user.id]]
+        mentors_total.update(tag_ids)
+        if discovery.availability(profile, places[user.id]) == Availability.OPEN:
+            mentors_with_room.update(tag_ids)
+
+    tags = db.scalars(select(Tag).where(Tag.active.is_(True), Tag.type.in_(DEMAND_TAG_TYPES), Tag.id.in_(wanted_by)))
+    unmet = [
+        UnmetDemandRow(
+            tag=TagOut.model_validate(tag),
+            students=wanted_by[tag.id],
+            mentors_total=mentors_total[tag.id],
+            mentors_with_room=0,
+        )
+        for tag in tags
+        if not mentors_with_room[tag.id]
+    ]
+    return sorted(unmet, key=lambda row: (-row.students, row.tag.id))
+
+
+# ---- Ratings -----------------------------------------------------------------------------
+
+
+def feedback(db: Session, period: InsightsPeriod) -> FeedbackInsight:
+    """The ratings given in the period, by students and mentors alike."""
+    query = select(Feedback.rating, func.count()).where(*_within(period, Feedback.created_at)).group_by(Feedback.rating)
+    given = {rating: count for rating, count in db.execute(query)}
+    count = sum(given.values())
+    total = sum(rating * times for rating, times in given.items())
+    return FeedbackInsight(
+        average=one_decimal(total / count) if count else None,
+        count=count,
+        distribution=[
+            RatingCount(rating=rating, count=given.get(rating, 0)) for rating in range(RATING_MAX, RATING_MIN - 1, -1)
+        ],
+    )
+
+
+# ---- Who's doing well, and who needs support ----------------------------------------------
+
+
+@dataclass
+class _Received:
+    """The requests one mentor was sent in the period."""
+
+    total: int = 0
+    expired: int = 0
+    reply_times: list[timedelta] = field(default_factory=list)  # One for each accepted or declined.
+
+
+def _received_by_mentor(db: Session, period: InsightsPeriod) -> defaultdict[int, _Received]:
+    found: defaultdict[int, _Received] = defaultdict(_Received)
+    query = select(
+        MentoringRequest.mentor_id, MentoringRequest.status, MentoringRequest.created_at, MentoringRequest.decided_at
+    ).where(*_within(period, MentoringRequest.created_at))
+    for mentor_id, status, created_at, decided_at in db.execute(query):
+        received = found[mentor_id]
+        received.total += 1
+        received.expired += status == RequestStatus.EXPIRED
+        if status in REPLIED_STATUSES and decided_at is not None:
+            received.reply_times.append(decided_at - created_at)
+    return found
+
+
+def _due_sessions(db: Session, period: InsightsPeriod) -> defaultdict[int, Counter[SessionStatus]]:
+    """Each participant's COMPLETED and MISSED sessions that were due in the period."""
+    found: defaultdict[int, Counter[SessionStatus]] = defaultdict(Counter)
+    query = (
+        select(Mentorship.mentor_id, Mentorship.student_id, MentoringSession.status, func.count())
+        .join(Mentorship, Mentorship.id == MentoringSession.mentorship_id)
+        .where(
+            MentoringSession.status.in_([SessionStatus.COMPLETED, SessionStatus.MISSED]),
+            *_within(period, MentoringSession.scheduled_at),
+        )
+        .group_by(Mentorship.mentor_id, Mentorship.student_id, MentoringSession.status)
+    )
+    for mentor_id, student_id, status, count in db.execute(query):
+        found[mentor_id][status] += count
+        found[student_id][status] += count
+    return found
+
+
+def _ratings_about(db: Session, period: InsightsPeriod, rules: Rules) -> dict[int, RatingSummary]:
+    """The ratings each person was given in the period. A rating is about the participant who didn't give it."""
+    rated_id = case((Feedback.given_by_id == Mentorship.student_id, Mentorship.mentor_id), else_=Mentorship.student_id)
+    query = (
+        select(rated_id, func.count(), func.sum(Feedback.rating))
+        .select_from(Feedback)
+        .join(MentoringSession, MentoringSession.id == Feedback.session_id)
+        .join(Mentorship, Mentorship.id == MentoringSession.mentorship_id)
+        .where(*_within(period, Feedback.created_at))
+        .group_by(rated_id)
+    )
+    return {user_id: links.summarise_ratings(count, total, rules) for user_id, count, total in db.execute(query)}
+
+
+def _sessions_rated(db: Session, period: InsightsPeriod) -> dict[int, int]:
+    """How many of the COMPLETED sessions due in the period each person has rated, whenever they did."""
+    query = (
+        select(Feedback.given_by_id, func.count())
+        .join(MentoringSession, MentoringSession.id == Feedback.session_id)
+        .where(MentoringSession.status == SessionStatus.COMPLETED, *_within(period, MentoringSession.scheduled_at))
+        .group_by(Feedback.given_by_id)
+    )
+    return {user_id: count for user_id, count in db.execute(query)}
+
+
+def _share(done: int, not_done: int) -> float | None:
+    """done / (done + not_done), or None when there was nothing to do."""
+    return done / (done + not_done) if done + not_done else None
+
+
+def performance(db: Session, period: InsightsPeriod) -> PerformanceInsight:
+    """Every verified mentor, and every verified student with a mentorship, banded on their results in the period.
+
+    Requests count by when they were sent, sessions by when they were due and ratings by when they were given.
+    Suspended accounts are included and deactivated ones aren't.
+    """
+    people = db.scalars(
+        select(User).where(
+            User.role.in_([Role.MENTOR, Role.STUDENT]),
+            User.verification_status == VerificationStatus.VERIFIED,
+            User.account_status != AccountStatus.DEACTIVATED,
+        )
+    ).all()
+    rules = get_rules(db)
+    received, sessions = _received_by_mentor(db, period), _due_sessions(db, period)
+    ratings, rated = _ratings_about(db, period, rules), _sessions_rated(db, period)
+    unrated = links.summarise_ratings(0, 0, rules)
+
+    mentors: list[MentorPerformanceRow] = []
+    for user in (user for user in people if user.role == Role.MENTOR):
+        asked, held = received[user.id], sessions[user.id]
+        answered, rating = len(asked.reply_times), ratings.get(user.id, unrated)
+        band, reasons = mentor_band(rating, answered, asked.expired)
+        mentors.append(
+            MentorPerformanceRow(
+                mentor=PersonSummary.model_validate(user),
+                band=band,
+                reasons=reasons,
+                rating=rating,
+                requests_received=asked.total,
+                requests_answered=answered,
+                requests_expired=asked.expired,
+                reply_rate=_share(answered, asked.expired),
+                median_reply_days=median_days(asked.reply_times),
+                sessions_completed=held[SessionStatus.COMPLETED],
+                sessions_missed=held[SessionStatus.MISSED],
+            )
+        )
+    mentors.sort(
+        key=lambda row: (
+            BAND_ORDER[row.band],
+            -(row.rating.average or 0),
+            -(row.reply_rate or 0),
+            row.mentor.name.lower(),
+            row.mentor.id,
+        )
+    )
+
+    verified_students = [user for user in people if user.role == Role.STUDENT]
+    with_mentorship = set(db.scalars(select(Mentorship.student_id).distinct()))
+    students: list[StudentPerformanceRow] = []
+    for user in (user for user in verified_students if user.id in with_mentorship):
+        completed, missed = sessions[user.id][SessionStatus.COMPLETED], sessions[user.id][SessionStatus.MISSED]
+        rating = ratings.get(user.id, unrated)
+        band, reasons = student_band(rating, completed, missed)
+        students.append(
+            StudentPerformanceRow(
+                student=PersonSummary.model_validate(user),
+                band=band,
+                reasons=reasons,
+                sessions_completed=completed,
+                sessions_missed=missed,
+                attendance=_share(completed, missed),
+                rating=rating,
+                feedback_given=rated.get(user.id, 0),
+            )
+        )
+    students.sort(
+        key=lambda row: (
+            BAND_ORDER[row.band],
+            -(row.attendance or 0),
+            -row.sessions_completed,
+            row.student.name.lower(),
+            row.student.id,
+        )
+    )
+    return PerformanceInsight(
+        mentors=mentors, students=students, students_without_mentorship=len(verified_students) - len(students)
+    )
+
+
+# ---- Export ------------------------------------------------------------------------------
+
+
+def _cell(value: object) -> str:
+    """One CSV cell. People choose their own names, so text a spreadsheet would run as a formula gets a leading quote."""
+    text = "" if value is None else str(value)
+    return f"'{text}" if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
+def export_csv(db: Session, period: InsightsPeriod) -> str:
+    """All the insights as one CSV of section, metric and value."""
+    requests, times, ratings = funnel(db, period), response_times(db, period), feedback(db, period)
+    load, results = mentor_load(db), performance(db, period)
+    rows: list[tuple[str, str, object]] = [
+        ("funnel", "requests sent", requests.requests),
+        ("funnel", "accepted", requests.accepted),
+        ("funnel", "first agreed session", requests.first_session),
+        ("funnel", "continued after first session", requests.continued),
+        *(("request outcome", status.value, count) for status, count in requests.outcomes.items()),
+        ("response time", "median days", times.median_days),
+        *(("response time", bucket.label, bucket.count) for bucket in times.buckets),
+        ("feedback", "average rating", ratings.average),
+        ("feedback", "ratings", ratings.count),
+        ("activity", "stale mentorships", load.stale_mentorships),
+        # "1 of 2", because a spreadsheet would read 1/2 as a date.
+        *(("mentor load", row.mentor.name, f"{row.places_used} of {row.capacity}") for row in load.rows),
+        *(("unmet demand", row.tag.name, row.students) for row in unmet_demand(db)),
+        *(("mentor performance", row.mentor.name, row.band.value) for row in results.mentors),
+        *(("student performance", row.student.name, row.band.value) for row in results.students),
+    ]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(CSV_COLUMNS)
+    writer.writerows([_cell(value) for value in row] for row in rows)
+    return out.getvalue()

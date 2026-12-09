@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, Download, Percent, Send, Star, TriangleAlert, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, errorMessage } from '@/api';
+import { api, errorMessage, USE_MOCKS } from '@/api';
 import { BarList } from '@/pages/admin/Insights/components/BarList';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingBlock, QueryView, Spinner } from '@/components/QueryState';
@@ -67,7 +67,7 @@ export function AdminInsightsPage() {
       <PageHeader
         title={
           <span className="flex flex-wrap items-center gap-3">
-            Insights <Badge variant="dashed">Mock data</Badge>
+            Insights {USE_MOCKS && <Badge variant="dashed">Mock data</Badge>}
           </span>
         }
         description="Counts and statuses only. Admins never see message or note content."

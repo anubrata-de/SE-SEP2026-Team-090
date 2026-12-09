@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Save } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Save, Send } from 'lucide-react';
 import { api } from '@/api';
 import { Field } from '@/components/Field';
 import { PageHeader } from '@/components/PageHeader';
@@ -20,6 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { LEVEL_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { useTitle } from '@/hooks/useTitle';
+import { needsProfile } from '@/routes/guards';
 import { STUDENT_LEVELS, type StudentLevel, type StudentProfile, type Tag } from '@/types';
 
 const YEARS = Array.from({ length: 6 }, (_, i) => String(new Date().getFullYear() - 1 + i));
@@ -31,7 +33,11 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
   const [tagIds, setTagIds] = useState<number[]>([...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id));
   const [career, setCareer] = useState(profile.career);
   const [links, setLinks] = useState(() => linkValues(profile));
+  const [tagErrors, setTagErrors] = useState<{ pathway?: string; domain?: string }>({});
   const me = useMe();
+  const navigate = useNavigate();
+  // A new account's first full save sends it for verification (D-11).
+  const sending = needsProfile(me);
   useEffect(() => {
     setLevel(profile.level);
     setGraduation(profile.expected_graduation);
@@ -41,8 +47,13 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
   }, [profile]);
 
   const save = useAction(
-    () => api.updateStudentProfile({ level, expected_graduation: graduation, summary, career, ...links, tag_ids: tagIds }),
-    { success: 'Profile saved' },
+    (_sending: boolean) => api.updateStudentProfile({ level, expected_graduation: graduation, summary, career, ...links, tag_ids: tagIds }),
+    {
+      success: (_, sent) => (sent ? 'Profile sent for verification' : 'Profile saved'),
+      onSuccess: (_, sent) => {
+        if (sent) navigate('/pending');
+      },
+    },
   );
   const ofType = (type: Tag['type']) => tags.filter((t) => t.type === type);
   const idsOfType = (type: Tag['type']) => tagIds.filter((id) => tags.find((t) => t.id === id)?.type === type);
@@ -51,7 +62,16 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    save.mutate();
+    // Until it's verified, an account stays in the admin's queue only with a pathway and a domain.
+    if (me.verification_status !== 'VERIFIED') {
+      const next = {
+        pathway: idsOfType('PATHWAY').length ? undefined : "Choose at least one decision you're facing.",
+        domain: idsOfType('DOMAIN').length ? undefined : 'Choose at least one interest.',
+      };
+      setTagErrors(next);
+      if (next.pathway || next.domain) return;
+    }
+    save.mutate(sending);
   };
 
   return (
@@ -100,12 +120,19 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
             legend="Experience"
             hint="Jobs, internships and study so far, newest first. Mentors see this when you send them a request."
           />
-          <TagPicker legend="Decisions you're facing" hint="Pathways" tags={ofType('PATHWAY')} value={idsOfType('PATHWAY')} onChange={setType('PATHWAY')} />
-          <TagPicker legend="Interests" hint="Domains" tags={ofType('DOMAIN')} value={idsOfType('DOMAIN')} onChange={setType('DOMAIN')} />
+          <TagPicker
+            legend="Decisions you're facing"
+            hint="Pathways"
+            tags={ofType('PATHWAY')}
+            value={idsOfType('PATHWAY')}
+            onChange={setType('PATHWAY')}
+            error={tagErrors.pathway}
+          />
+          <TagPicker legend="Interests" hint="Domains" tags={ofType('DOMAIN')} value={idsOfType('DOMAIN')} onChange={setType('DOMAIN')} error={tagErrors.domain} />
           <TagPicker legend="Skills" tags={ofType('SKILL')} value={idsOfType('SKILL')} onChange={setType('SKILL')} />
           <Button type="submit" size="lg" className="w-fit" disabled={save.isPending}>
-            {save.isPending ? <Spinner /> : <Save />}
-            Save profile
+            {save.isPending ? <Spinner /> : sending ? <Send /> : <Save />}
+            {sending ? 'Save and send for verification' : 'Save profile'}
           </Button>
         </form>
       </CardContent>

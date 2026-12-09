@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Check } from 'lucide-react';
 import type { Tag } from '@/types';
 import { cn } from '@/utils/cn';
@@ -8,10 +9,13 @@ interface TagPickerProps {
   tags: Tag[];
   value: number[];
   onChange: (next: number[]) => void;
+  /** Shown under the chips and announced with the group. */
+  error?: string;
 }
 
 /** Toggle chips for admin-managed tags (no free text, so matching stays consistent). */
-export function TagPicker({ legend, hint, tags, value, onChange }: TagPickerProps) {
+export function TagPicker({ legend, hint, tags, value, onChange, error }: TagPickerProps) {
+  const errorId = useId();
   const selected = new Set(value);
   const toggle = (id: number) => {
     const next = new Set(selected);
@@ -20,7 +24,7 @@ export function TagPicker({ legend, hint, tags, value, onChange }: TagPickerProp
     onChange([...next]);
   };
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset className="flex flex-col gap-2" aria-describedby={error ? errorId : undefined}>
       <legend className="mb-2 text-sm font-semibold">{legend}</legend>
       {hint && <p className="-mt-1 mb-1 text-sm text-muted-foreground">{hint}</p>}
       <div className="flex flex-wrap gap-2">
@@ -45,6 +49,11 @@ export function TagPicker({ legend, hint, tags, value, onChange }: TagPickerProp
           );
         })}
       </div>
+      {error && (
+        <p id={errorId} className="text-sm font-medium text-destructive-text">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

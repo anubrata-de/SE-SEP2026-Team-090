@@ -21,6 +21,7 @@ npm install
 |---|---|---|
 | Real backend, dev sign-in (the usual one for development) | `VITE_USE_MOCKS=false`<br>`VITE_API_BASE_URL=http://localhost:8000/api/v1`<br>`VITE_DEV_SIGN_IN=true` | The backend on port 8000 with `DEV_FAKE_GOOGLE=true` |
 | Real backend, real Google sign-in | `VITE_USE_MOCKS=false`<br>`VITE_API_BASE_URL=http://localhost:8000/api/v1`<br>`VITE_GOOGLE_CLIENT_ID=<the client ID>` | The backend with the same `GOOGLE_CLIENT_ID` |
+| Real backend, real Google and dev sign-in together (one real account, made-up ones for the other roles) | `VITE_USE_MOCKS=false`<br>`VITE_API_BASE_URL=http://localhost:8000/api/v1`<br>`VITE_DEV_SIGN_IN=true`<br>`VITE_GOOGLE_CLIENT_ID=<the client ID>` | The backend with `DEV_FAKE_GOOGLE=true` and the same `GOOGLE_CLIENT_ID` |
 | Mock only, no backend | `VITE_USE_MOCKS=true` | Nothing else |
 
 **3. Run.**
@@ -78,7 +79,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 | Route | Page | Role |
 |---|---|---|
 | `/`, `/login` | The home page: sign in with Google (with the demo role switcher in mock mode and with the dev sign-in). There's no separate sign-up | Guest |
-| `/welcome/student`, `/welcome/mentor` | A first sign-in's profile for its role; the name comes from Google. Saving it creates the account | Guest, straight after a first sign-in |
+| `/welcome/student`, `/welcome/mentor` | A first sign-in's profile for its role; the name comes from Google. Saving it creates the account and opens the full profile | Guest, straight after a first sign-in |
 | `/pending` | Waiting for verification, or rejected with a reason and Resubmit | Student, mentor |
 | `/student`, `/mentors`, `/mentors/:id`, `/student/requests`, `/student/profile` | Dashboard, search and suggestions, mentor profile with request form, my requests, profile | Student |
 | `/mentor`, `/mentor/requests`, `/mentor/profile` | Dashboard, request inbox, profile with capacity | Mentor |
@@ -86,7 +87,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 | `/notifications` | Notifications | Any logged-in user |
 | `/admin`, `/admin/verification`, `/admin/users`, `/admin/reports`, `/admin/tags`, `/admin/settings`, `/admin/audit-log` | Insights, verification queue, users, safety reports, tags, rule settings, audit log | Admin |
 
-Unverified students and mentors can only reach the pending, profile and notification pages. Each role's pages load on demand.
+Unverified students and mentors can only reach the pending, profile and notification pages. A new account goes to its profile first: once that has at least one pathway and one domain, saving it sends the account to the admin's verification queue and opens `/pending`. Each role's pages load on demand.
 
 ## How data flows
 
@@ -103,7 +104,7 @@ page ──► src/api/index.ts ──► VITE_USE_MOCKS !== "false" ? src/mocks
 
 ### Running against the real backend
 
-The app calls the real backend by default. Run the backend first (see [backend/README.md](../backend/README.md), including "Mock data" to start with the demo people), then create `frontend/.env.local`:
+The app calls the real backend by default. Run the backend first (see [backend/README.md](../backend/README.md), including "Mock data" for the demo people, with or without PostgreSQL), then create `frontend/.env.local`:
 
 ```bash
 VITE_USE_MOCKS=false
@@ -111,8 +112,8 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1  # the backend's PORT, on localho
 VITE_DEV_SIGN_IN=true                           # sign in without Google (the backend's DEV_FAKE_GOOGLE)
 ```
 
-- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`.
-- **What isn't built yet.** The backend doesn't have mentorships, sessions, messages, feedback, safety or insights yet (backend phases 4 to 6). Their lists show as empty, and their pages say the part isn't on the backend yet. `src/api/pending.ts` lists these calls; delete each one as its phase lands.
+- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`. With both set, the page shows Google's button and a "Dev sign-in, without Google" button that opens the chooser.
+- **What's built.** Everything: the backend answers every call in `src/api/http.ts`.
 - **Mock mode.** `VITE_USE_MOCKS=true` runs the in-browser mock instead, with no backend. Use it for the mock-mode build.
 - **Times.** Every date and time is shown in IST (`src/utils/format.ts`), whatever the viewer's time zone. The API itself sends UTC.
 
@@ -167,7 +168,7 @@ Building against the API list surfaced four gaps to settle before Sprint 1:
 3. **Rule values for copy:** students see "2 of 3 allowed", but only admins can read settings. The UI uses PRODUCT.md's defaults (`src/constants/rules.ts`) while the API enforces the live values. A small public settings endpoint would fix this.
 4. **Admin mentorship view:** `getMentorshipAsAdmin` calls the same `GET /mentorships/{id}` and expects only `mentorship_status` and `agreed_session_count`.
 
-The mentor's UI review added two things the backend needs to build:
+The mentor's UI review added two things, both now on the backend:
 
 5. **Career path:** `career` on the mentor profile (`GET`/`PUT /me/mentor-profile`, `GET /mentors/{id}`), stored as up to 8 steps per mentor. The rules are in [src/mocks/README.md](src/mocks/README.md#career-path).
-6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/utils/health.ts`; copy them so the page's legend stays true.
+6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/utils/health.ts` and, with the same values, in `backend/app/modules/insights/constants.py`. Change both together so the page's legend stays true.

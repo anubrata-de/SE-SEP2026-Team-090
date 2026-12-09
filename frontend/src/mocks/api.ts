@@ -50,6 +50,7 @@ import {
   isStale,
   medianReplyDays,
   meView,
+  profileComplete,
   mentorCard,
   mentorProfileRow,
   mentorProfileView,
@@ -397,7 +398,8 @@ function adminOnly<T>(d: Db, fn: () => T): T {
 }
 
 function csvEscape(value: string | number): string {
-  const s = String(value);
+  // People choose their own names, so text a spreadsheet would run as a formula gets a leading quote.
+  const s = String(value).replace(/^[=+\-@\t\r]/, "'$&");
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -484,7 +486,7 @@ function feedbackInsight(d: Db, period?: InsightsPeriod) {
 }
 
 // ---- Performance bands (admin insights) ------------------------------------------
-// Thresholds come from src/lib/health.ts, which the insights page also uses for its
+// Thresholds come from src/utils/health.ts, which the insights page also uses for its
 // colours and legend. Only counts and ratings are read, never message or note content (D-12).
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -656,7 +658,7 @@ export const mockApi: Api = {
       requireActiveAccount(user);
       user.avatar_url = identity.picture; // Refreshed on every sign-in, as the backend does.
       d.current_user_id = user.id;
-      return { status: 'LOGGED_IN', user: meView(user) };
+      return { status: 'LOGGED_IN', user: meView(d, user) };
     }),
 
   register: (input) =>
@@ -667,7 +669,7 @@ export const mockApi: Api = {
       const graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
       const user = newUser(d, claims, name);
       d.student_profiles.push({ user_id: user.id, level: input.level, expected_graduation: graduation, summary: '', career: [], linkedin_url: null, github_url: null, cv_url: null, tag_ids: [] });
-      return meView(user);
+      return meView(d, user);
     }),
 
   applyAsMentor: (input) =>
@@ -694,7 +696,7 @@ export const mockApi: Api = {
         linkedin_url: null, github_url: null, cv_url: null, 
         tag_ids: [],
       });
-      return meView(user);
+      return meView(d, user);
     }),
 
   logout: () =>
@@ -702,7 +704,7 @@ export const mockApi: Api = {
       d.current_user_id = null;
     }),
 
-  getMe: () => handle((d) => meView(currentUser(d))),
+  getMe: () => handle((d) => meView(d, currentUser(d))),
 
   updateMe: (input) =>
     handle((d) => {
@@ -711,7 +713,7 @@ export const mockApi: Api = {
         user.name = requireText(input.name, 'name', 'Name', 2, 80);
         markProfileEdited(user);
       }
-      return meView(user);
+      return meView(d, user);
     }),
 
   deactivateMe: () =>
@@ -744,7 +746,7 @@ export const mockApi: Api = {
       user.submitted_at = clock.nowIso();
       user.resubmitted = true;
       audit(d, user.id, 'USER', user.id, 'RESUBMIT', 'REJECTED', 'PENDING');
-      return meView(user);
+      return meView(d, user);
     }),
 
   getVerificationQueue: (params) =>
@@ -752,6 +754,8 @@ export const mockApi: Api = {
       requireRole(d, 'ADMIN');
       return d.users
         .filter((u) => u.verification_status === 'PENDING' && u.role !== 'ADMIN' && (!params?.role || u.role === params.role))
+        // A new account waits outside the queue until its profile has a pathway and a domain.
+        .filter((u) => profileComplete(d, u))
         .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
         .map((u): VerificationQueueItem => {
           let details: string[];
@@ -1622,7 +1626,8 @@ export const mockApi: Api = {
         ['feedback', 'average rating', fb.average ?? ''],
         ['feedback', 'ratings', fb.count],
         ['activity', 'stale mentorships', load.stale_mentorships],
-        ...load.rows.map((r) => ['mentor load', r.mentor.name, `${r.places_used}/${r.capacity}`]),
+        // "1 of 2", because a spreadsheet would read 1/2 as a date.
+        ...load.rows.map((r) => ['mentor load', r.mentor.name, `${r.places_used} of ${r.capacity}`]),
         ...unmetDemand(d).map((u) => ['unmet demand', u.tag.name, u.students]),
         ...perf.mentors.map((r) => ['mentor performance', r.mentor.name, r.band]),
         ...perf.students.map((r) => ['student performance', r.student.name, r.band]),

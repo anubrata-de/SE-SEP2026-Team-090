@@ -4,6 +4,7 @@ import { CircleAlert, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage, isApiError, type SignupRequired } from '@/api';
 import { useAuth } from '@/context/AuthProvider';
+import { homePath } from '@/routes/guards';
 import { signupFromState } from '@/pages/auth/hooks/useGoogleSignIn';
 import { Field } from '@/components/Field';
 import { Spinner } from '@/components/QueryState';
@@ -29,7 +30,8 @@ type Key = 'year' | 'role' | 'org' | 'experience' | 'confirms';
 
 /**
  * A mentor's first sign-in: Google gave us their name and alumni email, so all that's left is their mentor
- * profile. Submitting it creates the account for an admin to verify; every later sign-in goes straight in.
+ * profile. Submitting it creates the account and opens the full profile; the application reaches an admin once
+ * that has a pathway and a domain. Every later sign-in goes straight in.
  */
 export function ApplyPage() {
   useTitle('Your mentor profile');
@@ -43,7 +45,8 @@ export function ApplyPage() {
         <div className="flex flex-col gap-1.5">
           <h2 className="text-[28px] font-bold">Welcome, {signup.name.split(' ')[0]}</h2>
           <p className="text-[15px] text-muted-foreground">
-            One step before students can find you: tell them about your path. An admin verifies every mentor first.
+            First, tell students about your path. Next you'll add the pathways and domains you can help with, and an admin
+            verifies every mentor before students can find them.
           </p>
         </div>
         <MentorApplicationForm key={signup.signup_token} signup={signup} />
@@ -90,8 +93,10 @@ function MentorApplicationForm({ signup }: { signup: SignupRequired }) {
         confirms_graduate: form.confirms,
       });
       setUser(user);
-      toast.success('Profile saved', { description: 'An admin will check it against alumni records before students can find you.' });
-      navigate('/pending', { replace: true });
+      toast.success('Application started', {
+        description: 'Next, add the pathways and domains you can help with. An admin checks your application once they are saved.',
+      });
+      navigate(homePath(user), { replace: true });
     } catch (err) {
       if (isApiError(err) && err.code === 'SIGNUP_EXPIRED') {
         toast.error(err.message);

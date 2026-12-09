@@ -9,13 +9,13 @@ The backend implements the API the frontend already calls. `frontend/src/api/htt
 | 0 | PostgreSQL, feature modules, `schema.sql`, clock, row locks, transitions, audit log, notifications, rule settings, deactivate | Merged (#12) |
 | 1 | Profiles, tags, career path, availability, admin settings (E2) | Merged (#12) |
 | 2 | Mentor search, a mentor's page, suggestions, pagination (E3) | Merged (#13) |
-| 3 | Mentoring requests, the scheduled jobs, the `mentorships` table (E4) | Done, on `backend` |
-| 4 | Mentorships, messages, sessions and feedback (E5) | Next: Sprint 2, 23 Nov to 6 Dec |
-| 5 | Safety and admin: reports, blocks, users, suspension, audit log (E6) | Sprint 2 |
-| 6 | Admin insights and CSV export (E6) | Sprint 2 |
-| 7 | Seed data, migrations, deployment, frontend switch-over | Sprint 2 to 3, by 20 Dec |
+| 3 | Mentoring requests, the scheduled jobs, the `mentorships` table (E4) | Merged (#14) |
+| 4 | Mentorships, messages, sessions and feedback (E5) | Done, on `mentorships-and-sessions` |
+| 5 | Safety and admin: reports, blocks, users, suspension, audit log (E6) | Done, on `safety-and-admin` |
+| 6 | Admin insights and CSV export (E6) | Done, on `admin-insights` |
+| 7 | Seed data, migrations, deployment, frontend switch-over | Started: the seed command, the contract test and the walk-through are done. No deployment for now: it runs on localhost |
 
-Phase 3 completed the Sprint 1 core loop: a verified student finds a mentor, sends a request, and the mentor accepts it, which starts a mentorship.
+Phase 3 completed the Sprint 1 core loop: a verified student finds a mentor, sends a request, and the mentor accepts it, which starts a mentorship. With Phase 6, the backend answers every call the frontend makes.
 
 ## How each phase is built
 
@@ -41,9 +41,9 @@ Every phase adds tests for:
 - **Privacy:** no other user's email in any response (R7); admins see counts and statuses, never content (R9, D-12).
 - **Time:** deadlines, through `clock.advance(days=...)` rather than sleeping.
 
-## Placeholders the next phases fill in
+## Placeholders
 
-Earlier phases read facts about tables that didn't exist yet. Each placeholder returns the correct answer for a database without those tables, and the owning phase replaces its body.
+Earlier phases read facts about tables that didn't exist yet. Each placeholder returned the correct answer for a database without those tables, and the owning phase replaced its body. None are left.
 
 Phase 3 filled in every placeholder that depends on requests or mentorships, because accepting a request already creates the mentorship:
 
@@ -53,12 +53,7 @@ Phase 3 filled in every placeholder that depends on requests or mentorships, bec
 - `_mentor_is_linked`;
 - deactivation's knock-on effects (R10).
 
-Two placeholders are left:
-
-| Placeholder | Returns now | Filled in by |
-|---|---|---|
-| `discovery/links.py` `rating_summary` | No ratings | Phase 4 (feedback) |
-| `discovery/links.py` `student_links`: blocks | None | Phase 5 |
+Phase 4 filled in `rating_summary`. Phase 5 filled in the blocks: `blocked_by`, `is_blocked_pair` and `student_links` in `discovery/links.py`.
 
 ---
 
@@ -141,11 +136,13 @@ Rows are taken with `FOR UPDATE SKIP LOCKED`, so overlapping sweeps don't do the
 
 ## Phase 4: Mentorships, messages, sessions and feedback (E5)
 
+**Done.** This section describes what was built, for reference. Messages are in `modules/mentorships/`; sessions and feedback are in `modules/sessions/`.
+
 ### Tables
 
 - `messages`: `mentorship_id`, `sender_id`, `body`, `created_at`.
-- `sessions`: `mentorship_id`, `scheduled_at`, `duration_min`, `meet_link`, `agenda`, `shared_notes`, `status`, `proposed_by`, `confirmed_at`, `created_at`, `completed_at`.
-- `feedback`: `session_id`, `given_by`, `rating`, `comment`, `created_at`. Unique on `(session_id, given_by)` (R8).
+- `sessions`: `mentorship_id`, `scheduled_at`, `duration_min`, `meet_link`, `agenda`, `shared_notes`, `status`, `proposed_by_id`, `confirmed_at`, `created_at`, `completed_at`.
+- `feedback`: `session_id`, `given_by_id`, `rating`, `comment`, `created_at`. Unique on `(session_id, given_by_id)` (R8).
 
 ### Mentorships
 
@@ -193,10 +190,12 @@ The one-off allowance:
 
 ## Phase 5: Safety and admin (E6)
 
+**Done.** This section describes what was built, for reference. Reports and blocks are in `modules/safety/`. The other admin routes are in the `admin_router.py` of the module they act on: `accounts`, `profiles`, `mentorships` and `audit`.
+
 ### Tables
 
-- `reports`: `reporter_id`, `reported_user_id`, `mentorship_id`, `reason`, `status`, `admin_action`, `created_at`, `resolved_at`, `resolved_by`. Reports carry no message content (D-12).
-- `blocks`: `blocker_id`, `blocked_id`, `created_at`.
+- `reports`: `reporter_id`, `reported_user_id`, `mentorship_id`, `reason`, `status`, `admin_action`, `created_at`, `resolved_at`, `resolved_by_id`. Reports carry no message content (D-12).
+- `blocks`: `blocker_id`, `blocked_id` (together the primary key), `created_at`.
 
 ### Endpoints
 
@@ -205,20 +204,26 @@ The one-off allowance:
 | `POST /reports` | A student or mentor reports another student or mentor (not themselves or an admin), 20 to 1000 characters. An optional `mentorship_id` must be their mentorship with that person |
 | `POST`, `DELETE /blocks/{id}` | Not yourself or an admin. Blocking twice does nothing new. A block works both ways for requests, messages and sessions; only the blocker sees `blocked_by_me` |
 | `GET /admin/reports` | Newest first, `?status=` |
-| `POST /admin/reports/{id}/resolve` | OPEN → RESOLVED with `NONE`, `WARNING` or `SUSPENSION`. `SUSPENSION` also suspends the reported user if they're still active |
+| `POST /admin/reports/{id}/resolve` | OPEN → RESOLVED with `NONE`, `WARNING` or `SUSPENSION`. `SUSPENSION` also suspends the reported user if they're still active. `WARNING` is only recorded: there is no notification for it |
 | `GET /admin/users` | Search by name, role and account status, 20 per page. Each row has `hidden` and its count of `open_reports`. No emails |
 | `POST /admin/users/{id}/suspend` | ACTIVE students and mentors only. Cancels their pending requests, sent and received, and suspends their ACTIVE and PAUSED mentorships (R10) |
 | `POST /admin/users/{id}/reinstate` | SUSPENDED → ACTIVE. Their mentorships stay suspended until an admin reinstates each one |
-| `POST /admin/profiles/{id}/hide`, `/unhide` | Mentors only. Hidden mentors drop out of search and suggestions (R5) |
+| `POST /admin/profiles/{id}/hide`, `/unhide` | Mentors only. Hidden mentors drop out of search and suggestions (R5). Hiding a hidden mentor changes nothing and writes no audit row |
 | `POST /admin/mentorships/{id}/suspend` | ACTIVE or PAUSED → SUSPENDED. Needs an open report on that mentorship or between its two people, or a suspended participant |
-| `POST /admin/mentorships/{id}/reinstate` | SUSPENDED → ACTIVE, only while the mentor is under capacity (R3). The mock doesn't check capacity |
+| `POST /admin/mentorships/{id}/reinstate` | SUSPENDED → ACTIVE, only while the mentor is under capacity (R3, `MENTOR_FULL`) and, for an ongoing one, the student is under the ongoing limit (R4, `ONGOING_LIMIT`). The mock checks neither |
 | `POST /admin/mentorships/{id}/end` | SUSPENDED → ENDED, with a reason |
 | `GET /admin/audit-log` | Newest first, `?entity_type=` and `?entity_id=`, 25 per page. Read-only (R11) |
 
-### Filling in
+R2: a SUSPENDED mentorship also stops a new request or acceptance for the pair. The mock checks only ACTIVE and PAUSED.
 
-- `student_links`: blocks.
-- R2: a SUSPENDED mentorship also blocks a new request or acceptance for the pair. The mock checks only ACTIVE and PAUSED.
+### Concurrency
+
+Suspending locks the user, then changes their requests and mentorships and tells the other people. Anything that takes those locks in another order could deadlock with it, so:
+
+- **Suspending or deactivating a mentor** first holds the rows of the students who have a pending request or an open mentorship with them (`accounts.service.lock_leaving`): students before mentors, as when accepting.
+- **Sending a request** holds the mentor's row and checks them again, so a request can't reach a mentor who was suspended a moment earlier. **Withdrawing** holds the student's row first.
+- **The scheduled jobs** hold the people before the requests and mentorships, and pass over anyone who is locked. The next run picks those up.
+- **Reinstating a mentorship** takes the same locks as accepting a request, so the two can't both take a mentor's last place.
 
 ---
 
@@ -233,28 +238,30 @@ Admins only. `period` is `30d`, `term` (the last 120 days) or `all` (the default
 | `GET /admin/insights/response-times` | Median days to accept or decline, and counts under 1 day, 1 to 3 days, 3 or more, and expired with no reply |
 | `GET /admin/insights/unmet-demand` | Pathway and domain tags verified students chose where no mentor with that tag has a free place. Ignores `period` |
 | `GET /admin/insights/feedback` | The number of ratings, the average, and the count for each rating from 5 to 1 |
-| `GET /admin/insights/performance` | Mentors and students banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts and plain-language reasons. Copy the thresholds from `frontend/src/lib/health.ts` so the page's legend stays true |
+| `GET /admin/insights/performance` | Mentors and students banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts and plain-language reasons. The thresholds match `frontend/src/utils/health.ts`, so the page's legend stays true |
 | `GET /admin/insights/export` | All of the above as one CSV (`section,metric,value`), as `text/csv` |
 
-Tests: the bands on a fixed dataset, the period filter, admin-only access, and no content text in any response.
+Tests: the bands at the edges of each threshold, that the thresholds match the frontend's, the period filter, admin-only access, and no content text in any response.
+
+The CSV differs from the mock's first version in two ways, and the mock now does the same: places used are written `1 of 2`, because a spreadsheet reads `1/2` as a date, and a name that a spreadsheet would run as a formula gets a leading `'`.
 
 ---
 
 ## Phase 7: Seed data, migrations, deployment and switch-over
 
-- **Seed data:** load the same people, ids and story the frontend was built against.
-  - Run the mock's `createSeed()` in Node, dump it to JSON, and load it with `python -m app.seed --reset`.
-  - Dates stay relative to the moment of loading.
+- **Seed data (done):** the same people and story the frontend was built against, in PostgreSQL.
+  - `npm run export:mock-data` writes the mock's data as JSON, and `python -m app.seed` loads it next to what's there. `--reset` starts again, keeping accounts made through Google. See `README.md`, "The demo people in PostgreSQL".
+  - Dates move forward by the days since the export.
   - The demo logins in `frontend/README.md` sign in through `DEV_FAKE_GOOGLE`.
 - **Migrations:** switch from `create_all` to Alembic before the shared demo database holds data worth keeping, with the first migration matching `schema.sql`.
-- **Deployment:**
+- **Deployment (not for now; the app runs on localhost):**
   - Neon or Supabase for PostgreSQL (TA reply, 1 Nov), and a host for the API.
   - Meet the production checklist in `README.md`.
   - Set up the Google OAuth client and real `ADMIN_EMAILS`.
 - **API spec:** export the OpenAPI document as Swagger-compatible YAML each sprint, as the project statement asks.
-- **Contract test:** parse the paths in `frontend/src/api/http.ts` and assert each one exists in the OpenAPI document.
+- **Contract test (done):** `tests/test_openapi.py` checks that every call in `frontend/src/api/http.ts` has a route.
 - **Switch-over:**
-  - Set `VITE_USE_MOCKS=false`, walk through every page for each role, and record what differs from the mock.
+  - Done on 7 Dec: the main journey in the browser against the real backend, from sign-up to feedback, with the admin pages, and the rules in PRODUCT.md §1, §3 and §4 over HTTP. The one difference from PRODUCT.md is decision 3 below: mentors can list mentors.
   - Fix the mock's three known differences from PRODUCT.md, so tests on both sides agree.
 
 ---
@@ -264,7 +271,8 @@ Tests: the bands on a fixed dataset, the period filter, admin-only access, and n
 | # | Decision | Proposal | Status |
 |---|---|---|---|
 | 1 | Run tests on PostgreSQL, not SQLite | Yes, so the locks and the audit trigger are tested on the demo's database | Needs a PRODUCT.md decision log entry |
-| 2 | When the mock and PRODUCT.md disagree | Follow PRODUCT.md. Built in Phase 3: refusing a capacity below the places in use; counting SUSPENDED in R2 when sending and accepting; deactivation ending SUSPENDED mentorships. Still to build: the capacity check on reinstatement (Phase 5) | Proposed |
+| 2 | When the mock and PRODUCT.md disagree | Follow PRODUCT.md. Built in Phase 3: refusing a capacity below the places in use; counting SUSPENDED in R2 when sending and accepting; deactivation ending SUSPENDED mentorships. Built in Phase 5: the capacity check on reinstatement | Proposed |
 | 3 | Mentors listing mentors to refer a student (gap 1) | Allowed, leaving out the caller, as the mock does (built in Phase 2) | Proposed |
 | 4 | Rule values in the UI's copy (gap 3) | A small read-only `GET /rules` for any logged-in user | Proposed |
 | 5 | Running the scheduled jobs | The sweep on reads plus a background loop in the API process; a separate worker only if the API runs more than one process | Proposed |
+| 6 | Reinstating an ongoing mentorship when the student is already at the ongoing limit | Refuse it with `ONGOING_LIMIT`, as when sending or accepting an ongoing request: R4 is a rule that always holds (built in Phase 5) | Agreed; in PRODUCT.md §3 |

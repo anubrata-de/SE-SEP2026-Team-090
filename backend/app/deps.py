@@ -28,7 +28,7 @@ GoogleVerifierDep = Annotated[GoogleVerifier, Depends(get_google_verifier)]
 
 
 def run_due_jobs(db: DbDep) -> None:
-    """Expire overdue requests and send due reminders before a read that depends on them (D-02)."""
+    """Expire overdue requests and send due reminders and nudges before a read that depends on them (D-02, D-08)."""
     jobs.run_due(db)
 
 

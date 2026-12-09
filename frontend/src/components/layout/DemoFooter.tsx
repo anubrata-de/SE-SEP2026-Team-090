@@ -6,15 +6,17 @@ import { useAuth } from '@/context/AuthProvider';
 import { resetDb } from '@/mocks';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { cn } from '@/utils/cn';
+import { useContainerClass } from './useWidePage';
 
 /** Mock-mode notice with a reset, so testers can replay the demo from a clean seed. */
 export function DemoFooter({ className }: { className?: string }) {
   const { setUser } = useAuth();
   const navigate = useNavigate();
+  const container = useContainerClass();
   if (!USE_MOCKS) return null;
   return (
     <footer className={cn('bg-background', className)}>
-      <div className="container flex flex-wrap items-center justify-between gap-3 py-4 text-sm text-muted-foreground">
+      <div className={cn(container, 'flex flex-wrap items-center justify-between gap-3 py-4 text-sm text-muted-foreground')}>
         <p className="flex items-center gap-2">
           <Database className="size-4" aria-hidden="true" />
           Demo mode: generated people and mock data, stored only in this browser.

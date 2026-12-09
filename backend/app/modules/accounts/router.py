@@ -12,15 +12,15 @@ router = APIRouter(prefix="/me", tags=["me"])
 
 
 @router.get("")
-def read_me(user: CurrentUser) -> MeOut:
-    return MeOut.model_validate(user)
+def read_me(user: CurrentUser, db: DbDep) -> MeOut:
+    return accounts.me_out(db, user)
 
 
 @router.patch("")
 def update_me(body: UpdateMeIn, user: CurrentUser, db: DbDep) -> MeOut:
     if body.name is not None:
         accounts.rename(db, user, body.name)
-    return MeOut.model_validate(user)
+    return accounts.me_out(db, user)
 
 
 @router.post("/resubmit-verification")
@@ -31,7 +31,7 @@ def resubmit_verification(user: StudentOrMentor, db: DbDep) -> MeOut:
     409 INVALID_TRANSITION if the account isn't REJECTED, 409 NO_EDIT_SINCE_REJECTION if
     nothing was saved since the rejection.
     """
-    return MeOut.model_validate(accounts.resubmit(db, user))
+    return accounts.me_out(db, accounts.resubmit(db, user))
 
 
 @router.post("/deactivate", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)

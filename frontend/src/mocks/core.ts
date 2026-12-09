@@ -318,7 +318,19 @@ export function isStale(d: Db, m: MentorshipRow): boolean {
 
 // ---- Views (what the API returns) ---------------------------------------------
 
-export function meView(u: UserRow): Me {
+/**
+ * A pathway and a domain, the tags matching runs on: a new account joins the verification queue once its
+ * profile has both. Always true for admins.
+ */
+export function profileComplete(d: Db, u: UserRow): boolean {
+  if (u.role === 'ADMIN') return true;
+  const profiles = u.role === 'STUDENT' ? d.student_profiles : d.mentor_profiles;
+  const tagIds = profiles.find((p) => p.user_id === u.id)?.tag_ids ?? [];
+  const types = new Set(tagIds.map((id) => d.tags.find((t) => t.id === id)?.type));
+  return types.has('PATHWAY') && types.has('DOMAIN');
+}
+
+export function meView(d: Db, u: UserRow): Me {
   return {
     id: u.id,
     name: u.name,
@@ -332,6 +344,7 @@ export function meView(u: UserRow): Me {
       Boolean(u.profile_edited_at && u.rejected_at && u.profile_edited_at > u.rejected_at),
     avatar_url: u.avatar_url,
     created_at: u.created_at,
+    profile_complete: profileComplete(d, u),
   };
 }
 

@@ -47,6 +47,7 @@ cp .env.example .env            # DEV_FAKE_GOOGLE=true lets you sign in without 
 python -m app                   # http://localhost:8000, or the PORT in .env; reloads on changes in development
 ```
 
+- Demo people to try it with: see [The demo people in PostgreSQL](#the-demo-people-in-postgresql)
 - Interactive docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/v1/health
 - Tests: `pytest`. They use the `mentor_connect_test` database and a fake Google, so they never touch the network. To use another database, set `TEST_DATABASE_URL`. Its name must end in `_test`, because the tests rebuild it once per run and empty every table before each test.
@@ -77,11 +78,11 @@ python -m app.db.schema --check   # fail if it's stale; tests/test_schema.py che
 
 - **Audit log (R11).** Every status change writes one `audit_log` row in the same transaction as the change. A trigger refuses `UPDATE` and `DELETE` on `audit_log`, so nobody can rewrite history, including admins.
 - **Rule settings (R14).** Every number in PRODUCT.md §4 is a row in `rule_settings`. A rule with no row uses its default from `app/modules/rules/constants.py`, so a new database needs no seeding.
-- **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/common/locks.py`). A second request then waits for the first one and sees its result.
+- **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/common/locks.py`). A second request then waits for the first one and sees its result. The same file gives the order to take locks in, so that two changes can't deadlock.
 
 ## Mock data
 
-For local development and demos, the API can answer from mock data instead of PostgreSQL: the same demo people as the frontend's mock mode (students, mentors, tags, profiles, requests, mentorships, notifications).
+For local development and demos, the API can answer from mock data instead of PostgreSQL: the same demo people as the frontend's mock mode (students, mentors, tags, profiles, requests, mentorships, messages, sessions, feedback, reports, the audit log, notifications).
 
 1. Write the data, from `frontend/`: `npm run export:mock-data`. It fills `backend/mock_data/`, one `<table>.json` per table. The folder is gitignored.
 2. In `backend/.env`, set `USE_MOCK_DATA=true` and `ADMIN_EMAILS=mentoring.admin@study.iitm.ac.in`, keep `DEV_FAKE_GOOGLE=true`, then start the backend.
@@ -92,6 +93,20 @@ How it works:
 - Every endpoint and rule works as usual, writes included. Changes last until the next restart.
 - PostgreSQL isn't used at all, so your real data is never touched.
 - The app won't start if the folder is missing, and `USE_MOCK_DATA` is refused when `APP_ENV=production`.
+
+### The demo people in PostgreSQL
+
+To keep your changes between restarts, or to use your own Google account next to the demo people, put the demo into your PostgreSQL database instead. Write the data as in step 1 above, leave `USE_MOCK_DATA` off, and list `mentoring.admin@study.iitm.ac.in` in `ADMIN_EMAILS`. Then, from `backend/`:
+
+```bash
+python -m app.seed           # adds the demo next to whatever is already there
+python -m app.seed --reset   # empties the database and starts the demo again
+```
+
+- Nothing already there is changed by the first command. It refuses to add the demo twice.
+- `--reset` deletes everything except accounts made through Google. Those keep their profile, but lose their requests, mentorships and history. Accounts made with the dev sign-in are deleted.
+- Loading moves every date forward by the days since the export, so an old export still looks recent.
+- It's refused when `APP_ENV=production`.
 
 ## Sign-in and sign-up
 
@@ -149,22 +164,63 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/requests/{id}/accept` | The mentor it was sent to | PENDING → ACCEPTED, starting an ACTIVE mentorship. 409 `MENTOR_FULL` (R3), `ONGOING_LIMIT` (R4) or `ALREADY_MENTORED` (R2). Notifies the student |
 | POST | `/api/v1/requests/{id}/decline` | The mentor it was sent to | PENDING → DECLINED with a reason, an optional note (cut to 300) and an optional referral to another mentor (US-05). Starts the cooldown (D-03). Notifies the student |
 | POST | `/api/v1/requests/{id}/withdraw` | The student who sent it | PENDING → WITHDRAWN. No cooldown |
+| GET | `/api/v1/mentorships` | Student or mentor | Your mentorships: active, paused, suspended, completed, ended, then latest activity first (`?status=`) |
+| GET | `/api/v1/mentorships/{id}` | Its student or mentor; admin | Participants get all of it, with `agreed_session_count`, `pending_proposals`, `next_session`, `one_off_used`, `blocked_by_me` and `is_stale`. An admin gets only `{mentorship_status, agreed_session_count}` (R9, D-12). 404 for anyone else |
+| POST | `/api/v1/mentorships/{id}/pause`, `/resume`, `/complete`, `/end` | Its student or mentor | ACTIVE ⇄ PAUSED; ACTIVE or PAUSED → COMPLETED or ENDED. `end` needs a reason of 5 to 300. Notifies the other participant |
+| GET, POST | `/api/v1/mentorships/{id}/messages` | Its student or mentor | The thread, oldest first. Post 1 to 2000 characters while ACTIVE or PAUSED (409 `THREAD_CLOSED` otherwise). Notifies the other participant with a preview |
+| GET, POST | `/api/v1/mentorships/{id}/sessions` | Its student or mentor | List sessions, latest time first; or propose a future time (with a UTC offset), 15 to 180 minutes, an agenda of 3 to 500 and an optional `https://` link. 409 `NOT_ACTIVE` unless the mentorship and both accounts are ACTIVE; for a one-off, `ONE_OFF_USED` or `PROPOSAL_PENDING` (D-13) |
+| PATCH | `/api/v1/sessions/{id}` | Its student or mentor | Agenda, meeting link (empty removes it) and shared notes (cut to 4000), while the mentorship is ACTIVE or PAUSED |
+| POST | `/api/v1/sessions/{id}/confirm`, `/decline` | The participant who didn't propose it | PROPOSED → SCHEDULED, which makes it an agreed session (R15) and notifies both; or DECLINED. 409 `TOO_LATE` to confirm a time that has passed |
+| POST | `/api/v1/sessions/{id}/cancel` | The proposer, or either once booked | Withdraw a proposal, or cancel a booked session before it starts (409 `TOO_LATE` after) |
+| POST | `/api/v1/sessions/{id}/complete`, `/missed` | Its student or mentor | SCHEDULED → COMPLETED or MISSED, once its time has passed (409 `TOO_EARLY` before). Completing opens feedback and completes a one-off mentorship |
+| POST | `/api/v1/sessions/{id}/feedback` | Its student or mentor | A rating of 1 to 5 and an optional comment (cut to 500) for a COMPLETED session, once each (409 `FEEDBACK_EXISTS`), within `feedback_window_days` (`FEEDBACK_CLOSED`). Can't be edited (R8) |
+| GET | `/api/v1/me/feedback-summary` | Mentor | Students' ratings of you: `count`, `min_count`, and `average`, null until there are `rating_min_count` (D-07) |
+| POST | `/api/v1/reports` | Student or mentor | Report another student or mentor to the admins in 20 to 1000 characters, with an optional `mentorship_id` (yours with that person). Messages are never attached (D-12), and the person isn't told |
+| POST, DELETE | `/api/v1/blocks/{user_id}` | Student or mentor | Block or unblock another student or mentor. Whoever blocked, neither can message the other or book a session, the student can't send the mentor a request (409 `BLOCKED`), and the mentor isn't suggested. Only the blocker sees `blocked_by_me` |
 | GET | `/api/v1/admin/verification-queue` | Admin | Students and mentors waiting for verification (`?role=STUDENT\|MENTOR`) |
 | POST | `/api/v1/admin/users/{id}/verify` | Admin | PENDING → VERIFIED. Notifies the user |
 | POST | `/api/v1/admin/users/{id}/reject` | Admin | PENDING → REJECTED, with a reason. Notifies the user with the reason |
+| GET | `/api/v1/admin/users` | Admin | Every account by name, 20 per page, with `hidden` and its count of `open_reports`. Filters: `q` (part of a name), `role`, `account_status`. No emails |
+| POST | `/api/v1/admin/users/{id}/suspend`, `/reinstate` | Admin | ACTIVE ⇄ SUSPENDED, for students and mentors. See "Suspending and deactivating" below |
+| POST | `/api/v1/admin/profiles/{id}/hide`, `/unhide` | Admin | Take a mentor out of search and suggestions, or put them back (R5) |
+| GET | `/api/v1/admin/reports` | Admin | Every report, newest first (`?status=OPEN\|RESOLVED`) |
+| POST | `/api/v1/admin/reports/{id}/resolve` | Admin | OPEN → RESOLVED with the `action` taken. `SUSPENSION` also suspends the reported account if it's still active; `NONE` and `WARNING` are only recorded |
+| POST | `/api/v1/admin/mentorships/{id}/suspend` | Admin | ACTIVE or PAUSED → SUSPENDED. Needs an open report on it or between its two people, or a suspended participant. Notifies both |
+| POST | `/api/v1/admin/mentorships/{id}/reinstate` | Admin | SUSPENDED → ACTIVE. 409 `MENTOR_FULL` without a free place (R3), or `ONGOING_LIMIT` (R4). Notifies both |
+| POST | `/api/v1/admin/mentorships/{id}/end` | Admin | SUSPENDED → ENDED, with a reason of 5 to 300 that both participants see. Notifies both |
 | GET, POST | `/api/v1/admin/tags` | Admin | Every tag, inactive ones included; or create one (name 2 to 40, unique in its type ignoring case: 409 `TAG_EXISTS`) |
 | PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
 | GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order |
+| GET | `/api/v1/admin/insights/funnel` | Admin | Of the requests sent in the period: how many were accepted, led to a first agreed session and to a second, and how many are in each status |
+| GET | `/api/v1/admin/insights/mentor-load` | Admin | Each mentor students can find, with places used, capacity and availability, fullest first; and the number of open mentorships with no activity for `stale_flag_days`. Always the current state |
+| GET | `/api/v1/admin/insights/response-times` | Admin | Median days to accept or decline, the replies grouped by how long they took, and the requests that expired with no reply |
+| GET | `/api/v1/admin/insights/unmet-demand` | Admin | The pathways and domains that verified students chose but no mentor with a free place covers. Always the current state |
+| GET | `/api/v1/admin/insights/feedback` | Admin | The number of ratings given, their average, and the count of each from 5 to 1. Never the comments |
+| GET | `/api/v1/admin/insights/performance` | Admin | Mentors, and students with a mentorship, banded `HIGH`, `LOW`, `STEADY` or `NEW`, with the counts and reasons. See "Insights" below |
+| GET | `/api/v1/admin/insights/export` | Admin | Every insight as one CSV (`section,metric,value`) |
+| GET | `/api/v1/admin/audit-log` | Admin | One row per change, newest first, 25 per page. Filters: `entity_type`, `entity_id`. `actor` is null for the system. Read-only (R11) |
 
-Every status change above writes an audit row (R11), and so do tag changes and each changed setting (`SET <key>`).
+Every status change above writes an audit row (R11), and so do hiding a mentor, tag changes and each changed setting (`SET <key>`). Blocks don't.
 
-**Scheduled jobs (D-02).**
+**Scheduled jobs (D-02, D-08).**
 
 - **Expiry:** an unanswered request expires at `expires_at`, which starts the cooldown and tells the student.
 - **Reminders:** the mentor is reminded on `reminder_first_day` and `reminder_second_day`.
-- **When they run:** before every request, mentor and notification read, so nothing overdue is ever shown, and every `JOB_INTERVAL_SECONDS` (default 300) in the background (`app/jobs.py`).
+- **Inactivity nudge:** both participants hear once when an ACTIVE or PAUSED mentorship has had no activity for `inactivity_nudge_days`. New activity re-arms it. Nothing ends automatically.
+- **When they run:** before every request, mentor, notification and audit log read, and every insight about requests, so nothing overdue is ever shown; and every `JOB_INTERVAL_SECONDS` (default 300) in the background (`app/jobs.py`).
 
-**Deactivating (R10)** cancels the user's pending requests, sent and received, and ends their mentorships, telling the people affected. A saved change to a student or mentor profile, or to your name, counts as a profile edit, which lets a rejected account resubmit (D-11). Saving the same values again doesn't, and nor does changing availability.
+**Insights (US-09, US-11).** Worked out from the current rows on every read: counts and ratings only, never what anyone wrote (D-12).
+
+- **Period:** `?period=30d`, `term` (the last 120 days) or `all` (the default). Requests count by when they were sent, sessions by when they were due and ratings by when they were given.
+- **Bands:** mentors are judged on students' ratings and on answering requests before they expire, students on attendance and mentors' ratings. The thresholds are in `app/modules/insights/constants.py`. They match `frontend/src/utils/health.ts`, which the page's legend uses, and a test fails if the two drift apart.
+- **CSV:** people choose their own names, so one that a spreadsheet would run as a formula is exported with a leading `'`.
+
+**Suspending and deactivating (R10).** Both log the user out at once and cancel their pending requests, sent and received. The other people are told.
+
+- An admin **suspending** an account also suspends its ACTIVE and PAUSED mentorships. Reinstating the account leaves them suspended until an admin reinstates each one.
+- A user **deactivating** their own account ends their mentorships. It can't be undone.
+
+**Profile edits (D-11).** A saved change to a student or mentor profile, or to your name, counts as a profile edit, which lets a rejected account resubmit (D-11). Saving the same values again doesn't, and nor does changing availability.
 
 Errors use the frontend's shape: `{"code", "message", "fields"?}`. Validation errors are `400 VALIDATION`, as in the mock API.
 
@@ -185,17 +241,21 @@ app/
   modules/<area>/    router.py (+ admin_router.py), constants.py (schema structure), models.py, schemas.py,
                      service.py (the rules)
     auth/            /auth routes; Google token check, email rules, sign-up tokens, sessions
-    accounts/        users, sign-up, verification, deactivation
+    accounts/        users, sign-up, verification, suspension and deactivation, the admin's user list
     profiles/        student and mentor profiles, profile tags, career path, availability
     tags/            the admin-managed pathway, domain and skill lists
     discovery/       mentor search, a mentor's page, suggestions, match scores and request eligibility;
                      links.py gathers what links a student to mentors (requests, mentorships, blocks, ratings)
     requests/        mentoring requests, their limits (R1 to R6), and jobs.py: expiry and reminders
-    mentorships/     the mentorships table, started on accept; Phase 4 adds the lifecycle
+    mentorships/     the mentorship lifecycle and message thread, and jobs.py: the inactivity nudge
+    sessions/        sessions both participants agree to, and feedback after them
+    safety/          reports, which admins resolve, and blocks between two people
+    insights/        the admin's counts and ratings, performance bands and CSV export
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)
   jobs.py            Scheduled jobs: run before the reads that need them, and on a background loop
+  seed.py            python -m app.seed: puts the demo people into PostgreSQL
 tests/
   <area>/            one folder per module, mirroring app/modules/
 ```
@@ -224,15 +284,15 @@ In `frontend/.env`, also set `VITE_USE_MOCKS=false`.
 
 Use `localhost` for both the frontend and the backend, not `127.0.0.1`, so the browser treats them as the same site and sends the cookie.
 
-The frontend's login and sign-up pages still use email and password. They need the Google button before they can talk to this backend.
-
 ## Google Cloud setup
 
 1. In Google Cloud Console, create a project and set up the OAuth consent screen: External, scopes `openid`, `email` and `profile` only.
 2. Create an OAuth client ID of type **Web application**. Under authorised JavaScript origins, add `http://localhost:5173`, `http://localhost` and the deployed frontend URL. You don't need a redirect URI or a client secret.
-3. Put the client ID in `GOOGLE_CLIENT_ID` here and in `VITE_GOOGLE_CLIENT_ID` in the frontend. It isn't a secret. Then set `DEV_FAKE_GOOGLE=false`.
+3. Put the client ID in `GOOGLE_CLIENT_ID` here and in `VITE_GOOGLE_CLIENT_ID` in the frontend. It isn't a secret. Then set `DEV_FAKE_GOOGLE=false`, or keep it `true` locally to use both (below).
 4. While the app's publishing status is "Testing", only listed test users can sign in.
 5. On the first real student sign-in, check the `hd` claim and adjust `ALLOWED_GOOGLE_DOMAINS` if needed.
+
+**Real Google and the dev sign-in together (local development).** With `DEV_FAKE_GOOGLE=true` and `GOOGLE_CLIENT_ID` set, the backend takes both: a `dev:<email>` credential signs in without Google, and anything else is checked with Google as usual. In the frontend, set `VITE_DEV_SIGN_IN=true` and `VITE_GOOGLE_CLIENT_ID`; the login page then shows Google's button and a "Dev sign-in, without Google" button. Sign in with your real IITM account through Google, and play the other roles with made-up addresses through the dev sign-in. An address belongs to whichever sign-in created its account, and the other one is refused with `EMAIL_TAKEN`. So the dev sign-in can't get into an account made through Google, and an address you try out with the dev sign-in can't later be used with Google (reset the database to free it). Production still refuses `DEV_FAKE_GOOGLE`.
 
 ## Production checklist
 

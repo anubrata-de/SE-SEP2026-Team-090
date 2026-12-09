@@ -37,6 +37,9 @@ class MeOut(Model):
     can_resubmit: bool
     avatar_url: str | None
     created_at: datetime
+    # The profile has a pathway and a domain, so the account is in the admin's verification queue.
+    # Always true for admins. Set by accounts.service.me_out.
+    profile_complete: bool = False
 
 
 class PersonSummary(Model):
@@ -106,6 +109,21 @@ class VerificationQueueItem(Model):
     details: list[str]
     # Always true now that every account is an IITM Google account; kept for the frontend contract.
     iitm_email: bool = True
+
+
+class AdminUserRow(Model):
+    """One account in the admin's user list. Never an email address (R7)."""
+
+    id: int
+    name: str
+    role: Role
+    account_status: AccountStatus
+    verification_status: VerificationStatus
+    # An admin hid their profile from search and suggestions (R5).
+    hidden: bool
+    created_at: datetime
+    # Reports about them that are still OPEN.
+    open_reports: int
 
 
 class RejectIn(Model):

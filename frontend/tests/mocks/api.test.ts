@@ -88,7 +88,41 @@ describe('Google sign-in with an IITM account', () => {
 
     const me = await api.register({ google_signup_token: signup.signup_token, ...STUDENT_FORM });
     expect(me).toMatchObject({ name: 'Asha Rao', role: 'STUDENT', verification_status: 'PENDING', avatar_url: PHOTO });
+    expect(me.profile_complete).toBe(false);
     expect((await as(NEW_STUDENT)).id).toBe(me.id);
+  });
+
+  it('keeps a new account out of the verification queue until it has a pathway and a domain', async () => {
+    const signup = await startSignup({ email: NEW_STUDENT, name: 'Asha Rao' });
+    const me = await api.register({ google_signup_token: signup.signup_token, ...STUDENT_FORM });
+    const tags = await api.listTags();
+    const tag = (type: string) => tags.find((t) => t.type === type)?.id as number;
+    const save = (...tagIds: number[]) => api.updateStudentProfile({ ...STUDENT_FORM, summary: '', tag_ids: tagIds });
+    const queued = async () => {
+      await as(ADMIN);
+      const ids = (await api.getVerificationQueue()).map((q) => q.user.id);
+      await as(NEW_STUDENT);
+      return ids.includes(me.id);
+    };
+
+    expect(await queued()).toBe(false);
+    await save(tag('PATHWAY'), tag('SKILL'));
+    expect((await api.getMe()).profile_complete).toBe(false);
+    expect(await queued()).toBe(false);
+
+    await save(tag('PATHWAY'), tag('DOMAIN'));
+    expect((await api.getMe()).profile_complete).toBe(true);
+    expect(await queued()).toBe(true);
+    expect((await as(ADMIN)).profile_complete).toBe(true);
+  });
+
+  it('seeds a queue of filled-in profiles, with two new accounts still outside it', async () => {
+    expect((await as(demoEmail('pending'))).profile_complete).toBe(true);
+    await as(ADMIN);
+    const names = (await api.getVerificationQueue()).map((q) => q.user.name);
+    expect(names).toContain('Neha Bose');
+    expect(names).not.toContain('Karan Malhotra');
+    expect(names).not.toContain('Harsh Mehta');
   });
 
   it('decides the role from the email structure', async () => {
@@ -290,7 +324,8 @@ describe('verification retry (D-11)', () => {
     await asName('Diya Reddy');
     await expectApiError(api.resubmitVerification(), 409, 'NO_EDIT_SINCE_REJECTION');
     const profile = await api.getStudentProfile();
-    await api.updateStudentProfile({ level: 'DEGREE', expected_graduation: profile.expected_graduation, summary: 'Corrected level', tag_ids: [] });
+    const tagIds = [...profile.pathways, ...profile.domains, ...profile.skills].map((t) => t.id);
+    await api.updateStudentProfile({ level: 'DEGREE', expected_graduation: profile.expected_graduation, summary: 'Corrected level', tag_ids: tagIds });
     const me = await api.resubmitVerification();
     expect(me.verification_status).toBe('PENDING');
     expect(me.rejection_reason).toBeNull();
@@ -310,7 +345,7 @@ describe('verification retry (D-11)', () => {
       organisation: p.organisation,
       experience: 'Analytics consulting for retail and banking clients since graduating.',
       modes_offered: p.modes_offered,
-      tag_ids: [],
+      tag_ids: [...p.pathways, ...p.domains, ...p.skills].map((t) => t.id),
     });
     expect((await api.resubmitVerification()).verification_status).toBe('PENDING');
     await as(ADMIN);
@@ -478,6 +513,15 @@ describe('admin performance insights', () => {
     const all = (await api.getPerformance({ period: 'all' })).mentors.find((r) => r.mentor.name === 'Meera Iyer');
     const recent = (await api.getPerformance({ period: '30d' })).mentors.find((r) => r.mentor.name === 'Meera Iyer');
     expect(recent!.rating.count).toBeLessThan(all!.rating.count);
+  });
+
+  it('exports text a spreadsheet shows as written', async () => {
+    await as(AARAV);
+    await api.updateMe({ name: '=1+1' });
+    await as(ADMIN);
+    const lines = (await api.exportInsightsCsv()).split('\n');
+    expect(lines).toContain("student performance,'=1+1,NEW"); // Not run as a formula.
+    expect(lines.find((line) => line.startsWith('mentor load,Meera Iyer,'))).toMatch(/,\d of \d$/); // Not 1/2, which reads as a date.
   });
 
   it('is admin-only and carries no message, note or feedback text (D-12, R7)', async () => {

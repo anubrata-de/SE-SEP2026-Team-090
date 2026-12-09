@@ -1129,6 +1129,1114 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/mentorships:
+    get:
+      tags:
+      - mentorships
+      summary: List Mentorships
+      description: 'Your mentorships: active, paused, suspended, completed, ended, then latest activity first.'
+      operationId: list_mentorships_api_v1_mentorships_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/MentorshipStatus'
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MentorshipOut'
+                title: Response List Mentorships Api V1 Mentorships Get
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/mentorships/{mentorship_id}:
+    get:
+      tags:
+      - mentorships
+      summary: Read Mentorship
+      description: |-
+        Its student or mentor gets the whole mentorship. An admin gets only its status and its number of agreed
+        sessions, never messages, agendas, links or notes (R9, D-12). 404 for anyone else.
+      operationId: read_mentorship_api_v1_mentorships__mentorship_id__get
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/MentorshipOut'
+                - $ref: '#/components/schemas/AdminMentorshipOut'
+                title: Response Read Mentorship Api V1 Mentorships  Mentorship Id  Get
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/mentorships/{mentorship_id}/pause:
+    post:
+      tags:
+      - mentorships
+      summary: Pause Mentorship
+      description: ACTIVE → PAUSED, by either participant. It still uses the mentor's place (R3). Notifies the other one.
+      operationId: pause_mentorship_api_v1_mentorships__mentorship_id__pause_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentorshipOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/mentorships/{mentorship_id}/resume:
+    post:
+      tags:
+      - mentorships
+      summary: Resume Mentorship
+      description: PAUSED → ACTIVE, by either participant. Only an admin can reinstate a SUSPENDED one. Notifies the other
+        one.
+      operationId: resume_mentorship_api_v1_mentorships__mentorship_id__resume_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentorshipOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/mentorships/{mentorship_id}/complete:
+    post:
+      tags:
+      - mentorships
+      summary: Complete Mentorship
+      description: ACTIVE or PAUSED → COMPLETED, by either participant. Closes the thread. Notifies the other one.
+      operationId: complete_mentorship_api_v1_mentorships__mentorship_id__complete_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentorshipOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/mentorships/{mentorship_id}/end:
+    post:
+      tags:
+      - mentorships
+      summary: End Mentorship
+      description: ACTIVE or PAUSED → ENDED with a reason, by either participant. Closes the thread. Notifies the other one.
+      operationId: end_mentorship_api_v1_mentorships__mentorship_id__end_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndMentorshipIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentorshipOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/mentorships/{mentorship_id}/messages:
+    get:
+      tags:
+      - mentorships
+      summary: List Messages
+      description: 'The thread, oldest first. Its two participants only: never an admin (R9).'
+      operationId: list_messages_api_v1_mentorships__mentorship_id__messages_get
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MessageOut'
+                title: Response List Messages Api V1 Mentorships  Mentorship Id  Messages Get
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+    post:
+      tags:
+      - mentorships
+      summary: Post Message
+      description: |-
+        Adds to the thread while the mentorship is ACTIVE or PAUSED (409 THREAD_CLOSED otherwise), unless either
+        participant has blocked the other (BLOCKED). Notifies the other one with a short preview.
+      operationId: post_message_api_v1_mentorships__mentorship_id__messages_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostMessageIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/mentorships/{mentorship_id}/sessions:
+    get:
+      tags:
+      - sessions
+      summary: List Sessions
+      description: The mentorship's sessions, latest scheduled time first, each with your own feedback.
+      operationId: list_sessions_api_v1_mentorships__mentorship_id__sessions_get
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionOut'
+                title: Response List Sessions Api V1 Mentorships  Mentorship Id  Sessions Get
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+    post:
+      tags:
+      - sessions
+      summary: Propose Session
+      description: |-
+        Proposes a future time, which must carry a UTC offset. It's booked only once the other participant confirms.
+
+        409 NOT_ACTIVE unless the mentorship and both accounts are ACTIVE, or BLOCKED if either blocked the other. For
+        a one-off mentorship: ONE_OFF_USED once a session has ever been confirmed, PROPOSAL_PENDING while one waits for a
+        reply. Notifies the other participant.
+      operationId: propose_session_api_v1_mentorships__mentorship_id__sessions_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposeSessionIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/sessions/{session_id}:
+    patch:
+      tags:
+      - sessions
+      summary: Update Session
+      description: |-
+        Changes the agenda, meeting link (empty removes it) or shared notes (cut to 4000), by either participant,
+        while the mentorship is ACTIVE or PAUSED (409 THREAD_CLOSED otherwise). Fields left out are kept.
+      operationId: update_session_api_v1_sessions__session_id__patch
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Session Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSessionIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/sessions/{session_id}/confirm:
+    post:
+      tags:
+      - sessions
+      summary: Confirm Session
+      description: |-
+        PROPOSED → SCHEDULED, by the participant who didn't propose it, which makes it an agreed session (R15). The
+        checks for proposing run again, and 409 TOO_LATE if the proposed time has passed. Notifies both.
+      operationId: confirm_session_api_v1_sessions__session_id__confirm_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Session Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/sessions/{session_id}/decline:
+    post:
+      tags:
+      - sessions
+      summary: Decline Session
+      description: PROPOSED → DECLINED, by the participant who didn't propose it. Notifies the proposer.
+      operationId: decline_session_api_v1_sessions__session_id__decline_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Session Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/sessions/{session_id}/cancel:
+    post:
+      tags:
+      - sessions
+      summary: Cancel Session
+      description: |-
+        A proposal is withdrawn by its proposer only. A booked session can be cancelled by either participant before
+        it starts (409 TOO_LATE after). Notifies the other participant.
+      operationId: cancel_session_api_v1_sessions__session_id__cancel_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Session Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/sessions/{session_id}/complete:
+    post:
+      tags:
+      - sessions
+      summary: Complete Session
+      description: |-
+        SCHEDULED → COMPLETED, once its time has passed (409 TOO_EARLY before). Opens feedback for both for
+        feedback_window_days (D-07), and completes a one-off mentorship.
+      operationId: complete_session_api_v1_sessions__session_id__complete_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Session Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/sessions/{session_id}/missed:
+    post:
+      tags:
+      - sessions
+      summary: Mark Session Missed
+      description: SCHEDULED → MISSED, once its time has passed (409 TOO_EARLY before).
+      operationId: mark_session_missed_api_v1_sessions__session_id__missed_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Session Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/sessions/{session_id}/feedback:
+    post:
+      tags:
+      - sessions
+      summary: Give Feedback
+      description: |-
+        Rates a COMPLETED session from 1 to 5, with an optional comment (cut to 500). Once per participant (409
+        FEEDBACK_EXISTS), within the window (FEEDBACK_CLOSED). It can't be edited (R8).
+      operationId: give_feedback_api_v1_sessions__session_id__feedback_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Session Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiveFeedbackIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/me/feedback-summary:
+    get:
+      tags:
+      - sessions
+      summary: Read Feedback Summary
+      description: Students' ratings of your sessions. `average` stays null until there are rating_min_count of them (D-07).
+      operationId: read_feedback_summary_api_v1_me_feedback_summary_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RatingSummary'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/reports:
+    post:
+      tags:
+      - safety
+      summary: Create Report
+      description: |-
+        Reports another student or mentor to the admins, in your own words. Messages are never attached (D-12).
+        `mentorship_id`, if given, must be your mentorship with that person.
+      operationId: create_report_api_v1_reports_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/blocks/{user_id}:
+    post:
+      tags:
+      - safety
+      summary: Block User
+      description: |-
+        Blocks another student or mentor. Whoever blocked, neither can message the other or book a session, and the
+        student can't send the mentor a request or see them suggested. Only you see it, as `blocked_by_me`.
+      operationId: block_user_api_v1_blocks__user_id__post
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+    delete:
+      tags:
+      - safety
+      summary: Unblock User
+      description: Removes your own block, if there is one.
+      operationId: unblock_user_api_v1_blocks__user_id__delete
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/tags:
     get:
       tags:
@@ -1180,6 +2288,9 @@ paths:
       tags:
       - admin
       summary: Verification Queue
+      description: |-
+        PENDING students and mentors, oldest first. An account joins once its profile has at least one
+        pathway and one domain (`profile_complete` on /me).
       operationId: verification_queue_api_v1_admin_verification_queue_get
       parameters:
       - name: role
@@ -1203,6 +2314,87 @@ paths:
                 items:
                   $ref: '#/components/schemas/VerificationQueueItem'
                 title: Response Verification Queue Api V1 Admin Verification Queue Get
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/users:
+    get:
+      tags:
+      - admin
+      summary: List Users
+      description: |-
+        Every account, by name, with its statuses, whether its profile is hidden, and how many open reports are
+        about it. No email addresses (R7).
+      operationId: list_users_api_v1_admin_users_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: Part of a name
+          title: Q
+        description: Part of a name
+      - name: role
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/Role'
+          - type: 'null'
+          title: Role
+      - name: account_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AccountStatus'
+          - type: 'null'
+          title: Account Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AdminUserRow_'
         '400':
           description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
           content:
@@ -1293,6 +2485,480 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/users/{user_id}/suspend:
+    post:
+      tags:
+      - admin
+      summary: Suspend User
+      description: |-
+        ACTIVE → SUSPENDED, for students and mentors. They're logged out and can't sign in. Cancels their pending
+        requests, sent and received, and suspends their ACTIVE and PAUSED mentorships (R10).
+      operationId: suspend_user_api_v1_admin_users__user_id__suspend_post
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/users/{user_id}/reinstate:
+    post:
+      tags:
+      - admin
+      summary: Reinstate User
+      description: SUSPENDED → ACTIVE. Their mentorships stay suspended until an admin reinstates each one.
+      operationId: reinstate_user_api_v1_admin_users__user_id__reinstate_post
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/profiles/{user_id}/hide:
+    post:
+      tags:
+      - admin
+      summary: Hide Profile
+      description: Takes a mentor out of search and suggestions. Their account and their mentorships don't change.
+      operationId: hide_profile_api_v1_admin_profiles__user_id__hide_post
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/profiles/{user_id}/unhide:
+    post:
+      tags:
+      - admin
+      summary: Unhide Profile
+      description: Puts a hidden mentor back in search and suggestions.
+      operationId: unhide_profile_api_v1_admin_profiles__user_id__unhide_post
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/reports:
+    get:
+      tags:
+      - admin
+      summary: List Reports
+      description: Every report, newest first. Each has the reporter's description and nothing from the thread (D-12).
+      operationId: list_reports_api_v1_admin_reports_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ReportStatus'
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportOut'
+                title: Response List Reports Api V1 Admin Reports Get
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/reports/{report_id}/resolve:
+    post:
+      tags:
+      - admin
+      summary: Resolve Report
+      description: |-
+        OPEN → RESOLVED, recording the action taken. `SUSPENSION` also suspends the reported account if it's still
+        active (R10). `NONE` and `WARNING` are only recorded: nothing is sent to anyone.
+      operationId: resolve_report_api_v1_admin_reports__report_id__resolve_post
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Report Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveReportIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/mentorships/{mentorship_id}/suspend:
+    post:
+      tags:
+      - admin
+      summary: Suspend Mentorship
+      description: |-
+        ACTIVE or PAUSED → SUSPENDED. Needs an open report on this mentorship or between its two people, or a
+        suspended participant. The thread and bookings close, and proposals are kept. Notifies both.
+      operationId: suspend_mentorship_api_v1_admin_mentorships__mentorship_id__suspend_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMentorshipOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/mentorships/{mentorship_id}/reinstate:
+    post:
+      tags:
+      - admin
+      summary: Reinstate Mentorship
+      description: |-
+        SUSPENDED → ACTIVE. 409 MENTOR_FULL if the mentor has no free place (R3), or ONGOING_LIMIT if the student
+        already has the most ongoing mentorships allowed (R4). Notifies both.
+      operationId: reinstate_mentorship_api_v1_admin_mentorships__mentorship_id__reinstate_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMentorshipOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/mentorships/{mentorship_id}/end:
+    post:
+      tags:
+      - admin
+      summary: End Mentorship
+      description: SUSPENDED → ENDED, with a reason both participants see. Notifies both.
+      operationId: end_mentorship_api_v1_admin_mentorships__mentorship_id__end_post
+      parameters:
+      - name: mentorship_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Mentorship Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndMentorshipIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMentorshipOut'
         '400':
           description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
           content:
@@ -1534,6 +3200,350 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/admin/insights/funnel:
+    get:
+      tags:
+      - admin
+      summary: Get Funnel
+      description: |-
+        The requests sent in the period: how many were accepted, led to an agreed session (D-13) and to a second one,
+        and how many are in each status.
+      operationId: get_funnel_api_v1_admin_insights_funnel_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FunnelInsight'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/mentor-load:
+    get:
+      tags:
+      - admin
+      summary: Get Mentor Load
+      description: |-
+        Each mentor students can find, with their places used, capacity and availability, fullest first. Also the number
+        of open mentorships with no activity for `stale_flag_days` (D-08). Always the current state.
+      operationId: get_mentor_load_api_v1_admin_insights_mentor_load_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentorLoadInsight'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/response-times:
+    get:
+      tags:
+      - admin
+      summary: Get Response Times
+      description: |-
+        Median days from a request to the mentor accepting or declining it, the replies grouped by how long they took,
+        and the requests that expired with no reply.
+      operationId: get_response_times_api_v1_admin_insights_response_times_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseTimeInsight'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/unmet-demand:
+    get:
+      tags:
+      - admin
+      summary: Get Unmet Demand
+      description: |-
+        The pathways and domains that verified students chose but no mentor with a free place covers, most wanted first.
+        Always the current state.
+      operationId: get_unmet_demand_api_v1_admin_insights_unmet_demand_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/UnmetDemandRow'
+                type: array
+                title: Response Get Unmet Demand Api V1 Admin Insights Unmet Demand Get
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/feedback:
+    get:
+      tags:
+      - admin
+      summary: Get Feedback
+      description: |-
+        The ratings given in the period, by students and mentors: how many, their average, and the count of each from 5
+        to 1. Never the comments.
+      operationId: get_feedback_api_v1_admin_insights_feedback_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackInsight'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/performance:
+    get:
+      tags:
+      - admin
+      summary: Get Performance
+      description: |-
+        Mentors banded on ratings and replies, and students with a mentorship banded on attendance and ratings: `HIGH`,
+        `LOW` (needs support), `STEADY` or `NEW` (not enough data), in that order, with the counts and reasons behind each.
+      operationId: get_performance_api_v1_admin_insights_performance_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceInsight'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/insights/export:
+    get:
+      tags:
+      - admin
+      summary: Export Insights
+      description: Every insight as one CSV with the columns `section`, `metric` and `value`.
+      operationId: export_insights_api_v1_admin_insights_export_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InsightsPeriod'
+          default: all
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/audit-log:
+    get:
+      tags:
+      - admin
+      summary: Read Audit Log
+      description: 'One row per status change, newest first: who did what to which record, and why. Read-only (R11).'
+      operationId: read_audit_log_api_v1_admin_audit_log_get
+      parameters:
+      - name: entity_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AuditEntity'
+          - type: 'null'
+          title: Entity Type
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Entity Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 25
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AuditEntry_'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
 components:
   schemas:
     AccountStatus:
@@ -1543,6 +3553,122 @@ components:
       - SUSPENDED
       - DEACTIVATED
       title: AccountStatus
+    AdminAction:
+      type: string
+      enum:
+      - NONE
+      - WARNING
+      - SUSPENSION
+      title: AdminAction
+      description: 'What the admin did about a report. Only SUSPENSION changes anything: it suspends the reported account.'
+    AdminMentorshipOut:
+      properties:
+        mentorship_status:
+          $ref: '#/components/schemas/MentorshipStatus'
+        agreed_session_count:
+          type: integer
+          title: Agreed Session Count
+      type: object
+      required:
+      - mentorship_status
+      - agreed_session_count
+      title: AdminMentorshipOut
+      description: 'All an admin ever sees of a mentorship: never messages, agendas, links or notes (R9, D-12).'
+    AdminUserRow:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        role:
+          $ref: '#/components/schemas/Role'
+        account_status:
+          $ref: '#/components/schemas/AccountStatus'
+        verification_status:
+          $ref: '#/components/schemas/VerificationStatus'
+        hidden:
+          type: boolean
+          title: Hidden
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        open_reports:
+          type: integer
+          title: Open Reports
+      type: object
+      required:
+      - id
+      - name
+      - role
+      - account_status
+      - verification_status
+      - hidden
+      - created_at
+      - open_reports
+      title: AdminUserRow
+      description: One account in the admin's user list. Never an email address (R7).
+    AuditEntity:
+      type: string
+      enum:
+      - USER
+      - MENTORING_REQUEST
+      - MENTORSHIP
+      - SESSION
+      - REPORT
+      - TAG
+      - SETTING
+      title: AuditEntity
+    AuditEntry:
+      properties:
+        id:
+          type: integer
+          title: Id
+        actor:
+          anyOf:
+          - $ref: '#/components/schemas/PersonSummary'
+          - type: 'null'
+        entity_type:
+          $ref: '#/components/schemas/AuditEntity'
+        entity_id:
+          type: integer
+          title: Entity Id
+        action:
+          type: string
+          title: Action
+        from_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Status
+        to_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To Status
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - actor
+      - entity_type
+      - entity_id
+      - action
+      - from_status
+      - to_status
+      - reason
+      - created_at
+      title: AuditEntry
     Availability:
       type: string
       enum:
@@ -1621,6 +3747,27 @@ components:
       required:
       - until
       title: CooldownLink
+    CreateReportIn:
+      properties:
+        reported_user_id:
+          type: integer
+          title: Reported User Id
+        mentorship_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mentorship Id
+          description: Your mentorship with that person, if it happened there.
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 20
+          title: Reason
+      type: object
+      required:
+      - reported_user_id
+      - reason
+      title: CreateReportIn
     CreateRequestIn:
       properties:
         mentor_id:
@@ -1709,6 +3856,101 @@ components:
       title: Eligibility
       description: Whether this student can send this mentor a request now, and if not, why (the error code a request would
         get).
+    EndMentorshipIn:
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 5
+          title: Reason
+      type: object
+      required:
+      - reason
+      title: EndMentorshipIn
+    FeedbackGiven:
+      properties:
+        rating:
+          type: integer
+          title: Rating
+        comment:
+          type: string
+          title: Comment
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - rating
+      - comment
+      - created_at
+      title: FeedbackGiven
+    FeedbackInsight:
+      properties:
+        average:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Average
+        count:
+          type: integer
+          title: Count
+        distribution:
+          items:
+            $ref: '#/components/schemas/RatingCount'
+          type: array
+          title: Distribution
+      type: object
+      required:
+      - average
+      - count
+      - distribution
+      title: FeedbackInsight
+    FunnelInsight:
+      properties:
+        requests:
+          type: integer
+          title: Requests
+        accepted:
+          type: integer
+          title: Accepted
+        first_session:
+          type: integer
+          title: First Session
+        continued:
+          type: integer
+          title: Continued
+        outcomes:
+          additionalProperties:
+            type: integer
+          propertyNames:
+            $ref: '#/components/schemas/RequestStatus'
+          type: object
+          title: Outcomes
+      type: object
+      required:
+      - requests
+      - accepted
+      - first_session
+      - continued
+      - outcomes
+      title: FunnelInsight
+    GiveFeedbackIn:
+      properties:
+        rating:
+          type: integer
+          maximum: 5.0
+          minimum: 1.0
+          title: Rating
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comment
+      type: object
+      required:
+      - rating
+      title: GiveFeedbackIn
     GoogleSignInIn:
       properties:
         credential:
@@ -1721,6 +3963,13 @@ components:
       required:
       - credential
       title: GoogleSignInIn
+    InsightsPeriod:
+      type: string
+      enum:
+      - 30d
+      - term
+      - all
+      title: InsightsPeriod
     LoggedIn:
       properties:
         status:
@@ -1768,6 +4017,10 @@ components:
           type: string
           format: date-time
           title: Created At
+        profile_complete:
+          type: boolean
+          title: Profile Complete
+          default: false
       type: object
       required:
       - id
@@ -2011,6 +4264,92 @@ components:
       - request_eligibility
       - ongoing_limit_reached
       title: MentorDetail
+    MentorLoadInsight:
+      properties:
+        rows:
+          items:
+            $ref: '#/components/schemas/MentorLoadRow'
+          type: array
+          title: Rows
+        stale_mentorships:
+          type: integer
+          title: Stale Mentorships
+      type: object
+      required:
+      - rows
+      - stale_mentorships
+      title: MentorLoadInsight
+    MentorLoadRow:
+      properties:
+        mentor:
+          $ref: '#/components/schemas/PersonSummary'
+        places_used:
+          type: integer
+          title: Places Used
+        capacity:
+          type: integer
+          title: Capacity
+        availability:
+          $ref: '#/components/schemas/Availability'
+      type: object
+      required:
+      - mentor
+      - places_used
+      - capacity
+      - availability
+      title: MentorLoadRow
+    MentorPerformanceRow:
+      properties:
+        mentor:
+          $ref: '#/components/schemas/PersonSummary'
+        band:
+          $ref: '#/components/schemas/PerformanceBand'
+        reasons:
+          items:
+            type: string
+          type: array
+          title: Reasons
+        rating:
+          $ref: '#/components/schemas/RatingSummary'
+        requests_received:
+          type: integer
+          title: Requests Received
+        requests_answered:
+          type: integer
+          title: Requests Answered
+        requests_expired:
+          type: integer
+          title: Requests Expired
+        reply_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Reply Rate
+        median_reply_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Reply Days
+        sessions_completed:
+          type: integer
+          title: Sessions Completed
+        sessions_missed:
+          type: integer
+          title: Sessions Missed
+      type: object
+      required:
+      - mentor
+      - band
+      - reasons
+      - rating
+      - requests_received
+      - requests_answered
+      - requests_expired
+      - reply_rate
+      - median_reply_days
+      - sessions_completed
+      - sessions_missed
+      title: MentorPerformanceRow
     MentorProfileIn:
       properties:
         linkedin_url:
@@ -2327,6 +4666,117 @@ components:
       required:
       - mentorship_id
       title: MentorshipLink
+    MentorshipOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        request_id:
+          type: integer
+          title: Request Id
+        mode:
+          $ref: '#/components/schemas/Mode'
+        status:
+          $ref: '#/components/schemas/MentorshipStatus'
+        started_at:
+          type: string
+          format: date-time
+          title: Started At
+        ended_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Ended At
+        end_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Reason
+        student:
+          $ref: '#/components/schemas/PersonSummary'
+        mentor:
+          $ref: '#/components/schemas/PersonSummary'
+        decision:
+          $ref: '#/components/schemas/TagOut'
+        last_activity_at:
+          type: string
+          format: date-time
+          title: Last Activity At
+        agreed_session_count:
+          type: integer
+          title: Agreed Session Count
+        pending_proposals:
+          type: integer
+          title: Pending Proposals
+        next_session:
+          anyOf:
+          - $ref: '#/components/schemas/SessionOut'
+          - type: 'null'
+        one_off_used:
+          type: boolean
+          title: One Off Used
+        blocked_by_me:
+          type: boolean
+          title: Blocked By Me
+        is_stale:
+          type: boolean
+          title: Is Stale
+      type: object
+      required:
+      - id
+      - request_id
+      - mode
+      - status
+      - started_at
+      - ended_at
+      - end_reason
+      - student
+      - mentor
+      - decision
+      - last_activity_at
+      - agreed_session_count
+      - pending_proposals
+      - next_session
+      - one_off_used
+      - blocked_by_me
+      - is_stale
+      title: MentorshipOut
+      description: A mentorship as its student or mentor sees it.
+    MentorshipStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - PAUSED
+      - COMPLETED
+      - ENDED
+      - SUSPENDED
+      title: MentorshipStatus
+    MessageOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        mentorship_id:
+          type: integer
+          title: Mentorship Id
+        sender:
+          $ref: '#/components/schemas/PersonSummary'
+        body:
+          type: string
+          title: Body
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - mentorship_id
+      - sender
+      - body
+      - created_at
+      title: MessageOut
     Mode:
       type: string
       enum:
@@ -2398,6 +4848,52 @@ components:
       - ACCOUNT_REJECTED
       - INACTIVITY_NUDGE
       title: NotificationType
+    Page_AdminUserRow_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AdminUserRow'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: Page[AdminUserRow]
+    Page_AuditEntry_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: Page[AuditEntry]
     Page_MentorCard_:
       properties:
         items:
@@ -2435,6 +4931,35 @@ components:
       required:
       - request_id
       title: PendingRequestLink
+    PerformanceBand:
+      type: string
+      enum:
+      - HIGH
+      - STEADY
+      - LOW
+      - NEW
+      title: PerformanceBand
+    PerformanceInsight:
+      properties:
+        mentors:
+          items:
+            $ref: '#/components/schemas/MentorPerformanceRow'
+          type: array
+          title: Mentors
+        students:
+          items:
+            $ref: '#/components/schemas/StudentPerformanceRow'
+          type: array
+          title: Students
+        students_without_mentorship:
+          type: integer
+          title: Students Without Mentorship
+      type: object
+      required:
+      - mentors
+      - students
+      - students_without_mentorship
+      title: PerformanceInsight
     PersonSummary:
       properties:
         id:
@@ -2458,6 +4983,57 @@ components:
       - avatar_url
       title: PersonSummary
       description: 'Another user as everyone else sees them: never contact details (R7).'
+    PostMessageIn:
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Body
+      type: object
+      required:
+      - body
+      title: PostMessageIn
+    ProposeSessionIn:
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+          title: Scheduled At
+        duration_min:
+          type: integer
+          maximum: 180.0
+          minimum: 15.0
+          title: Duration Min
+        agenda:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Agenda
+        meet_link:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Meet Link
+      type: object
+      required:
+      - scheduled_at
+      - duration_min
+      - agenda
+      title: ProposeSessionIn
+    RatingCount:
+      properties:
+        rating:
+          type: integer
+          title: Rating
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - rating
+      - count
+      title: RatingCount
     RatingSummary:
       properties:
         count:
@@ -2488,6 +5064,101 @@ components:
       required:
       - reason
       title: RejectIn
+    ReplyBucket:
+      properties:
+        label:
+          type: string
+          title: Label
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - label
+      - count
+      title: ReplyBucket
+    ReportOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        reporter:
+          $ref: '#/components/schemas/PersonSummary'
+        reported:
+          $ref: '#/components/schemas/ReportedPerson'
+        mentorship_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mentorship Id
+        reason:
+          type: string
+          title: Reason
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        admin_action:
+          anyOf:
+          - $ref: '#/components/schemas/AdminAction'
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        resolved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Resolved At
+        resolved_by:
+          anyOf:
+          - $ref: '#/components/schemas/PersonSummary'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - reporter
+      - reported
+      - mentorship_id
+      - reason
+      - status
+      - admin_action
+      - created_at
+      - resolved_at
+      - resolved_by
+      title: ReportOut
+      description: The reporter's own description, and never any message or note (D-12).
+    ReportStatus:
+      type: string
+      enum:
+      - OPEN
+      - RESOLVED
+      title: ReportStatus
+    ReportedPerson:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        role:
+          $ref: '#/components/schemas/Role'
+        avatar_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Avatar Url
+        account_status:
+          $ref: '#/components/schemas/AccountStatus'
+      type: object
+      required:
+      - id
+      - name
+      - role
+      - avatar_url
+      - account_status
+      title: ReportedPerson
     RequestStatus:
       type: string
       enum:
@@ -2498,6 +5169,31 @@ components:
       - EXPIRED
       - CANCELLED
       title: RequestStatus
+    ResolveReportIn:
+      properties:
+        action:
+          $ref: '#/components/schemas/AdminAction'
+      type: object
+      required:
+      - action
+      title: ResolveReportIn
+    ResponseTimeInsight:
+      properties:
+        median_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Days
+        buckets:
+          items:
+            $ref: '#/components/schemas/ReplyBucket'
+          type: array
+          title: Buckets
+      type: object
+      required:
+      - median_days
+      - buckets
+      title: ResponseTimeInsight
     Role:
       type: string
       enum:
@@ -2644,6 +5340,102 @@ components:
       type: object
       title: RulesUpdateIn
       description: Any subset of the rules (PUT /admin/settings). Rules left out keep their value.
+    SessionFeedback:
+      properties:
+        open:
+          type: boolean
+          title: Open
+        closes_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closes At
+        mine:
+          anyOf:
+          - $ref: '#/components/schemas/FeedbackGiven'
+          - type: 'null'
+      type: object
+      required:
+      - open
+      - closes_at
+      - mine
+      title: SessionFeedback
+      description: 'The caller''s own side only: nobody sees what the other participant gave (D-07).'
+    SessionOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        mentorship_id:
+          type: integer
+          title: Mentorship Id
+        scheduled_at:
+          type: string
+          format: date-time
+          title: Scheduled At
+        duration_min:
+          type: integer
+          title: Duration Min
+        meet_link:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Meet Link
+        agenda:
+          type: string
+          title: Agenda
+        shared_notes:
+          type: string
+          title: Shared Notes
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        proposed_by:
+          $ref: '#/components/schemas/PersonSummary'
+        confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Confirmed At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+        feedback:
+          $ref: '#/components/schemas/SessionFeedback'
+      type: object
+      required:
+      - id
+      - mentorship_id
+      - scheduled_at
+      - duration_min
+      - meet_link
+      - agenda
+      - shared_notes
+      - status
+      - proposed_by
+      - confirmed_at
+      - created_at
+      - completed_at
+      - feedback
+      title: SessionOut
+    SessionStatus:
+      type: string
+      enum:
+      - PROPOSED
+      - SCHEDULED
+      - DECLINED
+      - COMPLETED
+      - MISSED
+      - CANCELLED
+      title: SessionStatus
     SignupRequired:
       properties:
         status:
@@ -2716,6 +5508,44 @@ components:
       - DIPLOMA
       - DEGREE
       title: StudentLevel
+    StudentPerformanceRow:
+      properties:
+        student:
+          $ref: '#/components/schemas/PersonSummary'
+        band:
+          $ref: '#/components/schemas/PerformanceBand'
+        reasons:
+          items:
+            type: string
+          type: array
+          title: Reasons
+        sessions_completed:
+          type: integer
+          title: Sessions Completed
+        sessions_missed:
+          type: integer
+          title: Sessions Missed
+        attendance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Attendance
+        rating:
+          $ref: '#/components/schemas/RatingSummary'
+        feedback_given:
+          type: integer
+          title: Feedback Given
+      type: object
+      required:
+      - student
+      - band
+      - reasons
+      - sessions_completed
+      - sessions_missed
+      - attendance
+      - rating
+      - feedback_given
+      title: StudentPerformanceRow
     StudentProfileIn:
       properties:
         linkedin_url:
@@ -2938,6 +5768,26 @@ components:
       - DOMAIN
       - SKILL
       title: TagType
+    UnmetDemandRow:
+      properties:
+        tag:
+          $ref: '#/components/schemas/TagOut'
+        students:
+          type: integer
+          title: Students
+        mentors_total:
+          type: integer
+          title: Mentors Total
+        mentors_with_room:
+          type: integer
+          title: Mentors With Room
+      type: object
+      required:
+      - tag
+      - students
+      - mentors_total
+      - mentors_with_room
+      title: UnmetDemandRow
     UpdateMeIn:
       properties:
         name:
@@ -2949,6 +5799,28 @@ components:
           title: Name
       type: object
       title: UpdateMeIn
+    UpdateSessionIn:
+      properties:
+        agenda:
+          anyOf:
+          - type: string
+            maxLength: 500
+            minLength: 3
+          - type: 'null'
+          title: Agenda
+        meet_link:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Meet Link
+        shared_notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Shared Notes
+      type: object
+      title: UpdateSessionIn
+      description: Fields left out are kept. An empty `meet_link` removes the link.
     UpdateTagIn:
       properties:
         name:

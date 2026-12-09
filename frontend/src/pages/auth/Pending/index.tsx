@@ -2,7 +2,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { CircleX, Clock, Pencil, RotateCcw } from 'lucide-react';
 import { api } from '@/api';
 import { useMe } from '@/context/AuthProvider';
-import { homePath, profilePath } from '@/routes/guards';
+import { homePath, needsProfile, profilePath } from '@/routes/guards';
 import { Spinner } from '@/components/QueryState';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Alert } from '@/components/ui/alert';
@@ -35,7 +35,9 @@ export function PendingPage() {
     onSuccess: () => navigate('/pending'),
   });
 
-  if (user.role === 'ADMIN' || user.verification_status === 'VERIFIED') return <Navigate to={homePath(user)} replace />;
+  if (user.role === 'ADMIN' || user.verification_status === 'VERIFIED' || needsProfile(user)) {
+    return <Navigate to={homePath(user)} replace />;
+  }
   const rejected = user.verification_status === 'REJECTED';
   const isStudent = user.role === 'STUDENT';
 
@@ -118,9 +120,9 @@ export function PendingPage() {
           ) : isStudent ? (
             <>
               <Step n={1}>
-                Fill in your mentoring needs so suggestions are ready.{' '}
+                Add skills and your experience so suggestions are sharper.{' '}
                 <Link to="/student/profile" className="font-semibold text-primary hover:text-primary-hover">
-                  Complete your profile
+                  Edit your profile
                 </Link>
               </Step>
               <Step n={2}>
@@ -132,9 +134,9 @@ export function PendingPage() {
           ) : (
             <>
               <Step n={1}>
-                Add your pathways, domains and skills so the right students find you.{' '}
+                Add skills and your career path so the right students find you.{' '}
                 <Link to="/mentor/profile" className="font-semibold text-primary hover:text-primary-hover">
-                  Complete your profile
+                  Edit your profile
                 </Link>
               </Step>
               <Step n={2}>Set your capacity. Most mentors keep the default of 2 mentees at a time.</Step>

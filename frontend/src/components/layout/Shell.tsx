@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/utils/cn';
+import { useContainerClass } from './useWidePage';
 import { DemoFooter } from '@/components/layout/DemoFooter';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { UserMenu } from '@/components/layout/UserMenu';
@@ -110,11 +111,12 @@ export function Shell() {
   const items = navFor(user);
   const badges = useNavBadges(user);
   const admin = user.role === 'ADMIN';
+  const container = useContainerClass();
   return (
     <div className="flex min-h-screen flex-col">
       <SkipLink />
       <header className="sticky top-0 z-40 bg-background pb-2 pt-4 sm:pt-6">
-        <div className="container">
+        <div className={container}>
           <div
             className={cn(
               'flex min-h-16 items-center gap-3 rounded-3xl px-4 py-2 shadow-neu-md sm:px-5 lg:gap-8',
@@ -137,7 +139,7 @@ export function Shell() {
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="container flex flex-1 flex-col gap-8 py-8 focus:outline-none sm:py-10">
+      <main id="main" tabIndex={-1} className={cn(container, 'flex flex-1 flex-col gap-8 py-8 focus:outline-none sm:py-10')}>
         <Outlet />
       </main>
       <DemoFooter />

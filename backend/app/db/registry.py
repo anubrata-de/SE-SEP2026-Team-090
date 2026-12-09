@@ -11,6 +11,8 @@ from app.modules.notifications import models as notifications  # noqa: F401
 from app.modules.profiles import models as profiles  # noqa: F401
 from app.modules.requests import models as requests  # noqa: F401
 from app.modules.rules import models as rules  # noqa: F401
+from app.modules.safety import models as safety  # noqa: F401
+from app.modules.sessions import models as sessions  # noqa: F401
 from app.modules.tags import models as tags  # noqa: F401
 
 metadata = Base.metadata
