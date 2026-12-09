@@ -6,13 +6,14 @@ import { useAuth } from '@/context/AuthProvider';
 import { resetDb } from '@/mocks';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { cn } from '@/utils/cn';
-import { useContainerClass } from './useWidePage';
 
-/** Mock-mode notice with a reset, so testers can replay the demo from a clean seed. */
-export function DemoFooter({ className }: { className?: string }) {
+/**
+ * Mock-mode notice with a reset, so testers can replay the demo from a clean seed.
+ * `container` sets its width, so it lines up with the header or the page above it.
+ */
+export function DemoFooter({ className, container = 'container' }: { className?: string; container?: string }) {
   const { setUser } = useAuth();
   const navigate = useNavigate();
-  const container = useContainerClass();
   if (!USE_MOCKS) return null;
   return (
     <footer className={cn('bg-background', className)}>

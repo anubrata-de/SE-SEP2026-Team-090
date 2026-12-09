@@ -46,7 +46,9 @@ describe("the mentor's profile", () => {
 
   it('shows an error from the API under the form', async () => {
     const { user } = await open();
-    await user.type(screen.getByRole('textbox', { name: /GitHub/ }), 'https://gitlab.com/meera');
+    const github = screen.getByRole('textbox', { name: /GitHub/ });
+    await user.clear(github);
+    await user.type(github, 'https://gitlab.com/meera');
     await user.click(screen.getByRole('button', { name: /Save profile/ }));
     expect(await screen.findByText("That isn't a GitHub profile link.")).toBeTruthy();
   });

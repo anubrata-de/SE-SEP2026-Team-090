@@ -20,7 +20,9 @@ describe("the student's profile", () => {
     const summary = screen.getByLabelText(/Your situation/);
     await user.clear(summary);
     await user.type(summary, 'Deciding between a job and a master’s.');
-    await user.type(screen.getByRole('textbox', { name: /GitHub/ }), 'https://github.com/aarav');
+    const github = screen.getByRole('textbox', { name: /GitHub/ });
+    await user.clear(github);
+    await user.type(github, 'https://github.com/aarav');
     await user.click(screen.getByRole('button', { name: 'Startup' }));
     await user.click(screen.getByRole('button', { name: /Save profile/ }));
 
@@ -55,7 +57,9 @@ describe("the student's profile", () => {
 
   it('shows an error from the API, such as a link on the wrong site', async () => {
     const { user } = await open();
-    await user.type(screen.getByRole('textbox', { name: /GitHub/ }), 'https://gitlab.com/aarav');
+    const github = screen.getByRole('textbox', { name: /GitHub/ });
+    await user.clear(github);
+    await user.type(github, 'https://gitlab.com/aarav');
     await user.click(screen.getByRole('button', { name: /Save profile/ }));
     // Shown as a toast: this page doesn't pass link errors to ProfileLinkFields.
     expect(await screen.findByText("That isn't a GitHub profile link.")).toBeTruthy();

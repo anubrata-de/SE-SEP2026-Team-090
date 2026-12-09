@@ -62,6 +62,11 @@
     @apply border-border;
   }
 
+  /* Always keep room for the scrollbar, so short and long pages are centred the same way. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }

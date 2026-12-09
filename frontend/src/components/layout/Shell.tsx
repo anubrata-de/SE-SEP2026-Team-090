@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/utils/cn';
-import { useContainerClass } from './useWidePage';
+import { frameContainer, useContainerClass } from './useWidePage';
 import { DemoFooter } from '@/components/layout/DemoFooter';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { UserMenu } from '@/components/layout/UserMenu';
@@ -84,7 +84,13 @@ function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Rec
               )
             }
           >
-            {item.label}
+            {/* A hidden bold copy keeps each label at its bold width, so the links don't shift when the active one changes. */}
+            <span
+              data-label={item.label}
+              className="inline-flex flex-col items-center after:invisible after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]"
+            >
+              {item.label}
+            </span>
             {count ? (
               <span
                 className={cn(
@@ -104,7 +110,8 @@ function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Rec
 
 /**
  * Header, main area and footer for every logged-in page: a raised bar floating on the page.
- * Admins get the dark bar.
+ * Admins get the dark bar. The header and footer keep one width on every page; only the main
+ * area is wider on the dashboards.
  */
 export function Shell() {
   const user = useMe();
@@ -116,7 +123,7 @@ export function Shell() {
     <div className="flex min-h-screen flex-col">
       <SkipLink />
       <header className="sticky top-0 z-40 bg-background pb-2 pt-4 sm:pt-6">
-        <div className={container}>
+        <div className={frameContainer}>
           <div
             className={cn(
               'flex min-h-16 items-center gap-3 rounded-3xl px-4 py-2 shadow-neu-md sm:px-5 lg:gap-8',
@@ -142,7 +149,7 @@ export function Shell() {
       <main id="main" tabIndex={-1} className={cn(container, 'flex flex-1 flex-col gap-8 py-8 focus:outline-none sm:py-10')}>
         <Outlet />
       </main>
-      <DemoFooter />
+      <DemoFooter container={frameContainer} />
     </div>
   );
 }

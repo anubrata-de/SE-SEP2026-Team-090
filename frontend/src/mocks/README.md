@@ -57,7 +57,7 @@ A new account joins the verification queue once its profile has at least one pat
 ### Saved data
 
 - The database is stored under the local-storage key `mentor-connect.mock-db`.
-- `DB_VERSION` in [db.ts](db.ts) is `2` (raised for the mentor career path). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
+- `DB_VERSION` in [db.ts](db.ts) is `6` (last raised for the demo people's LinkedIn and GitHub links). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
 - **Reset demo data**, in the page footer in mock mode, calls `resetDb()`. It clears the saved copy, rebuilds the seed, empties the query cache and opens the log-in page. From the browser console, `localStorage.removeItem('mentor-connect.mock-db')` followed by a reload does the same.
 - If local storage isn't available (a private window, or the quota is full), the mock runs in memory and starts fresh on every reload.
 - Each tab loads its own copy when it opens and saves the whole database after every call, so two open tabs overwrite each other's changes. Use one tab.
