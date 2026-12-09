@@ -70,15 +70,16 @@ Each feature is a folder with the same set of files, following the npcyf-backend
 | Module | Tables | Routes | Purpose |
 |---|---|---|---|
 | `auth/` | none | `/auth`: Google sign-in, student sign-up, mentor application, logout | `google.py` checks Google's ID token (and the dev stand-in `dev:<email>`); `email_rules.py` decides which IITM accounts may sign in and their role; `signup_tokens.py` carries a checked identity to sign-up; `sessions.py` keeps only the user id in the signed cookie |
-| `accounts/` | `users` | `/me`: read, rename, resubmit, deactivate. Admin: verification queue, verify, reject | Sign-up, admin creation, verification (D-11), rename, deactivation (R10) |
-| `profiles/` | `student_profiles`, `mentor_profiles`, `profile_tags`, `career_steps` | `/me/student-profile`, `/me/mentor-profile`, availability; `students_router.py`: `/students/{id}` | Profiles, profile tags, a mentor's career path, availability, places used (R3) |
+| `accounts/` | `users` | `/me`: read, rename, resubmit, deactivate. Admin: verification queue, verify, reject; the user list, suspend, reinstate | Sign-up, admin creation, verification (D-11), rename, suspension and deactivation (R10) |
+| `profiles/` | `student_profiles`, `mentor_profiles`, `profile_tags`, `career_steps` | `/me/student-profile`, `/me/mentor-profile`, availability; `students_router.py`: `/students/{id}`. Admin: hide and unhide a mentor | Profiles, profile tags, a mentor's career path, availability, places used (R3) |
 | `tags/` | `tags` | `/tags`. Admin: every tag; create, rename, switch on and off | The admin-managed pathway, domain and skill lists |
 | `discovery/` | none | `/mentors`: search, suggestions, a mentor's page | Search, a mentor's page, suggestions, match scores, request eligibility. `links.py` gathers what links a student to mentors (requests, mentorships, cooldowns, blocks, ratings) |
 | `requests/` | `mentoring_requests` | `/requests`: send, list, read, accept, decline, withdraw | Requests and their limits (R1 to R6). `jobs.py` handles expiry and reminders (D-02) |
-| `mentorships/` | `mentorships`, `messages` | `/mentorships`: list, read, pause, resume, complete, end, messages | The mentorship lifecycle and its message thread; starting one on accept and ending them on deactivation (R10). `jobs.py` sends the inactivity nudge (D-08) |
+| `mentorships/` | `mentorships`, `messages` | `/mentorships`: list, read, pause, resume, complete, end, messages. Admin: suspend, reinstate, end | The mentorship lifecycle and its message thread; starting one on accept, and suspending or ending them with an account (R10). `jobs.py` sends the inactivity nudge (D-08) |
 | `sessions/` | `sessions`, `feedback` | `/mentorships/{id}/sessions`, `/sessions/{id}`: propose, confirm, decline, cancel, complete, missed, edit, feedback; `/me/feedback-summary` | Sessions both participants agree to (D-13) and ratings after them (R8). `views.py` builds a session's response, apart from `service.py` so that `mentorships/` can use it without an import cycle |
+| `safety/` | `reports`, `blocks` | `/reports`, `/blocks/{id}`. Admin: list and resolve reports | Reporting someone, with no message attached (D-12), and blocking them. `discovery/links.py` answers who has blocked whom |
 | `notifications/` | `notifications` | `/me/notifications`: list, mark one read, mark all read | In-app notifications, written in the same transaction as the change they report |
-| `audit/` | `audit_log` | none | The append-only audit log (R11). A database trigger refuses UPDATE and DELETE |
+| `audit/` | `audit_log` | Admin: read the log | The append-only audit log (R11). A database trigger refuses UPDATE and DELETE |
 | `rules/` | `rule_settings` | Admin: read and change the rule values | Admin-editable rule values (R14), with defaults in `constants.py` |
 
 ### `app/middlewares/`: who may call a route
@@ -94,7 +95,8 @@ middlewares/
 ```
 common/
 ├── clock.py              utcnow(): the app's "now". Tests move it forward with clock.advance()
-├── locks.py              get_for_update() (SELECT ... FOR UPDATE), hold_rows() and advisory_lock(), and the lock order
+├── locks.py              get_for_update() (SELECT ... FOR UPDATE), hold_rows(), hold_free_rows() for jobs,
+│                         advisory_lock(), and the lock order
 ├── transitions.py        require_transition(): an unlisted status change is 409 INVALID_TRANSITION (R13)
 ├── pagination.py         Page[T] {items, total, page, page_size} and paginate()
 └── schemas.py            Model: the base for every request and response body
@@ -122,13 +124,14 @@ The tests mirror `app/modules/`: one folder per module.
 tests/
 ├── conftest.py           Rebuilds the *_test database once per run and empties it before each test.
 │                         Fixtures: app, browser (another cookie jar), client, google, world
-├── helpers.py            make_settings(), FakeGoogle, sign-in and sign-up helpers, expect_error()
+├── helpers.py            make_settings(), FakeGoogle, sign-in and sign-up helpers, expect_error(), and Meanwhile
+│                         for two changes at once
 ├── world.py              World: builds students, mentors and requests through the API
 ├── test_app.py           Health, /api/v1 routing, CORS, the error shape
 ├── test_schema.py        schema.sql is current; every table and the audit trigger exist
-├── accounts/             verification, resubmission, deactivation
+├── accounts/             verification, resubmission, suspension, deactivation, the user list
 ├── auth/                 Google sign-in and sign-up, email rules, settings
-├── profiles/  tags/  rules/  discovery/  requests/  mentorships/  sessions/  notifications/  audit/
+├── profiles/  tags/  rules/  discovery/  requests/  mentorships/  sessions/  safety/  notifications/  audit/
 └── common/               row locks
 ```
 
@@ -142,7 +145,7 @@ HTTP request
   → SessionMiddleware         reads the signed session cookie
   → modules/<area>/router.py  the matching route; FastAPI resolves its dependencies:
        get_db                 one database session for the whole request
-       DueJobs                runs overdue jobs first (request, mentor and notification routes)
+       DueJobs                runs overdue jobs first (request, mentor, notification and audit log routes)
        CurrentUser / guard    loads the user from the session: 401 if none, 403 for the wrong role
        body and query         validated against modules/<area>/schemas.py: 400 VALIDATION
   → modules/<area>/service.py

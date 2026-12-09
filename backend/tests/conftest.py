@@ -42,6 +42,7 @@ def _fresh_database(database: Engine) -> Iterator[None]:
     """Every test starts with empty tables, ids from 1, and the clock at real time."""
     tables = ", ".join(table.name for table in metadata.sorted_tables)
     with database.begin() as connection:
+        connection.execute(text("SET LOCAL lock_timeout = '10s'"))  # Fail, not hang, if an earlier test left a lock.
         connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     clock.reset()
     yield

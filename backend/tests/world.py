@@ -16,7 +16,6 @@ from sqlalchemy import select
 from app.common.clock import utcnow
 from app.modules.accounts.models import User
 from app.modules.audit.models import AuditLog
-from app.modules.profiles.models import MentorProfile
 from tests.helpers import MENTOR_FORM, STUDENT_EMAIL, FakeGoogle, sign_up_mentor, sign_up_student
 
 MENTOR_DETAILS = {key: value for key, value in MENTOR_FORM.items() if key != "confirms_graduate"}
@@ -126,6 +125,17 @@ class World:
         self.set_row(User, user_id, **changes)
 
     def hide(self, mentor_id: int) -> None:
-        with self.app.state.session_factory() as db:
-            db.get(MentorProfile, mentor_id).is_hidden = True
-            db.commit()
+        assert self.admin.post(f"/api/v1/admin/profiles/{mentor_id}/hide", json={}).status_code == 204
+
+    def suspend(self, user_id: int) -> None:
+        assert self.admin.post(f"/api/v1/admin/users/{user_id}/suspend", json={}).status_code == 204
+
+    def block(self, blocker: TestClient, user_id: int) -> None:
+        assert blocker.post(f"/api/v1/blocks/{user_id}", json={}).status_code == 204
+
+    def reported(self, reporter: TestClient, user_id: int, **changes: object) -> int:
+        """The id of an OPEN report about `user_id`."""
+        body = {"reported_user_id": user_id, "reason": "Asked for my phone number after I said no, twice.", **changes}
+        response = reporter.post("/api/v1/reports", json=body)
+        assert response.status_code == 201, response.text
+        return response.json()["id"]

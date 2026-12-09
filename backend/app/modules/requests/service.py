@@ -2,10 +2,12 @@
 
 Locks, so that two requests can't both pass a limit (REQUIREMENTS-ANALYSIS.md §2):
 - sending locks the student's user row, so the pending limit (R1) and the pair checks (R2, D-03)
-  see every earlier request by that student;
+  see every earlier request by that student, and holds the mentor's, so they can't be suspended or
+  deactivated halfway through (R5, R10);
 - accepting locks the student's user row, then the mentor's profile, then the request, so the
   capacity (R3), ongoing-limit (R4) and existing-mentorship (R2) checks can't race;
-- declining locks the student's user row, then the request, like sending (D-03).
+- declining locks the student's user row, then the request, like sending (D-03);
+- withdrawing holds the student's user row, then locks the request.
 Locks are always taken student first, then mentor, then request.
 """
 
@@ -17,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.common.clock import utcnow
-from app.common.locks import get_for_update
+from app.common.locks import get_for_update, hold_rows
 from app.common.transitions import require_transition
 from app.errors import ApiError, conflict, forbidden, not_found
 from app.modules.accounts.constants import Role, VerificationStatus
@@ -171,6 +173,8 @@ def create(db: Session, student: User, body: CreateRequestIn) -> MentoringReques
 
     locked = get_for_update(db, User, student.id)  # R1: this student's requests go one at a time.
     assert locked is not None
+    hold_rows(db, User, [mentor.id])  # R5: they may have been suspended since they were read above.
+    db.refresh(mentor)
     student_links = links.student_links(db, locked.id)
     check = discovery.check_eligibility(locked, mentor, profile, profiles.places_used(db, mentor.id), student_links, rules)
     if not check.allowed:
@@ -325,6 +329,7 @@ def decline(db: Session, mentor: User, request_id: int, body: DeclineRequestIn) 
 def withdraw(db: Session, student: User, request_id: int) -> MentoringRequestOut:
     """PENDING → WITHDRAWN, by the student. No cooldown."""
     _request_for(db, student, request_id, "student_id")
+    hold_rows(db, User, [student.id])
     request = _lock_pending(db, request_id, RequestStatus.WITHDRAWN)
     request.status = RequestStatus.WITHDRAWN
     request.decided_at = utcnow()
@@ -334,6 +339,14 @@ def withdraw(db: Session, student: User, request_id: int) -> MentoringRequestOut
 
 
 # ---- When a participant leaves (R10) ------------------------------------------------------
+
+
+def waiting_students(db: Session, mentor_id: int) -> set[int]:
+    """The students with a PENDING request to this mentor."""
+    query = select(MentoringRequest.student_id).where(
+        MentoringRequest.mentor_id == mentor_id, MentoringRequest.status == RequestStatus.PENDING
+    )
+    return set(db.scalars(query))
 
 
 def cancel_pending_of(db: Session, user_id: int) -> None:
@@ -348,6 +361,7 @@ def cancel_pending_of(db: Session, user_id: int) -> None:
             MentoringRequest.status == RequestStatus.PENDING,
             or_(MentoringRequest.student_id == user_id, MentoringRequest.mentor_id == user_id),
         )
+        .order_by(MentoringRequest.id)
         .with_for_update()
     )
     for request in db.scalars(query):

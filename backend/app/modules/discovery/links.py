@@ -3,7 +3,7 @@
 - requests: pending requests, cooldowns after a decline or expiry, reply times
 - mentorships: open mentorships and the ongoing count
 - feedback: students' ratings of a mentor's sessions
-- blocks (phase 5): not built yet, so nobody is blocked. Mentorships and sessions ask here too.
+- blocks: who has blocked whom. Mentorships and sessions ask here too.
 
 Callers use these functions through the module (`links.student_links(...)`), so tests can stand in for them.
 """
@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.clock import utcnow
@@ -24,6 +24,7 @@ from app.modules.profiles.constants import Mode
 from app.modules.requests.constants import COOLDOWN_STATUSES, REPLIED_STATUSES, RequestStatus
 from app.modules.requests.models import MentoringRequest
 from app.modules.rules.service import Rules, get_rules
+from app.modules.safety.models import Block
 from app.modules.sessions.models import Feedback, MentoringSession
 
 
@@ -90,6 +91,7 @@ def student_links(db: Session, student_id: int) -> StudentLinks:
         pending_requests=pending,
         mentorships=mentorships,
         cooldowns=cooldowns,
+        blocked=blocked_by(db, student_id) | _blockers_of(db, student_id),
         pending_count=len(pending),  # At most one PENDING request per mentor (R2).
         ongoing_count=ongoing or 0,
     )
@@ -112,13 +114,21 @@ def rating_summary(db: Session, mentor_id: int, rules: Rules) -> RatingSummary:
 
 
 def blocked_by(db: Session, user_id: int) -> frozenset[int]:
-    """Everyone this user has blocked. Blocks arrive in phase 5, so nobody yet."""
-    return frozenset()
+    """Everyone this user has blocked. Only they see it (`blocked_by_me`)."""
+    return frozenset(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user_id)))
+
+
+def _blockers_of(db: Session, user_id: int) -> frozenset[int]:
+    return frozenset(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user_id)))
 
 
 def is_blocked_pair(db: Session, a: int, b: int) -> bool:
     """Whether either of the two has blocked the other: a block works both ways."""
-    return b in blocked_by(db, a) or a in blocked_by(db, b)
+    either_way = or_(
+        and_(Block.blocker_id == a, Block.blocked_id == b),
+        and_(Block.blocker_id == b, Block.blocked_id == a),
+    )
+    return bool(db.scalar(select(exists().where(either_way))))
 
 
 def median_reply_days(db: Session, mentor_id: int) -> float | None:

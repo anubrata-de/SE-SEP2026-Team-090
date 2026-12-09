@@ -15,14 +15,11 @@ describe('calls the backend has not built yet', () => {
   it('keeps the built calls', async () => {
     expect(await api.getMe()).toEqual({ id: 1 });
     expect(await api.listMentorships()).toEqual([{ id: 9 }]);
+    expect(await api.listReports()).toEqual([{ id: 7 }]);
     expect(await api.proposeSession(1, { scheduled_at: '', duration_min: 45, agenda: '' })).toEqual({ id: 4 });
   });
 
-  it('answers dashboard reads with empty results', async () => {
-    expect(await api.listReports()).toEqual([]);
-  });
-
-  it('refuses everything else with NOT_AVAILABLE', async () => {
-    await expect(api.blockUser(1)).rejects.toMatchObject({ status: 501, code: 'NOT_AVAILABLE' });
+  it('refuses the others with NOT_AVAILABLE', async () => {
+    await expect(api.getFunnel()).rejects.toMatchObject({ status: 501, code: 'NOT_AVAILABLE' });
   });
 });

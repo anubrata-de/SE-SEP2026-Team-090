@@ -36,6 +36,13 @@ PARTICIPANT_TRANSITIONS: Mapping[MentorshipStatus, frozenset[MentorshipStatus]] 
     MentorshipStatus.PAUSED: frozenset({MentorshipStatus.ACTIVE, MentorshipStatus.COMPLETED, MentorshipStatus.ENDED}),
 }
 
+# What an admin may do: suspend an open one, then reinstate it or end it.
+ADMIN_TRANSITIONS: Mapping[MentorshipStatus, frozenset[MentorshipStatus]] = {
+    MentorshipStatus.ACTIVE: frozenset({MentorshipStatus.SUSPENDED}),
+    MentorshipStatus.PAUSED: frozenset({MentorshipStatus.SUSPENDED}),
+    MentorshipStatus.SUSPENDED: frozenset({MentorshipStatus.ACTIVE, MentorshipStatus.ENDED}),
+}
+
 # A participant's list: open ones first, then latest activity.
 LIST_ORDER = (
     MentorshipStatus.ACTIVE,
@@ -59,5 +66,7 @@ class MentorshipAuditAction(StrEnum):
 END_REASON_MIN, END_REASON_MAX = 5, 300
 DEACTIVATION_END_REASON = "A participant deactivated their account"
 ONE_OFF_COMPLETED_REASON = "One-off call completed"
+OPEN_REPORT_REASON = "Open safety report"
+PARTICIPANT_SUSPENDED_REASON = "A participant was suspended"
 
 MESSAGE_MIN, MESSAGE_MAX = 1, 2000
