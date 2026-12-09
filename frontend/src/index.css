@@ -46,6 +46,8 @@
     --ink-muted: 215 18.7% 82.2%;
     --border: 217 20% 84%;
     --input: 217 21.2% 80.6%;
+    /* Edge of outline and secondary buttons: dark enough to see against cards (#E4E9F1). */
+    --button-edge: 217 16% 68%;
     --ring: 232 59% 48.8%;
     --radius: 1rem;
 

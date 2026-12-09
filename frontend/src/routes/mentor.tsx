@@ -4,7 +4,7 @@ import { page } from '@/routes/lazyPage';
 
 /** Pages for verified mentors. */
 export const mentorRoutes: RouteObject[] = [
-  { path: '/mentor', lazy: page(() => import('@/pages/mentor/Dashboard'), 'MentorDashboard') },
+  { path: '/mentor', handle: { wide: true }, lazy: page(() => import('@/pages/mentor/Dashboard'), 'MentorDashboard') },
   { path: '/mentor/requests', lazy: page(() => import('@/pages/mentor/Inbox'), 'MentorInboxPage') },
 ];
 
