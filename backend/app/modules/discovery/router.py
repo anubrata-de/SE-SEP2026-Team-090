@@ -28,9 +28,10 @@ def list_mentors(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = MENTORS_PAGE_SIZE,
 ) -> Page[MentorCard]:
-    """Verified, active, visible mentors (R5), other than the caller. Full mentors and those not accepting
-    requests still appear, labelled through `availability`. For a student, each card's `relationship` says
-    whether they already have a pending request, a mentorship or a cooldown with that mentor."""
+    """Verified, active, visible mentors (R5), other than the caller. For students and admins, and for verified
+    mentors picking someone to refer a student to (D-15); any other mentor gets `NOT_VERIFIED`. Full mentors and
+    those not accepting requests still appear, labelled through `availability`. For a student, each card's
+    `relationship` says whether they already have a pending request, a mentorship or a cooldown with that mentor."""
     search = discovery.MentorSearch(
         q=q, pathway=pathway, domain=domain, skill=skill, mode=mode, sort=sort, page=page, page_size=page_size
     )

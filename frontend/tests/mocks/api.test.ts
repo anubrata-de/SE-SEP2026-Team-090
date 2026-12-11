@@ -376,6 +376,23 @@ describe('admin privacy (R9, D-12)', () => {
   });
 });
 
+describe('mentors looking up mentors (D-15)', () => {
+  it('lets a verified mentor list other mentors to refer to, but not open their pages', async () => {
+    const me = await as(MEERA);
+    const names = (await api.listMentors({ page_size: 50 })).items.map((m) => m.name);
+    expect(names).toContain('Rohan Das');
+    expect(names).not.toContain(me.name);
+    await expectApiError(api.getMentor(idByName('Rohan Das')), 403, 'FORBIDDEN');
+  });
+
+  it('refuses mentors who are not verified', async () => {
+    for (const name of ['Kabir Shah', 'Tarun Bhat']) {
+      await asName(name);
+      await expectApiError(api.listMentors(), 403, 'NOT_VERIFIED');
+    }
+  });
+});
+
 describe('request rules', () => {
   it('limits pending requests to 3 (R1)', async () => {
     await as(AARAV);

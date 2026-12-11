@@ -133,6 +133,19 @@ def test_mentors_can_search_for_a_referral_but_never_see_themselves(world: World
     expect_error(world.browser().get(MENTORS), 401, "UNAUTHENTICATED")
 
 
+def test_only_verified_mentors_can_search_and_never_open_a_mentors_page(world: World) -> None:
+    """D-15: a mentor searches only to refer a student, which needs a verified account."""
+    _, vikram = world.mentor("Vikram Rao")
+    pending_client, _ = world.mentor("Kabir Shah", verify=False)
+    rejected_client, rejected = world.mentor("Tarun Bhat", verify=False)
+    world.admin.post(f"/api/v1/admin/users/{rejected}/reject", json={"reason": "Add where you work now."})
+    for client in (pending_client, rejected_client):
+        expect_error(client.get(MENTORS), 403, "NOT_VERIFIED")
+
+    meera_client, _ = world.mentor("Meera Iyer")
+    expect_error(meera_client.get(f"{MENTORS}/{vikram}"), 403, "FORBIDDEN")
+
+
 # ---- A mentor's page ----------------------------------------------------------------------
 
 

@@ -306,7 +306,7 @@ Both profile types persist `is_hidden` (default false). Admin hide/unhide action
 
 | Method | Path | Who | What it does | Links |
 |---|---|---|---|---|
-| GET | /mentors | Student, admin | Search and filter verified mentors by pathway, domain, skill and mode | US-01; R5 |
+| GET | /mentors | Student, admin; verified mentor, to refer a student | Search and filter verified mentors by pathway, domain, skill and mode. A mentor never sees themselves | US-01, US-05; R5, D-15 |
 | GET | /mentors/{id} | Student, admin | View a mentor's profile, including whether they're full | US-01 |
 | GET | /mentors/suggestions | Student | Ranked suggestions, each with its reasons | US-10 |
 
