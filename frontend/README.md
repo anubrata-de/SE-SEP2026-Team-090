@@ -6,7 +6,7 @@ The React frontend for Team 090's Student Mentoring & Career Support Platform. I
 
 ## Setup
 
-**Prerequisites:** Node.js 20.19 or newer (tested on Node 24) and npm 10 or newer. For the real-backend modes, the backend running locally ([backend/README.md, Setup](../backend/README.md#setup)).
+**Prerequisites:** Node.js 22.22.2 or a later 22.x, 24.15 or a later 24.x, or 26 or newer (tested on Node 24), and npm 10 or newer. These are the versions the test environment, jsdom, supports; Node 20 isn't supported. For the real-backend modes, the backend running locally ([backend/README.md, Setup](../backend/README.md#setup)).
 
 **1. Install.**
 
