@@ -40,11 +40,11 @@ One account has exactly one role. Student access requires proof of ownership of 
 | **Profiles** | | | | |
 | Write mentoring needs (pathways, decision, interests, skills) | Own | — | — | US-02 |
 | Write mentor profile (expertise, capacity, availability) | — | Own | — | US-03, US-08 |
-| View mentor profiles | Verified only | Own | All | R5 |
+| View mentor profiles | Verified only | Own; other mentors' search cards only, if verified (D-15) | All | R5 |
 | View student profiles | Own | Students who requested them, and own mentees (limited fields) | All | |
 | Verify students and mentors; hide or suspend a profile | — | — | ✓ | D-11; course note, 22 Oct |
 | **Discovery and requests** | | | | |
-| Search mentors; see suggestions with reasons | ✓ | — | ✓ | US-01, US-10 |
+| Search mentors; see suggestions with reasons | ✓ | Search only, if verified, to refer a student; never themselves (D-15) | ✓ | US-01, US-10 |
 | Send a structured request | ✓ | — | — | US-04; R1, R2, R6 |
 | Withdraw a request | Own, while pending | — | — | |
 | Accept, decline (with reason) or refer to another mentor | — | Own, while pending | — | US-05; R3 |
@@ -282,3 +282,4 @@ Every decision gets a row here. Code that implements a decision references its I
 | D-12 | 2026-11-04 | Admins see counts and statuses, never message or note content, with no exceptions | Privacy: students and mentors can speak freely. **Trade-off:** admins handling a report rely on the reporter's description alone | Showing messages attached to a safety report | Team-agreed (4 Nov) |
 | D-13 | 2026-11-04 | A session needs both participants to agree; once it's agreed, both are notified and admins see it as a count | Avoids sessions booked by one side only, and gives admins an activity signal without seeing content | Sessions booked by one participant | Team-agreed (4 Nov) |
 | D-14 | 2026-11-04 | The frontend is React 18 + TypeScript (strict), with Vite, React Router, TanStack Query and Tailwind CSS | Typed statuses catch mismatches with this design at build time, and Vite provides the `VITE_USE_MOCKS` switch for M2 | Vue 3 | Team-agreed (4 Nov) |
+| D-15 | 2026-12-11 | Verified mentors can search mentors, to pick one to refer a student to. They see the same cards students see, never themselves, and never another mentor's full page or suggestions. Mentors who aren't verified can't search | A referral (US-05) needs a way to pick a mentor, and the cards hold nothing a student can't already see. Unverified mentors have no requests to refer, and stay out of the mentoring flow (D-11) | A referral-only endpoint listing a few mentors for one pending request; no picker, only a name in the decline note | Proposed |

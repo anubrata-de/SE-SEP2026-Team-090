@@ -163,7 +163,7 @@ The visual design comes from the team's **Claude Design** canvas "Mentor Connect
 
 Building against the API list surfaced four gaps to settle before Sprint 1:
 
-1. **Referrals:** mentors need to list other mentors to refer a student (US-05), but `GET /mentors` is student and admin only. The mock allows mentors and leaves out the caller.
+1. **Referrals:** mentors need to list other mentors to refer a student (US-05), but `GET /mentors` was student and admin only. Now proposed as D-15 in PRODUCT.md: verified mentors can list mentors, leaving out themselves, in the backend and the mock.
 2. **Read-all notifications:** the UI calls `POST /me/notifications/read-all`, which isn't in the list yet.
 3. **Rule values for copy:** students see "2 of 3 allowed", but only admins can read settings. The UI uses PRODUCT.md's defaults (`src/constants/rules.ts`) while the API enforces the live values. A small public settings endpoint would fix this.
 4. **Admin mentorship view:** `getMentorshipAsAdmin` calls the same `GET /mentorships/{id}` and expects only `mentorship_status` and `agreed_session_count`.

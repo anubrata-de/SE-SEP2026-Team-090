@@ -261,7 +261,7 @@ The CSV differs from the mock's first version in two ways, and the mock now does
 - **API spec:** export the OpenAPI document as Swagger-compatible YAML each sprint, as the project statement asks.
 - **Contract test (done):** `tests/test_openapi.py` checks that every call in `frontend/src/api/http.ts` has a route.
 - **Switch-over:**
-  - Done on 7 Dec: the main journey in the browser against the real backend, from sign-up to feedback, with the admin pages, and the rules in PRODUCT.md §1, §3 and §4 over HTTP. The one difference from PRODUCT.md is decision 3 below: mentors can list mentors.
+  - Done on 7 Dec: the main journey in the browser against the real backend, from sign-up to feedback, with the admin pages, and the rules in PRODUCT.md §1, §3 and §4 over HTTP. The one difference from PRODUCT.md was decision 3 below: mentors can list mentors. PRODUCT.md now records it as D-15 (Proposed), limited to verified mentors.
   - Fix the mock's three known differences from PRODUCT.md, so tests on both sides agree.
 
 ---
@@ -272,7 +272,7 @@ The CSV differs from the mock's first version in two ways, and the mock now does
 |---|---|---|---|
 | 1 | Run tests on PostgreSQL, not SQLite | Yes, so the locks and the audit trigger are tested on the demo's database | Needs a PRODUCT.md decision log entry |
 | 2 | When the mock and PRODUCT.md disagree | Follow PRODUCT.md. Built in Phase 3: refusing a capacity below the places in use; counting SUSPENDED in R2 when sending and accepting; deactivation ending SUSPENDED mentorships. Built in Phase 5: the capacity check on reinstatement | Proposed |
-| 3 | Mentors listing mentors to refer a student (gap 1) | Allowed, leaving out the caller, as the mock does (built in Phase 2) | Proposed |
+| 3 | Mentors listing mentors to refer a student (gap 1) | Allowed for verified mentors only, leaving out the caller; `NOT_VERIFIED` for other mentors, in the backend and the mock (built in Phase 2, limited in #30) | Proposed; D-15 in PRODUCT.md |
 | 4 | Rule values in the UI's copy (gap 3) | A small read-only `GET /rules` for any logged-in user | Proposed |
 | 5 | Running the scheduled jobs | The sweep on reads plus a background loop in the API process; a separate worker only if the API runs more than one process | Proposed |
 | 6 | Reinstating an ongoing mentorship when the student is already at the ongoing limit | Refuse it with `ONGOING_LIMIT`, as when sending or accepting an ongoing request: R4 is a rule that always holds (built in Phase 5) | Agreed; in PRODUCT.md §3 |

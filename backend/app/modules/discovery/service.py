@@ -12,7 +12,7 @@ from sqlalchemy import ColumnElement, exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.pagination import Page, paginate
-from app.errors import not_found
+from app.errors import ApiError, not_found
 from app.modules.accounts.constants import AccountStatus, Role, VerificationStatus
 from app.modules.accounts.models import User
 from app.modules.discovery import links
@@ -222,8 +222,11 @@ class MentorSearch:
 def list_mentors(db: Session, viewer: User, search: MentorSearch) -> Page[MentorCard]:
     """Discoverable mentors other than the caller, filtered, sorted and paginated.
 
-    Mentors may search too, to pick another mentor to refer a student to (US-05).
+    Verified mentors may search too, to pick another mentor to refer a student to (US-05, D-15).
     """
+    if viewer.role == Role.MENTOR and viewer.verification_status != VerificationStatus.VERIFIED:
+        # D-15: only a verified mentor has requests to refer, and unverified accounts stay out of the flow (D-11).
+        raise ApiError(403, "NOT_VERIFIED", "Only verified mentors can look up other mentors.")
     conditions: list[ColumnElement[bool]] = [*_DISCOVERABLE, User.id != viewer.id]
     conditions += [_has_tag(tag_id) for tag_id in (search.pathway, search.domain, search.skill) if tag_id is not None]
     if search.mode is not None:

@@ -887,8 +887,10 @@ export const mockApi: Api = {
   // Discovery and matching ---------------------------------------------------------
   listMentors: (params = {}) =>
     handle((d) => {
-      // Mentors may list too, to pick someone to refer a student to (US-05).
+      // Verified mentors may list too, to pick someone to refer a student to (US-05, D-15).
       const viewer = requireRole(d, 'STUDENT', 'ADMIN', 'MENTOR');
+      if (viewer.role === 'MENTOR' && viewer.verification_status !== 'VERIFIED')
+        fail(403, 'NOT_VERIFIED', 'Only verified mentors can look up other mentors.');
       const words = (params.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
       let mentors = d.users.filter(isDiscoverableMentor).filter((u) => {
         if (u.id === viewer.id) return false;
