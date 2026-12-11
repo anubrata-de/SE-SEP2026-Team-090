@@ -15,3 +15,11 @@ Run both locally on the demo data, with no PostgreSQL and no Google setup:
 2. **Frontend:** follow [frontend/README.md](frontend/README.md#setup) with the "Real backend, dev sign-in" mode, open http://localhost:5173, and use the Student, Mentor or Admin shortcut.
 
 For PostgreSQL, the tests and real Google sign-in, see each README.
+
+After that first setup, one command starts both from the repository root:
+
+```bash
+./start-local.sh
+```
+
+It checks the setup and the ports, starts PostgreSQL if the backend needs it and Homebrew manages it, and reinstalls the frontend's packages when `package-lock.json` has changed. Then it runs the backend and the frontend with labelled output, and prints the addresses once both answer. Ctrl-C stops both; PostgreSQL keeps running.
