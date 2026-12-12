@@ -17,8 +17,8 @@ import type {
   Tag,
   TagGroups,
 } from '@/types';
-import { sortCareer } from '@/lib/career';
-import { addDays, clock, daysBetween } from './clock';
+import { sortCareer } from '@/utils/career';
+import { addDays, clock, daysBetween } from '@/mocks/clock';
 import {
   clearPersisted,
   loadPersisted,
@@ -30,8 +30,8 @@ import {
   type RequestRow,
   type SessionRow,
   type UserRow,
-} from './db';
-import { createSeed } from './seed';
+} from '@/mocks/db';
+import { createSeed } from '@/mocks/seed';
 
 // ---- Store -------------------------------------------------------------------
 
@@ -318,7 +318,19 @@ export function isStale(d: Db, m: MentorshipRow): boolean {
 
 // ---- Views (what the API returns) ---------------------------------------------
 
-export function meView(u: UserRow): Me {
+/**
+ * A pathway and a domain, the tags matching runs on: a new account joins the verification queue once its
+ * profile has both. Always true for admins.
+ */
+export function profileComplete(d: Db, u: UserRow): boolean {
+  if (u.role === 'ADMIN') return true;
+  const profiles = u.role === 'STUDENT' ? d.student_profiles : d.mentor_profiles;
+  const tagIds = profiles.find((p) => p.user_id === u.id)?.tag_ids ?? [];
+  const types = new Set(tagIds.map((id) => d.tags.find((t) => t.id === id)?.type));
+  return types.has('PATHWAY') && types.has('DOMAIN');
+}
+
+export function meView(d: Db, u: UserRow): Me {
   return {
     id: u.id,
     name: u.name,
@@ -332,6 +344,7 @@ export function meView(u: UserRow): Me {
       Boolean(u.profile_edited_at && u.rejected_at && u.profile_edited_at > u.rejected_at),
     avatar_url: u.avatar_url,
     created_at: u.created_at,
+    profile_complete: profileComplete(d, u),
   };
 }
 
@@ -342,6 +355,10 @@ export function studentProfileView(d: Db, userId: number): StudentProfile {
     level: p.level,
     expected_graduation: p.expected_graduation,
     summary: p.summary,
+    career: sortCareer(p.career),
+    linkedin_url: p.linkedin_url,
+    github_url: p.github_url,
+    cv_url: p.cv_url,
     ...groupTags(d, p.tag_ids),
   };
 }
@@ -359,6 +376,9 @@ export function mentorProfileView(d: Db, userId: number): MentorProfile {
     capacity: p.capacity,
     accepting_requests: p.accepting_requests,
     places_used: placesUsed(d, userId),
+    linkedin_url: p.linkedin_url,
+    github_url: p.github_url,
+    cv_url: p.cv_url,
     ...groupTags(d, p.tag_ids),
   };
 }
@@ -373,8 +393,6 @@ export function mentorCard(d: Db, mentorId: number, viewer: UserRow): MentorCard
     current_role: p.current_role,
     organisation: p.organisation,
     modes_offered: p.modes_offered,
-    capacity: p.capacity,
-    places_used: placesUsed(d, mentorId),
     availability: availability(d, p),
     relationship: viewer.role === 'STUDENT' ? relationship(d, viewer.id, mentorId) : null,
     ...groupTags(d, p.tag_ids),

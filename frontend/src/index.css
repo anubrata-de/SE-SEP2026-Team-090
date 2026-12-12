@@ -2,15 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
-/* shadcn/ui theme tokens (HSL), taken from the Mentor Connect canvas. */
+/*
+ * shadcn/ui theme tokens (HSL), taken from the "Mentor Connect — Neumorphic UI" canvas.
+ * Soft UI: the page and every surface share one colour (#E4E9F1), and depth comes
+ * from paired shadows, dark below-right (--neu-dark) and light above-left (--neu-light).
+ * The shadow utilities (shadow-neu, shadow-neu-inset, …) are defined in tailwind.config.ts.
+ */
 @layer base {
   :root {
-    --background: 220 17.6% 96.7%;
+    --background: 217 31.7% 92%;
     --foreground: 214 28.6% 11%;
     --subtle: 213 13.7% 28.6%;
-    --card: 0 0% 100%;
+    --card: 217 31.7% 92%;
     --card-foreground: 214 28.6% 11%;
-    --popover: 0 0% 100%;
+    --popover: 217 31.7% 92%;
     --popover-foreground: 214 28.6% 11%;
     --primary: 232 59% 48.8%;
     --primary-hover: 232 62.2% 39.4%;
@@ -18,35 +23,48 @@
     --primary-soft: 231 70% 96.1%;
     --primary-border: 232 68.8% 87.5%;
     --primary-tint: 233 100% 84.1%;
-    --secondary: 231 70% 96.1%;
+    --secondary: 217 31.7% 92%;
     --secondary-foreground: 232 62.2% 39.4%;
-    --muted: 216 17.2% 94.3%;
+    --muted: 217 24% 87%;
     --muted-foreground: 211 10.9% 37.8%;
-    --accent: 231 70% 96.1%;
-    --accent-foreground: 232 62.2% 39.4%;
+    --accent: 217 24% 87%;
+    --accent-foreground: 214 28.6% 11%;
     --destructive: 4 76.5% 40%;
     --destructive-foreground: 0 0% 100%;
     --destructive-soft: 6 82.6% 95.5%;
     --destructive-text: 3 72.2% 36.7%;
     --success: 159 76.9% 23.7%;
     --success-soft: 154 41.2% 93.3%;
-    /* Mid-tone marks for dots, edges and calendar markers: at least 3:1 against white. */
+    /* Mid-tone marks for dots, edges and calendar markers: at least 3:1 against the page colour. */
     --success-mark: 161 94% 30%;
     --warning: 33 91.7% 28.2%;
     --warning-soft: 38 87.1% 93.9%;
-    --warning-mark: 32 95% 44%;
-    --avatar: 217 37.1% 93.1%;
-    --avatar-foreground: 214 21% 23.3%;
+    --warning-mark: 32 95% 39%;
+    --avatar: 217 31.7% 92%;
+    --avatar-foreground: 214 28.6% 11%;
     --ink: 214 28.6% 11%;
     --ink-muted: 215 18.7% 82.2%;
-    --border: 217 16% 90.2%;
-    --input: 214 13.7% 80%;
+    --border: 217 20% 84%;
+    --input: 217 21.2% 80.6%;
+    /* Edge of outline and secondary buttons: dark enough to see against cards (#E4E9F1). */
+    --button-edge: 217 16% 68%;
     --ring: 232 59% 48.8%;
-    --radius: 0.625rem;
+    --radius: 1rem;
+
+    /* Soft-UI shadow pair: #C3CBD8 and #FFFFFF; the modal pair sits on the dimmed backdrop. */
+    --neu-dark: 217 21.2% 80.6%;
+    --neu-light: 0 0% 100%;
+    --neu-modal-dark: 217 20.6% 75.3%;
+    --neu-modal-light: 213 36% 95.1%;
   }
 
   * {
     @apply border-border;
+  }
+
+  /* Always keep room for the scrollbar, so short and long pages are centred the same way. */
+  html {
+    scrollbar-gutter: stable;
   }
 
   body {

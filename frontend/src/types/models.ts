@@ -17,7 +17,7 @@ import type {
   StudentLevel,
   TagType,
   VerificationStatus,
-} from './status';
+} from '@/types/status';
 
 /** ISO 8601 timestamp string, as the API returns it. */
 export type IsoDate = string;
@@ -43,6 +43,11 @@ export interface Me {
   /** The Google account's profile photo, refreshed on every sign-in. */
   avatar_url: string | null;
   created_at: IsoDate;
+  /**
+   * The profile has at least one pathway and one domain, so the account is in the admin's verification
+   * queue. Until then a new student or mentor is sent to their profile. Always true for admins.
+   */
+  profile_complete: boolean;
 }
 
 /** Another user as everyone else sees them: name and role, never contact details (R7). */
@@ -65,30 +70,43 @@ export interface TagGroups {
   skills: Tag[];
 }
 
-export interface StudentProfile extends TagGroups {
+/** Optional public links on a profile, shown as icons. https only; LinkedIn and GitHub on their own sites. */
+export interface ProfileLinks {
+  linkedin_url: string | null;
+  github_url: string | null;
+  cv_url: string | null;
+}
+
+export interface StudentProfile extends TagGroups, ProfileLinks {
   user_id: number;
   level: StudentLevel;
   expected_graduation: string;
   summary: string;
+  /** Experience so far (jobs, internships, study), newest first. */
+  career: CareerEntry[];
 }
 
-export interface StudentProfileInput {
+/** Links left out are kept; an empty string clears one. */
+export interface StudentProfileInput extends Partial<ProfileLinks> {
   level: StudentLevel;
   expected_graduation: string;
   summary: string;
+  /** Replaces the whole timeline when given; left unchanged when omitted. At most 8 entries. */
+  career?: CareerEntry[];
   tag_ids: number[];
 }
 
 /** What a mentor sees about a student who requested them (limited fields). */
-export interface StudentView extends TagGroups {
+export interface StudentView extends TagGroups, ProfileLinks {
   id: number;
   name: string;
   level: StudentLevel;
   expected_graduation: string;
   summary: string;
+  career: CareerEntry[];
 }
 
-/** One entry on a mentor's career path, shown as a timeline on their profile. */
+/** One entry on a student's or mentor's career timeline, shown on their profile. */
 export interface CareerEntry {
   kind: CareerKind;
   /** The role ("Data analyst") or the programme ("MS Data Science"). */
@@ -101,7 +119,7 @@ export interface CareerEntry {
   summary: string;
 }
 
-export interface MentorProfile extends TagGroups {
+export interface MentorProfile extends TagGroups, ProfileLinks {
   user_id: number;
   graduation_year: number;
   current_role: string;
@@ -115,7 +133,7 @@ export interface MentorProfile extends TagGroups {
   places_used: number;
 }
 
-export interface MentorProfileInput {
+export interface MentorProfileInput extends Partial<ProfileLinks> {
   graduation_year: number;
   current_role: string;
   organisation: string;
@@ -144,8 +162,7 @@ export interface MentorCard extends TagGroups {
   current_role: string;
   organisation: string;
   modes_offered: ModesOffered;
-  capacity: number;
-  places_used: number;
+  /** Whether the mentor can take a request. Students never see place counts. */
   availability: Availability;
   /** Only for the calling student; null for admins or when there is no link. */
   relationship: MentorRelationship | null;
@@ -169,7 +186,7 @@ export interface Eligibility {
   message: string | null;
 }
 
-export interface MentorDetail extends MentorCard {
+export interface MentorDetail extends MentorCard, ProfileLinks {
   experience: string;
   career: CareerEntry[];
   rating: RatingSummary;

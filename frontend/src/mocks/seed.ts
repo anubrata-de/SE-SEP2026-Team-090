@@ -15,15 +15,15 @@ import type {
   AccountStatus,
   MentorshipStatus,
 } from '@/types';
-import { DAY_MS, clock } from './clock';
-import { DB_VERSION, nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow } from './db';
-import { mockGoogleSub } from './google';
+import { DAY_MS, clock } from '@/mocks/clock';
+import { DB_VERSION, nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow } from '@/mocks/db';
+import { mockGoogleSub } from '@/mocks/google';
 
 // All people below are generated. Names are random combinations; no record
 // describes a real person.
 
 // Everyone signs in with an IITM Google account (no passwords). Students have
-// roll-number emails; mentors and the admin have name-based IITM emails.
+// roll-number emails at ds.study.iitm.ac.in; mentors use @alumni.iitm.ac.in; the admin a staff @study.iitm.ac.in address.
 
 /** The mock's admin allowlist, like the backend's ADMIN_EMAILS. */
 export const MOCK_ADMIN_EMAILS: readonly string[] = ['mentoring.admin@study.iitm.ac.in'];
@@ -33,10 +33,10 @@ const NEHA_EMAIL = '23f1000207@ds.study.iitm.ac.in';
 
 export const DEMO_ACCOUNTS = [
   { key: 'student', label: 'Student', name: 'Aarav Sen', email: AARAV_EMAIL, note: 'Verified student with requests, two mentorships and sessions' },
-  { key: 'mentor', label: 'Mentor', name: 'Meera Iyer', email: 'meera.iyer@study.iitm.ac.in', note: 'Verified mentor with two pending requests and a session to confirm' },
+  { key: 'mentor', label: 'Mentor', name: 'Meera Iyer', email: 'meera.iyer@alumni.iitm.ac.in', note: 'Verified mentor with two pending requests and a session to confirm' },
   { key: 'admin', label: 'Admin', name: 'Program Admin', email: 'mentoring.admin@study.iitm.ac.in', note: 'Program admin: insights, verification, reports, settings' },
   { key: 'pending', label: 'Pending student', name: 'Neha Bose', email: NEHA_EMAIL, note: 'Waiting for admin verification' },
-  { key: 'rejected', label: 'Rejected mentor', name: 'Tarun Bhat', email: 'tarun.bhat@study.iitm.ac.in', note: 'Rejected application: edit the profile, then resubmit' },
+  { key: 'rejected', label: 'Rejected mentor', name: 'Tarun Bhat', email: 'tarun.bhat@alumni.iitm.ac.in', note: 'Rejected application: edit the profile, then resubmit' },
 ] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -282,6 +282,11 @@ export function createSeed(): Db {
 
   const usedNames = new Set<string>();
   const slug = (name: string) => name.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/\s+/g, '.');
+  // Made-up handles ending in "-demo", so the demo people's links don't point at real people's profiles.
+  const profileLinks = (name: string) => {
+    const handle = `${slug(name).replace(/\./g, '-')}-demo`;
+    return { linkedin_url: `https://www.linkedin.com/in/${handle}`, github_url: `https://github.com/${handle}`, cv_url: null };
+  };
 
   const addUser = (
     role: Role,
@@ -302,7 +307,7 @@ export function createSeed(): Db {
     // Generated roll numbers use the 2xxxxxx range, so they never clash with the demo accounts' 1xxxxxx.
     const email =
       spec.email ??
-      (role === 'STUDENT' ? `${21 + (id % 4)}f${2000000 + id}@ds.study.iitm.ac.in` : `${slug(spec.name)}@study.iitm.ac.in`);
+      (role === 'STUDENT' ? `${21 + (id % 4)}f${2000000 + id}@ds.study.iitm.ac.in` : `${slug(spec.name)}@alumni.iitm.ac.in`);
     db.users.push({
       id,
       email,
@@ -337,6 +342,8 @@ export function createSeed(): Db {
       level: spec.level ?? 'DEGREE',
       expected_graduation: spec.graduation ?? pick(['2026', '2026', '2027']),
       summary: spec.summary ?? '',
+      career: [],
+      ...profileLinks(spec.name),
       tag_ids: (spec.tags ?? []).map(tagId),
     });
     return id;
@@ -356,6 +363,7 @@ export function createSeed(): Db {
       modes_offered: spec.modes ?? 'BOTH',
       capacity: spec.capacity ?? 2,
       accepting_requests: spec.accepting ?? true,
+      ...profileLinks(spec.name),
       tag_ids: (spec.tags ?? []).map(tagId),
     });
     return id;
@@ -469,11 +477,13 @@ export function createSeed(): Db {
   addMentor({
     name: 'Kabir Shah', year: 2025, role: 'Data analyst', org: 'Retail company', verification: 'PENDING', createdDaysAgo: 2,
     experience: 'Analyst in retail. Offering one-off calls about first jobs.', modes: 'ONE_OFF', capacity: 2,
+    tags: ['Job', 'Analytics', 'SQL'],
   });
   addMentor({
     name: 'Riya Thomas', year: 2024, role: 'MS student', org: 'University in Ireland', verification: 'PENDING', createdDaysAgo: 1,
-    experience: 'Studying for an MS abroad.', capacity: 2,
+    experience: 'Studying for an MS abroad.', capacity: 2, tags: ['Higher studies', 'AI research'],
   });
+  // Just applied: no pathway or domain yet, so not in the verification queue.
   addMentor({
     name: 'Harsh Mehta', year: 2023, role: 'Backend engineer', org: 'SaaS company', verification: 'PENDING', createdDaysAgo: 0.4,
     experience: 'Backend engineering.', capacity: 1,
@@ -527,14 +537,19 @@ export function createSeed(): Db {
   const isha = addStudent({ name: 'Isha Verma', graduation: '2027', tags: ['Job', 'Finance', 'Quantitative finance'] });
   const om = addStudent({ name: 'Om Pandey', graduation: '2026', tags: ['Job', 'Software engineering'] });
   const yash = addStudent({ name: 'Yash Mishra', account: 'SUSPENDED', graduation: '2027', tags: ['Job', 'Analytics'] });
-  addStudent({ name: 'Neha Bose', email: NEHA_EMAIL, verification: 'PENDING', createdDaysAgo: 3, graduation: '2026', level: 'DEGREE' });
+  addStudent({
+    name: 'Neha Bose', email: NEHA_EMAIL, verification: 'PENDING', createdDaysAgo: 3, graduation: '2026', level: 'DEGREE',
+    tags: ['Higher studies', 'Data science', 'Statistics'],
+  });
+  // Signed up but hasn't chosen a pathway or domain yet, so not in the verification queue.
   addStudent({ name: 'Karan Malhotra', verification: 'PENDING', createdDaysAgo: 2, graduation: '2027', level: 'DEGREE' });
   addStudent({
     name: 'Diya Reddy', verification: 'REJECTED', createdDaysAgo: 5, graduation: '2026', level: 'DIPLOMA',
-    rejection: 'The roll number and level you gave do not match an enrolled student',
+    rejection: 'The roll number and level you gave do not match an enrolled student', tags: ['Job', 'Analytics'],
   });
 
-  // Generated students: 12 more waiting for verification, the rest verified.
+  // Generated students: 12 more waiting for verification, the rest verified. Ten of the 12 have filled in a
+  // pathway and a domain, so they're in the queue; the tags are fixed so the random sequence stays the same.
   const studentDomains = ['Data science', 'Software engineering', 'Analytics', 'Finance', 'Product management', 'Quantitative finance', 'AI research'];
   const generatedStudents: number[] = [];
   for (let i = 0; i < 51; i += 1) {
@@ -545,7 +560,7 @@ export function createSeed(): Db {
       createdDaysAgo: pending ? rand() * 3 : 30 + rand() * 120,
       level: pick(['DEGREE', 'DEGREE', 'DEGREE', 'DIPLOMA', 'FOUNDATION'] as const),
       tags: pending
-        ? []
+        ? i < 10 ? [...TAGS.PATHWAY.slice(i % 4, i % 4 + 1), ...studentDomains.slice(i % 7, i % 7 + 1)] : []
         : [...sample(TAGS.PATHWAY, 1 + Math.floor(rand() * 2)), ...sample(studentDomains, 1 + Math.floor(rand() * 2)), ...sample(TAGS.SKILL, 2 + Math.floor(rand() * 2))],
     });
     if (!pending) generatedStudents.push(id);

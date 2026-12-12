@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router';
-import { AuthProvider } from '@/auth/AuthProvider';
+import { AuthProvider } from '@/context/AuthProvider';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { queryClient } from '@/lib/query';
-import { router } from '@/router';
+import { queryClient } from '@/cachingClient/query';
+import { router } from '@/routes';
 
 export function App() {
   return (

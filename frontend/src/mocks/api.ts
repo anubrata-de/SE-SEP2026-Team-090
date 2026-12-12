@@ -1,6 +1,6 @@
 import type { Api, GoogleSignInResult } from '@/api/contract';
 import type { ErrorCode } from '@/api/errors';
-import { IITM_GOOGLE_DOMAINS, MENTOR_EMAIL, STUDENT_EMAIL } from '@/lib/iitmEmail';
+import { ADMIN_EMAIL, MENTOR_EMAIL, STUDENT_EMAIL, isIitmDomain } from '@/constants/iitmEmail';
 import {
   CAREER_KINDS,
   DECLINE_REASONS,
@@ -28,12 +28,12 @@ import {
   type StudentPerformanceRow,
   type VerificationQueueItem,
 } from '@/types';
-import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/lib/career';
-import { HEALTH } from '@/lib/health';
-import { addDays, clock, daysBetween } from './clock';
-import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from './db';
-import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from './google';
-import { MOCK_ADMIN_EMAILS } from './seed';
+import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/utils/career';
+import { HEALTH } from '@/utils/health';
+import { addDays, clock, daysBetween } from '@/mocks/clock';
+import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
+import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
+import { MOCK_ADMIN_EMAILS } from '@/mocks/seed';
 import {
   audit,
   availability,
@@ -50,6 +50,7 @@ import {
   isStale,
   medianReplyDays,
   meView,
+  profileComplete,
   mentorCard,
   mentorProfileRow,
   mentorProfileView,
@@ -73,9 +74,8 @@ import {
   tagById,
   touch,
   userById,
-} from './core';
+} from '@/mocks/core';
 
-const IITM_EMAIL = /^[^\s@]+@(ds\.)?study\.iitm\.ac\.in$/i;
 const LEVEL_LABEL = { FOUNDATION: 'Foundation level', DIPLOMA: 'Diploma level', DEGREE: 'Degree level' } as const;
 const MODE_LABEL = { ONE_OFF: 'one-off calls', ONGOING: 'ongoing mentorship', BOTH: 'one-off calls and ongoing mentorship' } as const;
 
@@ -106,6 +106,35 @@ function validateTagIds(d: Db, ids: unknown): number[] {
 }
 
 /** A career path from the profile form: up to 8 entries with sensible years. */
+const LINK_RULES = {
+  linkedin_url: { label: 'LinkedIn profile', hosts: ['linkedin.com'] },
+  github_url: { label: 'GitHub profile', hosts: ['github.com'] },
+  cv_url: { label: 'CV', hosts: [] as string[] },
+} as const;
+
+/** Profile links (backend/app/modules/profiles/schemas.py): https only, on the right site; empty clears; left out is kept. */
+function saveLinks(row: { linkedin_url: string | null; github_url: string | null; cv_url: string | null }, input: Record<string, unknown>): void {
+  for (const [field, rule] of Object.entries(LINK_RULES) as [keyof typeof LINK_RULES, (typeof LINK_RULES)[keyof typeof LINK_RULES]][]) {
+    if (input[field] === undefined) continue;
+    const value = typeof input[field] === 'string' ? input[field].trim() : '';
+    if (!value) {
+      row[field] = null;
+      continue;
+    }
+    let host = '';
+    try {
+      const url = new URL(value);
+      host = url.protocol === 'https:' ? url.hostname.toLowerCase() : '';
+    } catch {
+      host = '';
+    }
+    if (!host) invalid(`Paste the full link to your ${rule.label}, starting with https://.`, { [field]: 'format' });
+    if (value.length > 300) invalid('Keep the link to at most 300 characters.', { [field]: 'too_long' });
+    if (rule.hosts.length && !rule.hosts.some((h) => host === h || host.endsWith(`.${h}`))) invalid(`That isn't a ${rule.label} link.`, { [field]: 'site' });
+    row[field] = value;
+  }
+}
+
 function validateCareer(value: unknown): CareerEntry[] {
   if (!Array.isArray(value)) invalid('The career path must be a list.', { career: 'invalid' });
   if (value.length > CAREER_MAX_ENTRIES) invalid(`Add at most ${CAREER_MAX_ENTRIES} steps to your career path.`, { career: 'too_many' });
@@ -141,8 +170,8 @@ function notAllowed(message: string): never {
 
 /** The role this Google account signs in as. The email's structure decides it. */
 function roleForGoogleAccount(email: string, hostedDomain: string | null): UserRow['role'] {
-  if (!hostedDomain || !IITM_GOOGLE_DOMAINS.includes(hostedDomain)) notAllowed('Sign in with your IITM Google account.');
-  if (MOCK_ADMIN_EMAILS.includes(email)) return 'ADMIN';
+  if (!isIitmDomain(hostedDomain)) notAllowed('Sign in with your IITM Google account.');
+  if (MOCK_ADMIN_EMAILS.includes(email) && ADMIN_EMAIL.test(email)) return 'ADMIN';
   if (STUDENT_EMAIL.test(email)) return 'STUDENT';
   if (MENTOR_EMAIL.test(email)) return 'MENTOR';
   return notAllowed("This IITM email address can't be used for a student or mentor account.");
@@ -215,7 +244,7 @@ function eligibility(d: Db, student: UserRow, mentorId: number): Eligibility {
   const avail = availability(d, profile);
   if (avail === 'NOT_ACCEPTING') return no('NOT_ACCEPTING', `${name} isn't accepting requests right now.`);
   if (avail === 'FULL') {
-    return no('MENTOR_FULL', `${name} is full right now: ${placesUsed(d, mentorId)} of ${profile.capacity} places taken. Try a suggested mentor, or check back later.`);
+    return no('MENTOR_FULL', `${name} is full right now. Try a suggested mentor, or check back later.`);
   }
   return ok;
 }
@@ -369,7 +398,8 @@ function adminOnly<T>(d: Db, fn: () => T): T {
 }
 
 function csvEscape(value: string | number): string {
-  const s = String(value);
+  // People choose their own names, so text a spreadsheet would run as a formula gets a leading quote.
+  const s = String(value).replace(/^[=+\-@\t\r]/, "'$&");
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -456,7 +486,7 @@ function feedbackInsight(d: Db, period?: InsightsPeriod) {
 }
 
 // ---- Performance bands (admin insights) ------------------------------------------
-// Thresholds come from src/lib/health.ts, which the insights page also uses for its
+// Thresholds come from src/utils/health.ts, which the insights page also uses for its
 // colours and legend. Only counts and ratings are read, never message or note content (D-12).
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -628,7 +658,7 @@ export const mockApi: Api = {
       requireActiveAccount(user);
       user.avatar_url = identity.picture; // Refreshed on every sign-in, as the backend does.
       d.current_user_id = user.id;
-      return { status: 'LOGGED_IN', user: meView(user) };
+      return { status: 'LOGGED_IN', user: meView(d, user) };
     }),
 
   register: (input) =>
@@ -638,8 +668,8 @@ export const mockApi: Api = {
       if (!STUDENT_LEVELS.includes(input.level)) invalid('Choose your level.', { level: 'required' });
       const graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
       const user = newUser(d, claims, name);
-      d.student_profiles.push({ user_id: user.id, level: input.level, expected_graduation: graduation, summary: '', tag_ids: [] });
-      return meView(user);
+      d.student_profiles.push({ user_id: user.id, level: input.level, expected_graduation: graduation, summary: '', career: [], linkedin_url: null, github_url: null, cv_url: null, tag_ids: [] });
+      return meView(d, user);
     }),
 
   applyAsMentor: (input) =>
@@ -663,9 +693,10 @@ export const mockApi: Api = {
         modes_offered: input.modes_offered,
         capacity: d.settings.default_capacity,
         accepting_requests: true,
+        linkedin_url: null, github_url: null, cv_url: null, 
         tag_ids: [],
       });
-      return meView(user);
+      return meView(d, user);
     }),
 
   logout: () =>
@@ -673,7 +704,7 @@ export const mockApi: Api = {
       d.current_user_id = null;
     }),
 
-  getMe: () => handle((d) => meView(currentUser(d))),
+  getMe: () => handle((d) => meView(d, currentUser(d))),
 
   updateMe: (input) =>
     handle((d) => {
@@ -682,7 +713,7 @@ export const mockApi: Api = {
         user.name = requireText(input.name, 'name', 'Name', 2, 80);
         markProfileEdited(user);
       }
-      return meView(user);
+      return meView(d, user);
     }),
 
   deactivateMe: () =>
@@ -715,7 +746,7 @@ export const mockApi: Api = {
       user.submitted_at = clock.nowIso();
       user.resubmitted = true;
       audit(d, user.id, 'USER', user.id, 'RESUBMIT', 'REJECTED', 'PENDING');
-      return meView(user);
+      return meView(d, user);
     }),
 
   getVerificationQueue: (params) =>
@@ -723,6 +754,8 @@ export const mockApi: Api = {
       requireRole(d, 'ADMIN');
       return d.users
         .filter((u) => u.verification_status === 'PENDING' && u.role !== 'ADMIN' && (!params?.role || u.role === params.role))
+        // A new account waits outside the queue until its profile has a pathway and a domain.
+        .filter((u) => profileComplete(d, u))
         .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
         .map((u): VerificationQueueItem => {
           let details: string[];
@@ -738,7 +771,7 @@ export const mockApi: Api = {
             submitted_at: u.submitted_at,
             resubmitted: u.resubmitted,
             details,
-            iitm_email: IITM_EMAIL.test(u.email),
+            iitm_email: isIitmDomain(u.email.split('@')[1]),
           };
         });
     }),
@@ -778,6 +811,8 @@ export const mockApi: Api = {
       p.level = input.level;
       p.expected_graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
       p.summary = typeof input.summary === 'string' ? input.summary.trim().slice(0, 600) : '';
+      if (input.career !== undefined) p.career = validateCareer(input.career);
+      saveLinks(p, input as unknown as Record<string, unknown>);
       p.tag_ids = validateTagIds(d, input.tag_ids);
       markProfileEdited(user);
       return studentProfileView(d, user.id);
@@ -794,6 +829,7 @@ export const mockApi: Api = {
       p.organisation = requireText(input.organisation, 'organisation', 'Organisation', 2, 80);
       p.experience = requireText(input.experience, 'experience', 'Experience', 20, 1000);
       if (input.career !== undefined) p.career = validateCareer(input.career);
+      saveLinks(p, input as unknown as Record<string, unknown>);
       if (!MODES_OFFERED.includes(input.modes_offered)) invalid('Choose what you can offer.', { modes_offered: 'required' });
       p.modes_offered = input.modes_offered;
       p.tag_ids = validateTagIds(d, input.tag_ids);
@@ -830,6 +866,10 @@ export const mockApi: Api = {
         level: p.level,
         expected_graduation: p.expected_graduation,
         summary: p.summary,
+        career: p.career,
+        linkedin_url: p.linkedin_url,
+        github_url: p.github_url,
+        cv_url: p.cv_url,
         pathways: p.pathways,
         domains: p.domains,
         skills: p.skills,
@@ -847,8 +887,10 @@ export const mockApi: Api = {
   // Discovery and matching ---------------------------------------------------------
   listMentors: (params = {}) =>
     handle((d) => {
-      // Mentors may list too, to pick someone to refer a student to (US-05).
+      // Verified mentors may list too, to pick someone to refer a student to (US-05, D-15).
       const viewer = requireRole(d, 'STUDENT', 'ADMIN', 'MENTOR');
+      if (viewer.role === 'MENTOR' && viewer.verification_status !== 'VERIFIED')
+        fail(403, 'NOT_VERIFIED', 'Only verified mentors can look up other mentors.');
       const words = (params.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
       let mentors = d.users.filter(isDiscoverableMentor).filter((u) => {
         if (u.id === viewer.id) return false;
@@ -901,6 +943,9 @@ export const mockApi: Api = {
         ...mentorCard(d, mentorId, viewer),
         experience: p.experience,
         career: sortCareer(p.career),
+        linkedin_url: p.linkedin_url,
+        github_url: p.github_url,
+        cv_url: p.cv_url,
         rating: ratingSummary(d, mentorId),
         median_reply_days: medianReplyDays(d, mentorId),
         request_eligibility:
@@ -1583,7 +1628,8 @@ export const mockApi: Api = {
         ['feedback', 'average rating', fb.average ?? ''],
         ['feedback', 'ratings', fb.count],
         ['activity', 'stale mentorships', load.stale_mentorships],
-        ...load.rows.map((r) => ['mentor load', r.mentor.name, `${r.places_used}/${r.capacity}`]),
+        // "1 of 2", because a spreadsheet would read 1/2 as a date.
+        ...load.rows.map((r) => ['mentor load', r.mentor.name, `${r.places_used} of ${r.capacity}`]),
         ...unmetDemand(d).map((u) => ['unmet demand', u.tag.name, u.students]),
         ...perf.mentors.map((r) => ['mentor performance', r.mentor.name, r.band]),
         ...perf.students.map((r) => ['student performance', r.student.name, r.band]),

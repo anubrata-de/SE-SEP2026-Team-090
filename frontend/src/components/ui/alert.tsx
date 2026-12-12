@@ -1,17 +1,18 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/cn';
 
 const alertVariants = cva(
-  'relative flex w-full gap-3 rounded-xl border px-4 py-3.5 text-[15px] leading-relaxed [&>svg]:mt-0.5 [&>svg]:size-5 [&>svg]:shrink-0',
+  // Soft UI: a well pressed into the page. Success, warning and errors keep a tint so they stand out.
+  'relative flex w-full gap-3 rounded-2xl px-5 py-4 text-[15px] leading-relaxed shadow-neu-inset-sm [&>svg]:mt-0.5 [&>svg]:size-5 [&>svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'border-primary-border bg-primary-soft text-primary-hover',
-        info: 'border-border bg-muted text-subtle',
-        success: 'border-transparent bg-success-soft text-success',
-        warning: 'border-transparent bg-warning-soft text-warning',
-        destructive: 'border-transparent bg-destructive-soft text-destructive-text',
+        default: 'bg-background text-primary-hover',
+        info: 'bg-background text-subtle',
+        success: 'bg-success-soft text-success',
+        warning: 'bg-warning-soft text-warning',
+        destructive: 'bg-destructive-soft text-destructive-text',
       },
     },
     defaultVariants: {

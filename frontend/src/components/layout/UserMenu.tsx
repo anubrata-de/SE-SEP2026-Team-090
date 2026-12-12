@@ -1,8 +1,8 @@
 import { useNavigate } from 'react-router';
 import { Bell, LogOut, User } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAuth, useMe } from '@/auth/AuthProvider';
-import { profilePath } from '@/auth/guards';
+import { useAuth, useMe } from '@/context/AuthProvider';
+import { profilePath } from '@/routes/guards';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Badge } from '@/components/ui/badge';
@@ -14,8 +14,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ROLE_LABEL } from '@/lib/labels';
-import { cn } from '@/lib/utils';
+import { ROLE_LABEL } from '@/constants/labels';
+import { cn } from '@/utils/cn';
 
 export function UserMenu({ inverted }: { inverted?: boolean }) {
   const user = useMe();

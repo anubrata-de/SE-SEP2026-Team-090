@@ -1,5 +1,5 @@
-export { mockApi } from './api';
-export { DEMO_ACCOUNTS } from './seed';
-export { mockGoogleCredential, type MockGoogleAccount } from './google';
-export { clock } from './clock';
-export { resetDb } from './core';
+export { mockApi } from '@/mocks/api';
+export { DEMO_ACCOUNTS } from '@/mocks/seed';
+export { mockGoogleCredential, type MockGoogleAccount } from '@/mocks/google';
+export { clock } from '@/mocks/clock';
+export { resetDb } from '@/mocks/core';

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mentor-connect-backend"
+version = "0.1.0"
+description = "Mentor Connect API: FastAPI, SQLAlchemy and PostgreSQL, with IITM Google sign-in."
+requires-python = ">=3.11"
+# Pinned to the same versions as requirements.txt; tests/test_dependencies.py fails if they drift.
+dependencies = [
+    "fastapi==0.115.12",
+    "uvicorn[standard]==0.34.2",
+    "pydantic==2.11.4",
+    "pydantic-settings==2.9.1",
+    "SQLAlchemy==2.0.40",
+    "psycopg[binary]==3.2.9",
+    "google-auth==2.40.0",
+    "requests==2.33.0",
+    "itsdangerous==2.2.0",
+]
+
+[project.optional-dependencies]
+# Same as requirements-dev.txt.
+dev = [
+    "pytest==9.0.3",
+    "httpx==0.28.1",
+    "PyYAML==6.0.3",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+"app.db" = ["schema.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

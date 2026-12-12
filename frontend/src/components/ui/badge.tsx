@@ -1,21 +1,22 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/cn';
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold leading-none [&_svg]:size-3.5',
+  // Soft UI: status pills sit raised with coloured text; tags and outlines are pressed in.
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-background px-3 py-1.5 text-[13px] font-semibold leading-none [&_svg]:size-3.5',
   {
     variants: {
       variant: {
-        default: 'bg-primary-soft text-primary-hover',
-        success: 'bg-success-soft text-success',
-        warning: 'bg-warning-soft text-warning',
-        destructive: 'bg-destructive-soft text-destructive-text',
-        neutral: 'bg-muted text-subtle',
-        solid: 'bg-primary text-primary-foreground',
-        outline: 'border border-input bg-card text-subtle',
-        dashed: 'rounded-md border border-dashed border-muted-foreground text-subtle',
-        tag: 'rounded-md bg-muted font-medium text-subtle',
+        default: 'text-primary shadow-neu-xs',
+        success: 'text-success shadow-neu-xs',
+        warning: 'text-warning shadow-neu-xs',
+        destructive: 'text-destructive-text shadow-neu-xs',
+        neutral: 'text-subtle shadow-neu-xs',
+        solid: 'bg-primary px-2 py-1 text-primary-foreground',
+        outline: 'text-subtle shadow-neu-inset-xs',
+        dashed: 'border border-dashed border-muted-foreground bg-transparent text-subtle',
+        tag: 'font-medium text-foreground shadow-neu-inset-xs',
       },
     },
     defaultVariants: {

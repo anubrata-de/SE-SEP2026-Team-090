@@ -31,7 +31,7 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [db.ts](db.ts) | Row types for each table, local-storage saving and id sequences |
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
 | [clock.ts](clock.ts) | The mock's "now", which tests can move forward |
-| [api.test.ts](api.test.ts) | Acceptance tests (Vitest) |
+| [api.test.ts](../../tests/mocks/api.test.ts) | Acceptance tests (Vitest) |
 | [index.ts](index.ts) | Public exports: `mockApi`, `DEMO_ACCOUNTS`, `mockGoogleCredential`, `clock`, `resetDb` |
 
 ## How a call runs
@@ -52,10 +52,12 @@ The mock uses no cookies. The logged-in user is `current_user_id` inside the sav
 
 Each handler checks the caller's role (403 `FORBIDDEN`). Pending and rejected users can log in. The UI keeps them on the pending, profile and notification pages; in the mock, sending and accepting requests are the calls that check verification (403 `NOT_VERIFIED`).
 
+A new account joins the verification queue once its profile has at least one pathway and one domain. `profile_complete` on the user says whether it has (always true for admins), and the UI sends a new student or mentor to their profile until then.
+
 ### Saved data
 
 - The database is stored under the local-storage key `mentor-connect.mock-db`.
-- `DB_VERSION` in [db.ts](db.ts) is `2` (raised for the mentor career path). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
+- `DB_VERSION` in [db.ts](db.ts) is `6` (last raised for the demo people's LinkedIn and GitHub links). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
 - **Reset demo data**, in the page footer in mock mode, calls `resetDb()`. It clears the saved copy, rebuilds the seed, empties the query cache and opens the log-in page. From the browser console, `localStorage.removeItem('mentor-connect.mock-db')` followed by a reload does the same.
 - If local storage isn't available (a private window, or the quota is full), the mock runs in memory and starts fresh on every reload.
 - Each tab loads its own copy when it opens and saves the whole database after every call, so two open tabs overwrite each other's changes. Use one tab.
@@ -82,7 +84,7 @@ Activity means a message, any session action (propose, confirm, decline, cancel,
 
 ## Rule settings
 
-Admins change these with `updateSettings` (R14, D-09). Handlers read the current values on every call, and error messages quote them. The UI's own copy, such as "2 of 3 allowed", uses the defaults in [../lib/rules.ts](../lib/rules.ts), because only admins can read settings (gap 3 in [frontend/README.md](../../README.md#notes-for-the-backend)).
+Admins change these with `updateSettings` (R14, D-09). Handlers read the current values on every call, and error messages quote them. The UI's own copy, such as "2 of 3 allowed", uses the defaults in [../constants/rules.ts](../constants/rules.ts), because only admins can read settings (gap 3 in [frontend/README.md](../../README.md#notes-for-the-backend)).
 
 | Setting | Default | Decision | Controls |
 |---|---|---|---|
@@ -157,15 +159,15 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
-| `signInWithGoogle(input)` | `POST /auth/google` | Guest | Checks the IITM Google account: Workspace domain, then the email structure decides the role (roll number = student, name-based = mentor, allowlist = admin). An existing account logs in and its Google photo is refreshed; suspended and deactivated accounts get 403. Otherwise returns `SIGNUP_REQUIRED` with a 10-minute sign-up token |
-| `register(input)` | `POST /auth/register` | Guest | Student sign-up with a student sign-up token. Name (2 to 80, defaults to the Google name), level and expected graduation. Creates a PENDING student with an empty profile and logs them in |
+| `signInWithGoogle(input)` | `POST /auth/google` | Guest | Checks the IITM Google account: Workspace domain, then the email structure decides the role (roll number at a `xx.study.iitm.ac.in` subdomain = student, `@alumni.iitm.ac.in` = mentor, allowlist = admin). An existing account logs in and its Google photo is refreshed; suspended and deactivated accounts get 403. Otherwise returns `SIGNUP_REQUIRED` with a 10-minute sign-up token |
+| `register(input)` | `POST /auth/register` | Guest | A student's first sign-in profile, with the sign-up token from `signInWithGoogle`. Name (2 to 80; the app leaves it out, so it's the Google name), level and expected graduation. Creates a PENDING student with an empty profile (`profile_complete` false, so not yet in the queue) and logs them in |
 | `applyAsMentor(input)` | `POST /auth/mentor-applications` | Guest | Mentor application with a mentor sign-up token. `confirms_graduate` must be true (D-10); graduation year from 2021 to this year; role and organisation 2 to 80; experience 20 to 1000; modes offered. Starts at the default capacity, accepting requests, with a career path of one current step (the role and organisation, since the graduation year; a role naming a student, MS, MSc or PhD counts as study), and logs in as PENDING |
 | `logout()` | `POST /auth/logout` | Anyone | |
 | `getMe()` | `GET /me` | Logged in | The only response that contains an email (R7). `can_resubmit` turns true once a rejected user saves a profile change |
 | `updateMe(input)` | `PATCH /me` | Logged in | Name (2 to 80; counts as a profile edit for D-11) |
 | `deactivateMe()` | `POST /me/deactivate` | Student, mentor | ACTIVE accounts only. Cancels the user's pending requests, ends their ACTIVE and PAUSED mentorships, notifies the other participant of each, and logs out (R10) |
 | `resubmitVerification()` | `POST /me/resubmit-verification` | Student, mentor | REJECTED accounts only, and only after a saved profile edit. Moves back to PENDING, clears the reason and marks the account as resubmitted (D-11) |
-| `getVerificationQueue(params)` | `GET /admin/verification-queue` | Admin | PENDING students and mentors, oldest first, filtered by `role`. Each item has profile details, `resubmitted`, and `iitm_email` (whether the email is an IITM address) |
+| `getVerificationQueue(params)` | `GET /admin/verification-queue` | Admin | PENDING students and mentors whose profile has a pathway and a domain, oldest first, filtered by `role`. Each item has profile details, `resubmitted`, and `iitm_email` (whether the email is an IITM address) |
 | `verifyUser(id)` | `POST /admin/users/{id}/verify` | Admin | PENDING to VERIFIED. Notifies the user |
 | `rejectUser(id, reason)` | `POST /admin/users/{id}/reject` | Admin | PENDING to REJECTED with a reason (5 to 300) that the user sees |
 
@@ -199,7 +201,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 
 #### Career path
 
-A mentor's `career` is a list of steps shown as a timeline on their profile, newest first. Each step has `kind` (`WORK` or `STUDY`), `title` (2 to 80), `organisation` (2 to 80), `start_year` (2015 to this year), `end_year` (null while current, otherwise from the start year to this year) and `summary` (0 to 300). `updateMentorProfile` replaces the whole list when `career` is given and leaves it alone when it's left out. More than 8 steps, or any invalid step, returns 400 `VALIDATION` with the field named, such as `career.0.end_year`. The list is stored and returned sorted: current steps first, then by end year, then by start year (`sortCareer` in [../lib/career.ts](../lib/career.ts)). The BS graduation isn't a step; the profile page adds it from `graduation_year`.
+A mentor's `career` is a list of steps shown as a timeline on their profile, newest first. Each step has `kind` (`WORK` or `STUDY`), `title` (2 to 80), `organisation` (2 to 80), `start_year` (2015 to this year), `end_year` (null while current, otherwise from the start year to this year) and `summary` (0 to 300). `updateMentorProfile` replaces the whole list when `career` is given and leaves it alone when it's left out. More than 8 steps, or any invalid step, returns 400 `VALIDATION` with the field named, such as `career.0.end_year`. The list is stored and returned sorted: current steps first, then by end year, then by start year (`sortCareer` in [../utils/career.ts](../utils/career.ts)). The BS graduation isn't a step; the profile page adds it from `graduation_year`.
 
 The match score is 3 for each shared pathway, 2 for each shared domain and 1 for each shared skill, worked out from the current profiles on every call (US-10).
 
@@ -306,9 +308,9 @@ Every admin function returns 403 for any other role. The admin mentorship functi
 | `getUnmetDemand(params)` | `GET /admin/insights/unmet-demand` | Pathway and domain tags that verified students chose but where no mentor with that tag has a free place, with the student count. Ignores `period`; it is always the current state |
 | `getFeedbackInsights(params)` | `GET /admin/insights/feedback` | The number of ratings, the average and the count for each rating from 5 to 1, from both students and mentors |
 | `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. See below |
-| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band |
+| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band. Text that a spreadsheet would run as a formula gets a leading `'` |
 
-`getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../lib/health.ts](../lib/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
+`getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../utils/health.ts](../utils/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
 
 - **Mentors:** `LOW` if students' average is under 3.5, or the mentor answered under 50% of requests before they expired (with at least 2 answered or expired). `HIGH` if the average is 4.5 or more and, once there are 2 or more, at least 80% were answered. `NEW` with neither an average nor 2 answered-or-expired requests. Otherwise `STEADY`.
 - **Students:** `LOW` if they attended under 75% of at least 2 due sessions, or mentors' average for their sessions is under 3.5. `HIGH` if attendance is 90% or more, any mentors' average is 4.5 or more, and there were 3 or more due sessions or such an average. `NEW` with fewer than 2 due sessions and no average. Otherwise `STEADY`. A missed session doesn't say who missed it, so it counts against the student's attendance and is shown, but not banded, for the mentor.
@@ -367,7 +369,7 @@ The database in [db.ts](db.ts) follows the entities in REQUIREMENTS-ANALYSIS.md 
 Sign in as anyone in the data by typing their email into the mock Google chooser. Emails follow a pattern:
 
 - students: a roll number, `<yy>f2<6 digits>@ds.study.iitm.ac.in` (the demo students use `22f1000101` and `23f1000207`)
-- mentors: `first.last@study.iitm.ac.in`
+- mentors: `first.last@alumni.iitm.ac.in`
 - the admin: `mentoring.admin@study.iitm.ac.in`
 
 The log-in page has buttons for the five demo accounts in [frontend/README.md](../../README.md#demo-logins).
@@ -387,6 +389,7 @@ The people the demo story uses:
 |---|---|---|
 | Aarav Sen | Student (demo login) | Pending requests, an ongoing mentorship with Meera, a one-off with Vikram, sessions and feedback to give |
 | Neha Bose | Student (demo login) | Waiting for verification |
+| Karan Malhotra, Harsh Mehta | Student, mentor | Signed up without a pathway or domain yet, so not in the verification queue |
 | Diya Reddy | Student | Rejected |
 | Yash Mishra | Student | Suspended |
 | Meera Iyer | Mentor (demo login) | 1 of 2 places used, two requests waiting, a session to confirm, 7 student ratings averaging 4.6, a three-step career path. Banded High |
@@ -408,7 +411,7 @@ The generated mentors leave out the Product management, Quantitative finance and
 
 ## Tests
 
-`npm test` runs [api.test.ts](api.test.ts): 28 tests that call `mockApi` directly. Before each test, the clock and the database are reset.
+`npm test` runs [api.test.ts](../../tests/mocks/api.test.ts): 28 tests that call `mockApi` directly. Before each test, the clock and the database are reset.
 
 | Group | Covers |
 |---|---|
@@ -448,7 +451,7 @@ If you change a row shape or the seed, bump `DB_VERSION` in [db.ts](db.ts) so br
 These came up while writing this page and are not fixed yet:
 
 1. **R2 and suspended mentorships.** PRODUCT.md says a student can't send a new request to, or be accepted by, a mentor they already have an ACTIVE, PAUSED or SUSPENDED mentorship with. The mock checks only ACTIVE and PAUSED, and `acceptRequest` doesn't check for an existing mentorship. So while a mentorship is suspended, the same pair can start a second one.
-2. **Reinstating a mentorship ignores capacity.** PRODUCT.md allows SUSPENDED to ACTIVE only while the mentor is under capacity (R3). `reinstateMentorshipAsAdmin` doesn't check, so a mentor can end up over capacity.
+2. **Reinstating a mentorship ignores capacity.** PRODUCT.md allows SUSPENDED to ACTIVE only while the mentor is under capacity (R3). `reinstateMentorshipAsAdmin` doesn't check, so a mentor can end up over capacity. Nor does it check the student's ongoing limit (R4), which the backend does.
 3. **Deactivating leaves suspended mentorships.** PRODUCT.md ends ACTIVE, PAUSED and SUSPENDED mentorships when a participant deactivates (R10). The mock ends only ACTIVE and PAUSED ones.
 
 The four gaps between the UI and the API list are in [frontend/README.md](../../README.md#notes-for-the-backend).
