@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { STUDENT_EMAIL_EXAMPLE } from '@/constants/iitmEmail';
 import { useTitle } from '@/hooks/useTitle';
 import { AuthLayout } from '@/pages/auth/components/AuthLayout';
+import { FloatingInfo } from '@/pages/auth/components/FloatingInfo';
 
 const ICONS = { student: GraduationCap, mentor: UserRound, admin: ShieldCheck } as const;
 
@@ -47,13 +48,7 @@ export function LoginPage() {
           </Alert>
         )}
 
-        <div className="flex flex-col gap-3">
-          <GoogleSignInButton text="signin_with" onCredential={google.signIn} busy={google.busy && demoKey === null} />
-          <p className="text-sm text-muted-foreground">
-            Students use their roll-number email ({STUDENT_EMAIL_EXAMPLE}); mentors use their IITM alumni email. The first
-            time, you'll fill in a short profile for your role; after that, signing in takes you straight in.
-          </p>
-        </div>
+        <GoogleSignInButton text="signin_with" onCredential={google.signIn} busy={google.busy && demoKey === null} />
 
         {(USE_MOCKS || DEV_SIGN_IN) && (
           <div className="flex flex-col gap-3 rounded-2xl p-5 shadow-neu-inset-sm">
@@ -91,8 +86,11 @@ export function LoginPage() {
             <p className="text-sm text-muted-foreground">Each one signs in as that account's Google identity.</p>
           </div>
         )}
-
       </Card>
+      <FloatingInfo title="Which account to use">
+        Students use their roll-number email ({STUDENT_EMAIL_EXAMPLE}); mentors use their IITM alumni email. The first
+        time, you'll fill in a short profile for your role; after that, signing in takes you straight in.
+      </FloatingInfo>
     </AuthLayout>
   );
 }
