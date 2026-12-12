@@ -2,9 +2,8 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { api } from '@/api';
-import { cn } from '@/utils/cn';
 
-export function NotificationBell({ inverted }: { inverted?: boolean }) {
+export function NotificationBell() {
   const notifications = useQuery({
     queryKey: ['notifications'],
     queryFn: () => api.listNotifications(),
@@ -15,12 +14,7 @@ export function NotificationBell({ inverted }: { inverted?: boolean }) {
     <Link
       to="/notifications"
       aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-      className={cn(
-        'relative flex size-11 items-center justify-center rounded-full transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        inverted
-          ? 'border border-subtle bg-transparent text-primary-foreground hover:bg-subtle focus-visible:ring-offset-ink'
-          : 'bg-background text-foreground shadow-neu-sm hover:text-primary active:shadow-neu-inset-xs',
-      )}
+      className="relative flex size-11 items-center justify-center rounded-full bg-background text-foreground shadow-neu-sm transition-[color,background-color,box-shadow] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:shadow-neu-inset-xs"
     >
       <Bell className="size-5" aria-hidden="true" />
       {unread > 0 && (

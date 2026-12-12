@@ -6,8 +6,6 @@ export interface BarDatum {
   value: number;
   /** Text shown at the end of the row, e.g. "74 · 58%". Defaults to the value. */
   display?: string;
-  /** Extra detail for the hover tooltip. */
-  detail?: string;
   /** Recessive tone for a bar that is a different kind of outcome (e.g. "no reply"). */
   muted?: boolean;
 }
@@ -15,14 +13,28 @@ export interface BarDatum {
 /**
  * A single-series horizontal bar chart: one hue, no legend, every value printed
  * as text so nothing depends on colour. Bars start square at the baseline and
- * round only at the data end. Hovering a row shows its exact numbers.
+ * round only at the data end. Hovering a row shows its share of `total`, which
+ * defaults to the sum of the values.
  */
-export function BarList({ data, label, max, className }: { data: BarDatum[]; label: string; max?: number; className?: string }) {
+export function BarList({
+  data,
+  label,
+  max,
+  total,
+  className,
+}: {
+  data: BarDatum[];
+  label: string;
+  max?: number;
+  total?: number;
+  className?: string;
+}) {
   const top = max ?? Math.max(1, ...data.map((d) => d.value));
+  const whole = total ?? data.reduce((sum, d) => sum + d.value, 0);
   return (
     <ul aria-label={label} className={cn('flex flex-col gap-2', className)}>
       {data.map((d) => {
-        const pct = top > 0 ? (d.value / top) * 100 : 0;
+        const width = top > 0 ? (d.value / top) * 100 : 0;
         return (
           <li key={d.label}>
             <Tooltip>
@@ -32,16 +44,13 @@ export function BarList({ data, label, max, className }: { data: BarDatum[]; lab
                   <span className="flex h-6 items-center border-l border-input">
                     <span
                       className={cn('block h-5 rounded-r-[4px] transition-[width]', d.muted ? 'bg-muted-foreground/45' : 'bg-primary')}
-                      style={{ width: d.value > 0 ? `max(${pct}%, 3px)` : '0' }}
+                      style={{ width: d.value > 0 ? `max(${width}%, 3px)` : '0' }}
                     />
                   </span>
                   <span className="min-w-[3.5rem] text-right text-sm font-semibold tabular-nums">{d.display ?? d.value}</span>
                 </div>
               </TooltipTrigger>
-              <TooltipContent side="top">
-                <span className="font-semibold">{d.label}:</span> {d.display ?? d.value}
-                {d.detail && <span className="block text-ink-muted">{d.detail}</span>}
-              </TooltipContent>
+              <TooltipContent side="top">{whole ? Math.round((d.value / whole) * 100) : 0}%</TooltipContent>
             </Tooltip>
           </li>
         );

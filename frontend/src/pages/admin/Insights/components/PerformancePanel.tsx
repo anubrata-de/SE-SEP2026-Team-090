@@ -236,9 +236,9 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
       <CardContent className="pt-5">
         <QueryView query={query} loading={<LoadingBlock rows={2} />}>
           {(data) => (
-            <Tabs defaultValue="mentors">
+            <Tabs defaultValue="students">
               <TabsList aria-label="Who to show">
-                {(['mentors', 'students'] as const).map((tab) => {
+                {(['students', 'mentors'] as const).map((tab) => {
                   const rows: { band: PerformanceBand }[] = data[tab];
                   return (
                     <TabsTrigger key={tab} value={tab}>
@@ -258,23 +258,6 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
                   );
                 })}
               </TabsList>
-              <TabsContent value="mentors">
-                <Section
-                  rows={data.mentors}
-                  noun="mentors"
-                  legend={MENTOR_LEGEND}
-                  head={
-                    <TableRow>
-                      <TableHead scope="col">Mentor</TableHead>
-                      <TableHead scope="col">Band</TableHead>
-                      <TableHead scope="col">Rating</TableHead>
-                      <TableHead scope="col">Answered in time</TableHead>
-                      <TableHead scope="col">Sessions</TableHead>
-                    </TableRow>
-                  }
-                  row={MentorRow}
-                />
-              </TabsContent>
               <TabsContent value="students">
                 <Section
                   rows={data.students}
@@ -298,6 +281,23 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
                       </p>
                     )
                   }
+                />
+              </TabsContent>
+              <TabsContent value="mentors">
+                <Section
+                  rows={data.mentors}
+                  noun="mentors"
+                  legend={MENTOR_LEGEND}
+                  head={
+                    <TableRow>
+                      <TableHead scope="col">Mentor</TableHead>
+                      <TableHead scope="col">Band</TableHead>
+                      <TableHead scope="col">Rating</TableHead>
+                      <TableHead scope="col">Answered in time</TableHead>
+                      <TableHead scope="col">Sessions</TableHead>
+                    </TableRow>
+                  }
+                  row={MentorRow}
                 />
               </TabsContent>
             </Tabs>

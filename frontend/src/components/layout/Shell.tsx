@@ -29,17 +29,12 @@ function SkipLink() {
   );
 }
 
-function MobileNav({ items, badges, inverted }: { items: NavItem[]; badges: Record<string, number | undefined>; inverted?: boolean }) {
+function MobileNav({ items, badges }: { items: NavItem[]; badges: Record<string, number | undefined> }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Open menu"
-        className={cn(
-          'flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:hidden',
-          inverted
-            ? 'border border-subtle text-primary-foreground focus-visible:ring-offset-ink'
-            : 'bg-background text-foreground shadow-neu-sm active:shadow-neu-inset-xs',
-        )}
+        className="flex size-11 items-center justify-center rounded-full bg-background text-foreground shadow-neu-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:shadow-neu-inset-xs lg:hidden"
       >
         <Menu className="size-5" aria-hidden="true" />
       </DropdownMenuTrigger>
@@ -61,7 +56,7 @@ function MobileNav({ items, badges, inverted }: { items: NavItem[]; badges: Reco
   );
 }
 
-function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Record<string, number | undefined>; inverted?: boolean }) {
+function DesktopNav({ items, badges }: { items: NavItem[]; badges: Record<string, number | undefined> }) {
   return (
     <nav aria-label="Main" className="hidden flex-1 flex-wrap items-center gap-1 lg:flex">
       {items.map((item) => {
@@ -74,13 +69,7 @@ function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Rec
             className={({ isActive }) =>
               cn(
                 'inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[15px] transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                inverted
-                  ? isActive
-                    ? 'bg-primary-foreground font-semibold text-ink'
-                    : 'font-medium text-ink-muted hover:bg-subtle hover:text-primary-foreground'
-                  : isActive
-                    ? 'font-semibold text-primary shadow-neu-inset-sm'
-                    : 'font-medium text-foreground hover:text-primary',
+                isActive ? 'font-semibold text-primary shadow-neu-inset-sm' : 'font-medium text-foreground hover:text-primary',
               )
             }
           >
@@ -92,12 +81,7 @@ function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Rec
               {item.label}
             </span>
             {count ? (
-              <span
-                className={cn(
-                  'flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold',
-                  inverted ? 'bg-primary-tint text-ink' : 'bg-primary text-primary-foreground',
-                )}
-              >
+              <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
                 {count}
               </span>
             ) : null}
@@ -110,38 +94,32 @@ function DesktopNav({ items, badges, inverted }: { items: NavItem[]; badges: Rec
 
 /**
  * Header, main area and footer for every logged-in page: a raised bar floating on the page.
- * Admins get the dark bar. The header and footer keep one width on every page; only the main
- * area is wider on the dashboards.
+ * The bar looks the same for every role; admins also see an "Admin" badge by the logo. The header
+ * and footer keep one width on every page; only the main area is wider on the dashboards.
  */
 export function Shell() {
   const user = useMe();
   const items = navFor(user);
   const badges = useNavBadges(user);
-  const admin = user.role === 'ADMIN';
   const container = useContainerClass();
   return (
     <div className="flex min-h-screen flex-col">
       <SkipLink />
       <header className="sticky top-0 z-40 bg-background pb-2 pt-4 sm:pt-6">
         <div className={frameContainer}>
-          <div
-            className={cn(
-              'flex min-h-16 items-center gap-3 rounded-3xl px-4 py-2 shadow-neu-md sm:px-5 lg:gap-8',
-              admin ? 'bg-ink text-primary-foreground' : 'bg-background',
-            )}
-          >
-            <MobileNav items={items} badges={badges} inverted={admin} />
+          <div className="flex min-h-16 items-center gap-3 rounded-3xl bg-background px-4 py-2 shadow-neu-md sm:px-5 lg:gap-8">
+            <MobileNav items={items} badges={badges} />
             <Link
               to={homePath(user)}
               className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Logo inverted={admin} />
-              {admin && <Badge className="rounded-md bg-primary-tint text-ink shadow-none">Admin</Badge>}
+              <Logo />
+              {user.role === 'ADMIN' && <Badge className="rounded-md bg-primary-tint text-ink shadow-none">Admin</Badge>}
             </Link>
-            <DesktopNav items={items} badges={badges} inverted={admin} />
+            <DesktopNav items={items} badges={badges} />
             <div className="ml-auto flex items-center gap-3">
-              <NotificationBell inverted={admin} />
-              <UserMenu inverted={admin} />
+              <NotificationBell />
+              <UserMenu />
             </div>
           </div>
         </div>

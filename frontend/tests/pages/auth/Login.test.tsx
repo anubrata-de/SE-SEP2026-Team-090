@@ -58,6 +58,17 @@ describe('logging in', () => {
   });
 });
 
+describe('the sign-in help', () => {
+  it('shows which email to use when the page loads, behind an i button', async () => {
+    const { user } = await open();
+    const help = screen.getByRole('button', { name: 'Which account to use' });
+    expect(help.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/Students use their roll-number email \(23f1000123@ds\.study\.iitm\.ac\.in\)/)).toBeTruthy();
+    await user.click(help);
+    expect(help.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
 describe('the account chooser', () => {
   it('signs in with a listed account', async () => {
     const { user } = await open();

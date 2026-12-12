@@ -15,9 +15,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ROLE_LABEL } from '@/constants/labels';
-import { cn } from '@/utils/cn';
 
-export function UserMenu({ inverted }: { inverted?: boolean }) {
+export function UserMenu() {
   const user = useMe();
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -25,12 +24,9 @@ export function UserMenu({ inverted }: { inverted?: boolean }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Account menu for ${user.name}`}
-        className={cn(
-          'rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-          inverted && 'focus-visible:ring-offset-ink',
-        )}
+        className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <PersonAvatar name={user.name} src={user.avatar_url} tone={inverted ? 'muted' : 'ink'} />
+        <PersonAvatar name={user.name} src={user.avatar_url} tone="ink" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="flex flex-col gap-1.5">
