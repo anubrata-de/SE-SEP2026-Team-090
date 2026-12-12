@@ -70,52 +70,58 @@ export function MockGoogleButton({ onCredential, text = 'continue_with', busy, l
           {label ?? LABEL[text]}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      {/* One column on phones; from md up, the demo accounts and "Use another account" sit side by side. */}
+      <DialogContent className="max-w-md md:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Choose an account</DialogTitle>
           <DialogDescription>
             {DEV_SIGN_IN
-              ? 'Development sign-in: the local backend accepts these without Google (DEV_FAKE_GOOGLE). Pick a demo account, or type any IITM email to try signing up.'
+              ? 'Development sign-in: the local backend accepts these without Google. Pick a demo account, or type any IITM email to try signing up.'
               : 'Demo mode has no real Google sign-in. Pick a demo account, or type any IITM email to try signing up.'}
           </DialogDescription>
         </DialogHeader>
-        <ul className="flex flex-col gap-1" aria-label="Demo accounts">
-          {DEMO_ACCOUNTS.map((account) => (
-            <li key={account.key}>
-              <button
-                type="button"
-                onClick={() => choose({ email: account.email, name: account.name })}
-                className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-shadow hover:shadow-neu-inset-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <PersonAvatar name={account.name} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">
-                    {account.name} <span className="font-normal text-muted-foreground">· {account.label}</span>
-                  </span>
-                  <span className="block truncate text-sm text-muted-foreground">{account.email}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <Separator />
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <p className="text-sm font-semibold">Use another account</p>
-          <Field
-            id="mock-google-email"
-            label="IITM email"
-            error={error}
-            hint={`Students: ${STUDENT_EMAIL_EXAMPLE}. Mentors: ${MENTOR_EMAIL_EXAMPLE}.`}
-          >
-            <Input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Field id="mock-google-name" label="Name on the Google account" optional>
-            <Input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-          <Button type="submit">
-            Continue <ArrowRight />
-          </Button>
-        </form>
+        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-semibold">Demo accounts</p>
+            <ul className="-mx-3 flex flex-col gap-1" aria-label="Demo accounts">
+              {DEMO_ACCOUNTS.map((account) => (
+                <li key={account.key}>
+                  <button
+                    type="button"
+                    onClick={() => choose({ email: account.email, name: account.name })}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-shadow hover:shadow-neu-inset-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <PersonAvatar name={account.name} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">
+                        {account.name} <span className="font-normal text-muted-foreground">· {account.label}</span>
+                      </span>
+                      <span className="block truncate text-sm text-muted-foreground">{account.email}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Separator className="md:h-auto md:w-px" />
+          <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+            <p className="text-sm font-semibold">Use another account</p>
+            <Field
+              id="mock-google-email"
+              label="IITM email"
+              error={error}
+              hint={`Students: ${STUDENT_EMAIL_EXAMPLE}. Mentors: ${MENTOR_EMAIL_EXAMPLE}.`}
+            >
+              <Input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field id="mock-google-name" label="Name on the Google account" optional>
+              <Input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <Button type="submit">
+              Continue <ArrowRight />
+            </Button>
+          </form>
+        </div>
       </DialogContent>
     </Dialog>
   );

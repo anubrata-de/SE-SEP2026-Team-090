@@ -99,7 +99,7 @@ function GoogleIdentityButton({ onCredential, text = 'continue_with', busy }: Go
           type: 'standard',
           theme: 'outline',
           size: 'large',
-          shape: 'rectangular',
+          shape: 'pill', // Rounded, like the app's own buttons.
           text,
           logo_alignment: 'left',
           width: Math.max(200, Math.min(400, parent.offsetWidth)), // Google allows 200 to 400 px.
