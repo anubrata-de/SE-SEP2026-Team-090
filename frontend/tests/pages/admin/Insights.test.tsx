@@ -1,5 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
 import { mockApi } from '@/mocks';
 import type { PerformanceInsight } from '@/types';
@@ -41,12 +41,25 @@ describe('admin insights', () => {
     expect(screen.getByText(/^Of the 39 requests: 7 pending, 19 accepted, 5 declined/)).toBeTruthy();
   });
 
-  it('shows the exact numbers on hover', async () => {
+  it('shows only the share of requests sent when hovering a funnel bar', async () => {
     const { user } = await open();
     await user.hover(within(screen.getByRole('list', { name: 'Request funnel' })).getByText('Continued after first'));
-    const tip = await screen.findByRole('tooltip');
-    expect(tip.textContent).toContain('Continued after first: 9 · 23%');
-    expect(tip.textContent).toContain('Two or more agreed sessions');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('23%'); // 9 of 39
+  });
+
+  it('shows 0% on hover when no requests have been sent', async () => {
+    await signIn('admin');
+    const funnel = await mockApi.getFunnel({ period: 'all' });
+    vi.spyOn(mockApi, 'getFunnel').mockResolvedValue({ ...funnel, requests: 0, accepted: 0, first_session: 0, continued: 0 });
+    const { user } = await open();
+    await user.hover(within(screen.getByRole('list', { name: 'Request funnel' })).getByText('Accepted'));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('0%');
+  });
+
+  it('shows only the share of all replies when hovering a reply-time bar', async () => {
+    const { user } = await open();
+    await user.hover(within(await screen.findByRole('list', { name: 'Reply times' })).getByText('1 to 3 days'));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('50%'); // 14 of 28
   });
 
   it('reloads for another period', async () => {
@@ -88,14 +101,15 @@ describe('CSV export', () => {
 });
 
 describe('load, reply times, demand and feedback', () => {
-  it('shows six mentors at first, and all on request', async () => {
+  it('shows six mentors on a narrow screen, and all of them in a dialog', async () => {
     const { user } = await open();
-    const table = () => within(screen.getByRole('columnheader', { name: 'Places used' }).closest('table')!);
-    expect(await table().findAllByRole('row')).toHaveLength(7); // header + 6
+    const table = within(screen.getByRole('columnheader', { name: 'Places used' }).closest('table')!);
+    expect(await table.findAllByRole('row')).toHaveLength(7); // header + 6
     await user.click(screen.getByRole('button', { name: 'Show all 24 mentors' }));
-    expect(table().getAllByRole('row')).toHaveLength(25);
-    await user.click(screen.getByRole('button', { name: 'Show fewer' }));
-    expect(table().getAllByRole('row')).toHaveLength(7);
+    const dialog = await screen.findByRole('dialog', { name: 'Mentor load' });
+    expect(within(dialog).getAllByRole('row')).toHaveLength(25);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('shows reply times, with expired requests as their own bar', async () => {
@@ -138,7 +152,7 @@ describe('load, reply times, demand and feedback', () => {
     await open();
     await screen.findByRole('list', { name: 'Rating distribution' });
     expect(items('Rating distribution').map((li) => li.textContent)).toEqual(['5 · very useful20', '48', '32', '22', '1 · not useful1']);
-    expect(await screen.findByText(/1 mentorship has had no messages or sessions for 60 days and is flagged as stale/)).toBeTruthy();
+    expect(await screen.findByText('1 mentorship has gone quiet: no messages or sessions in the last 60 days (D-08).')).toBeTruthy();
   });
 
   it('words several stale mentorships', async () => {
@@ -146,7 +160,20 @@ describe('load, reply times, demand and feedback', () => {
     const load = await real.getMentorLoad();
     vi.spyOn(mockApi, 'getMentorLoad').mockResolvedValue({ ...load, stale_mentorships: 2 });
     await open();
-    expect(await screen.findByText(/2 mentorships have had no messages or sessions for 60 days and are flagged as stale/)).toBeTruthy();
+    expect(await screen.findByText('2 mentorships have gone quiet: no messages or sessions in the last 60 days (D-08).')).toBeTruthy();
+  });
+
+  it("uses the admin's stale setting, and leaves the number out if settings don't load", async () => {
+    await signIn('admin');
+    const settings = await mockApi.getSettings();
+    const getSettings = vi.spyOn(mockApi, 'getSettings').mockResolvedValue({ ...settings, stale_flag_days: 45 });
+    const first = await open();
+    expect(await screen.findByText('1 mentorship has gone quiet: no messages or sessions in the last 45 days (D-08).')).toBeTruthy();
+    first.unmount();
+
+    getSettings.mockRejectedValue(new ApiError(403, 'FORBIDDEN', 'Only admins can see settings.'));
+    await open();
+    expect(await screen.findByText('1 mentorship has gone quiet: no recent messages or sessions (D-08).')).toBeTruthy();
   });
 
   it('says nothing about stale mentorships when there are none', async () => {
@@ -155,7 +182,7 @@ describe('load, reply times, demand and feedback', () => {
     vi.spyOn(mockApi, 'getMentorLoad').mockResolvedValue({ ...load, stale_mentorships: 0 });
     await open();
     await screen.findByRole('button', { name: 'Show all 24 mentors' });
-    expect(screen.queryByText(/flagged as stale/)).toBeNull();
+    expect(screen.queryByText(/gone quiet/)).toBeNull();
   });
 
   it('shows dashes when no feedback has been given', async () => {
@@ -166,12 +193,96 @@ describe('load, reply times, demand and feedback', () => {
   });
 });
 
+describe('mentor load beside the other cards (lg and up)', () => {
+  const WIDE = '(min-width: 1024px)';
+  let wide = true;
+  let roomHeight = 500;
+  let mediaChange = () => {};
+  const observed: { el: Element; callback: ResizeObserverCallback }[] = [];
+  const resize = () => act(() => observed.forEach(({ callback }) => callback([], {} as ResizeObserver)));
+  const loadRows = () => within(screen.getByRole('columnheader', { name: 'Places used' }).closest('table')!).getAllByRole('row');
+
+  beforeEach(() => {
+    wide = true;
+    roomHeight = 500;
+    observed.length = 0;
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          get matches() {
+            return query === WIDE && wide;
+          },
+          media: query,
+          addEventListener: (_type: string, listener: () => void) => {
+            if (query === WIDE) mediaChange = listener;
+          },
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe(el: Element) {
+          observed.push({ el, callback: this.callback });
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    // jsdom lays nothing out. Here the table header is 40px, each row 50px, and the card has roomHeight for its table.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'THEAD' ? 40 : this.tagName === 'TR' ? 50 : 0;
+    });
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return observed.some((o) => o.el === this) ? roomHeight : 0;
+    });
+  });
+
+  it('shows as many whole rows as fit, and all of them once there is room', async () => {
+    await open();
+    await waitFor(() => expect(loadRows()).toHaveLength(10)); // header + 9: (500 - 40) / 50
+    expect(screen.getByRole('button', { name: 'Show all 24 mentors' })).toBeTruthy();
+    roomHeight = 2000;
+    resize();
+    expect(loadRows()).toHaveLength(25);
+    expect(screen.queryByRole('button', { name: 'Show all 24 mentors' })).toBeNull();
+  });
+
+  it('goes back to six rows when the window narrows', async () => {
+    await open();
+    await waitFor(() => expect(loadRows()).toHaveLength(10));
+    wide = false;
+    act(() => mediaChange());
+    expect(loadRows()).toHaveLength(7);
+  });
+
+  it('has nothing to measure, and nothing to show all of, without mentors', async () => {
+    vi.spyOn(mockApi, 'getMentorLoad').mockResolvedValue({ rows: [], stale_mentorships: 0 });
+    await open();
+    await waitFor(() => expect(loadRows()).toHaveLength(1)); // the header only
+    expect(screen.queryByRole('button', { name: /^Show all \d+ mentors$/ })).toBeNull();
+  });
+});
+
 describe("who's doing well, and who needs support", () => {
+  it('opens on the students tab, with mentors second', async () => {
+    await open();
+    await screen.findByRole('group', { name: 'Filter students by band' });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent!.replace(/[\d\s]+$/, ''))).toEqual(['Students', 'Mentors']);
+    expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('counts the highlighted bands on each tab and filters by band', async () => {
     const { user } = await open();
     const mentorsTab = await screen.findByRole('tab', { name: /^Mentors/ });
     expect(within(mentorsTab).getByLabelText('2 high')).toBeTruthy();
     expect(within(mentorsTab).getByLabelText('2 needs support')).toBeTruthy();
+    await user.click(mentorsTab);
     const filter = screen.getByRole('group', { name: 'Filter mentors by band' });
     expect(within(filter).getByRole('button', { name: /^All\s*25$/ }).getAttribute('aria-pressed')).toBe('true');
     await user.click(within(filter).getByRole('button', { name: /^Needs support\s*2$/ }));
@@ -182,6 +293,7 @@ describe("who's doing well, and who needs support", () => {
 
   it('shows eight rows at first, and all on request', async () => {
     const { user } = await open();
+    await user.click(await screen.findByRole('tab', { name: /^Mentors/ }));
     await screen.findByRole('group', { name: 'Filter mentors by band' });
     const bodyRows = () => within(screen.getByRole('tabpanel')).getAllByRole('row').length - 1;
     expect(bodyRows()).toBe(8);
@@ -218,6 +330,7 @@ describe("who's doing well, and who needs support", () => {
     vi.spyOn(mockApi, 'getPerformance').mockResolvedValue(crafted);
     const { user } = await open();
     const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+    await user.click(await screen.findByRole('tab', { name: /^Mentors/ }));
     await screen.findByText('Mentor Judged');
     expect(rowOf('Mentor Judged').textContent).toContain('4.7 · 3');
     expect(rowOf('Mentor Judged').textContent).toContain('100% · 3 of 3');
