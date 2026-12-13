@@ -188,6 +188,7 @@ export function createSeed(): Db {
     blocks: [],
     notifications: [],
     audit: [],
+    sign_ins: [],
     settings: { ...DEFAULT_SETTINGS },
   };
 
@@ -893,6 +894,24 @@ export function createSeed(): Db {
   notify(meera, 'REQUEST_REMINDER', 'Reminder: Ishaan is waiting for a reply', 'The request expires in 2 days.', '/mentor/requests', ago(2), false);
   notify(meera, 'REQUEST_RECEIVED', 'New request from Tanvi Rao', 'Higher studies · Ongoing mentorship', '/mentor/requests', ago(2), false);
   notify(meera, 'SESSION_PROPOSED', `${firstName(aarav)} proposed a session`, 'Confirm it so it counts as booked.', `/mentorships/${m1.id}`, ago(1), false);
+
+  // ---- Sign-ins (D-16) ----------------------------------------------------------
+  // The last 45 days, never before someone signed up, so the admin's activity chart has history. Some students sign
+  // in most days, some now and then, and some not lately; signing up counted as a sign-in. Suspended accounts can't.
+  const signIns: { user_id: number; signed_in_at: string }[] = [];
+  const since = ago(45);
+  for (const user of db.users) {
+    if (user.account_status !== 'ACTIVE') continue;
+    if (user.created_at >= since) signIns.push({ user_id: user.id, signed_in_at: user.created_at });
+    const habit = user.role === 'STUDENT' ? pick([0, 0.05, 0.12, 0.25, 0.45]) : pick([0.1, 0.2, 0.4]);
+    for (let day = 44; day >= 0; day--) {
+      if (rand() >= habit) continue;
+      const signedInAt = ago(day, rand() * 12);
+      if (signedInAt > user.created_at) signIns.push({ user_id: user.id, signed_in_at: signedInAt });
+    }
+  }
+  signIns.sort((a, b) => a.signed_in_at.localeCompare(b.signed_in_at));
+  for (const row of signIns) db.sign_ins.push({ id: nextId(db, 'sign_ins'), ...row });
 
   return db;
 }

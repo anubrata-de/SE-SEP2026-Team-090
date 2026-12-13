@@ -494,3 +494,31 @@ export interface PerformanceInsight {
   /** Verified students left out because they have no mentorship yet. */
   students_without_mentorship: number;
 }
+
+/** A day in India time (D-16), as YYYY-MM-DD. */
+export interface DayCount {
+  date: string;
+  count: number;
+}
+
+export interface ActivityWeek {
+  /** The Monday the week starts on, in India time, as YYYY-MM-DD. */
+  week_start: string;
+  /** Student and mentor accounts created, and verified, that week. Admins aren't counted. */
+  sign_ups: number;
+  verified: number;
+  requests: number;
+  /** Agreed that week (D-13). */
+  sessions: number;
+}
+
+export interface ActivityInsight {
+  /** Students who signed in on each of the last 30 days, oldest first, today last. Each student counts once a day. */
+  student_sign_ins: DayCount[];
+  /** Different students who signed in at least once in those 30 days. */
+  students_signed_in: number;
+  /** Student accounts that can sign in: active, whether verified or not. */
+  students_total: number;
+  /** The last 12 weeks, oldest first, this week last. */
+  weeks: ActivityWeek[];
+}

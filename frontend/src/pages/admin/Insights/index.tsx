@@ -17,6 +17,7 @@ import { REQUEST_STATUS } from '@/constants/labels';
 import type { Tone } from '@/constants/tone';
 import { useTitle } from '@/hooks/useTitle';
 import { REQUEST_STATUSES, type InsightsPeriod } from '@/types';
+import { ActivityCard } from '@/pages/admin/Insights/components/ActivityCard';
 import { MentorLoadCard } from '@/pages/admin/Insights/components/MentorLoadCard';
 import { PerformancePanel } from '@/pages/admin/Insights/components/PerformancePanel';
 
@@ -47,6 +48,7 @@ export function AdminInsightsPage() {
   const times = useQuery({ queryKey: ['insights', 'times', period], queryFn: () => api.getResponseTimes({ period }) });
   const demand = useQuery({ queryKey: ['insights', 'demand'], queryFn: () => api.getUnmetDemand() });
   const feedback = useQuery({ queryKey: ['insights', 'feedback', period], queryFn: () => api.getFeedbackInsights({ period }) });
+  const activity = useQuery({ queryKey: ['insights', 'activity'], queryFn: () => api.getActivity() });
   // Same query as the Settings page, for the stale threshold in the warning below.
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.getSettings() });
 
@@ -263,6 +265,8 @@ export function AdminInsightsPage() {
               </QueryView>
             </CardContent>
           </Card>
+
+          <ActivityCard query={activity} />
         </div>
       </div>
     </>

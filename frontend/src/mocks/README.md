@@ -57,7 +57,7 @@ A new account joins the verification queue once its profile has at least one pat
 ### Saved data
 
 - The database is stored under the local-storage key `mentor-connect.mock-db`.
-- `DB_VERSION` in [db.ts](db.ts) is `6` (last raised for the demo people's LinkedIn and GitHub links). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
+- `DB_VERSION` in [db.ts](db.ts) is `7` (last raised for the sign-ins behind the activity chart). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
 - **Reset demo data**, in the page footer in mock mode, calls `resetDb()`. It clears the saved copy, rebuilds the seed, empties the query cache and opens the log-in page. From the browser console, `localStorage.removeItem('mentor-connect.mock-db')` followed by a reload does the same.
 - If local storage isn't available (a private window, or the quota is full), the mock runs in memory and starts fresh on every reload.
 - Each tab loads its own copy when it opens and saves the whole database after every call, so two open tabs overwrite each other's changes. Use one tab.
@@ -71,13 +71,14 @@ A new account joins the verification queue once its profile has at least one pat
 
 ## Scheduled jobs
 
-The backend will run these on a timer (D-02, D-08). The mock runs them at the start of every call (`sweep()` in [core.ts](core.ts)), so an expired request is never shown as pending.
+The backend runs these on a timer (D-02, D-08, D-16). The mock runs them at the start of every call (`sweep()` in [core.ts](core.ts)), so an expired request is never shown as pending.
 
 | Job | When | What happens |
 |---|---|---|
 | Request expiry | A pending request reaches its `expires_at` (`request_expiry_days`, default 7) | Status becomes `EXPIRED` at the expiry time, which starts the re-request cooldown. The student is notified. The audit entry has no actor (shown as SYSTEM) |
 | Reminders | A pending request is `reminder_first_day` (3) and `reminder_second_day` (6) days old | The mentor is reminded, with the days left. Each reminder is sent once |
 | Inactivity nudge | An ACTIVE or PAUSED mentorship has had no activity for `inactivity_nudge_days` (30) | Both participants are notified, once. New activity re-arms the nudge |
+| Sign-in clean-up | A sign-in is 90 days old (`SIGN_IN_KEEP_DAYS` in [core.ts](core.ts)) | It is deleted (D-16) |
 | Stale flag | No activity for `stale_flag_days` (60) | Not a job: `is_stale` is worked out when read, and counted in the admin mentor-load insight. Nothing is ended automatically |
 
 Activity means a message, any session action (propose, confirm, decline, cancel, complete, mark missed, edit), resuming a mentorship, or an admin reinstating it.
@@ -308,9 +309,12 @@ Every admin function returns 403 for any other role. The admin mentorship functi
 | `getUnmetDemand(params)` | `GET /admin/insights/unmet-demand` | Pathway and domain tags that verified students chose but where no mentor with that tag has a free place, with the student count. Ignores `period`; it is always the current state |
 | `getFeedbackInsights(params)` | `GET /admin/insights/feedback` | The number of ratings, the average and the count for each rating from 5 to 1, from both students and mentors |
 | `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. See below |
+| `getActivity()` | `GET /admin/insights/activity` | Students who signed in on each of the last 30 days (each once a day), how many different students that is out of the active student accounts, and each of the last 12 weeks' sign-ups, verifications, requests and agreed sessions. Days are India time, weeks start on Monday, and it ignores the period (D-16) |
 | `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band. Text that a spreadsheet would run as a formula gets a leading `'` |
 
 `getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../utils/health.ts](../utils/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
+
+Every mock sign-in and sign-up saves a row in `sign_ins`, user and time only, as the backend does; a refused sign-in saves nothing. The seed adds 45 days of sign-ins for the active accounts, so the activity chart has a history in mock mode. Admins see only the counts (D-12, D-16).
 
 - **Mentors:** `LOW` if students' average is under 3.5, or the mentor answered under 50% of requests before they expired (with at least 2 answered or expired). `HIGH` if the average is 4.5 or more and, once there are 2 or more, at least 80% were answered. `NEW` with neither an average nor 2 answered-or-expired requests. Otherwise `STEADY`.
 - **Students:** `LOW` if they attended under 75% of at least 2 due sessions, or mentors' average for their sessions is under 3.5. `HIGH` if attendance is 90% or more, any mentors' average is 4.5 or more, and there were 3 or more due sessions or such an average. `NEW` with fewer than 2 due sessions and no average. Otherwise `STEADY`. A missed session doesn't say who missed it, so it counts against the student's attendance and is shown, but not banded, for the mentor.
@@ -411,7 +415,7 @@ The generated mentors leave out the Product management, Quantitative finance and
 
 ## Tests
 
-`npm test` runs [api.test.ts](../../tests/mocks/api.test.ts): 28 tests that call `mockApi` directly. Before each test, the clock and the database are reset.
+`npm test` runs [api.test.ts](../../tests/mocks/api.test.ts): 45 tests that call `mockApi` directly. Before each test, the clock and the database are reset.
 
 | Group | Covers |
 |---|---|
@@ -423,6 +427,7 @@ The generated mentors leave out the Product management, Quantitative finance and
 | Request rules | Pending limit (R1), question length (D-06), 30-day cooldown (D-03), capacity and another mentor's request (R3), expiry and accepting an expired request (D-02, R13), rating average hidden below 3 (D-07) |
 | Mentor career path | Saved and shown newest first; kept when left out; end before start and more than 8 steps refused; a new mentor starts with their current role |
 | Admin performance insights | Mentor and student bands on the seed, highlighted bands first, the period filter, admin-only, and no message, note, agenda or feedback text (D-12, R7) |
+| Sign-ins and activity (D-16) | Every sign-in and sign-up saved with who and when only, a refused one not saved, deleted at 90 days; each student counted once a day by the day in India; weekly counts from Monday; admin-only; the same counts in the CSV |
 
 To write a test, sign in with the `as(email)` helper (mock Google sign-in), move time with `clock.advanceDays(n)`, and check failures by `status` and `code`, as the `expectApiError` helper does.
 

@@ -9,6 +9,7 @@ import {
   REQUEST_STATUSES,
   STUDENT_LEVELS,
   TAG_TYPES,
+  type ActivityInsight,
   type AdminMentorshipView,
   type AdminUserRow,
   type AuditEntry,
@@ -210,7 +211,13 @@ function newUser(d: Db, claims: MockSignupClaims, name: string): UserRow {
   d.users.push(user);
   d.current_user_id = user.id;
   audit(d, user.id, 'USER', user.id, 'REGISTER', null, 'PENDING');
+  noteSignIn(d, user.id); // Signing up signs them in.
   return user;
+}
+
+/** Saves a sign-in for the activity chart: who and when, nothing else (D-16). */
+function noteSignIn(d: Db, userId: number): void {
+  d.sign_ins.push({ id: nextId(d, 'sign_ins'), user_id: userId, signed_in_at: clock.nowIso() });
 }
 
 // ---- Request eligibility (R1, R2, R3, R5, D-03) --------------------------------
@@ -418,6 +425,56 @@ function funnel(d: Db, period?: InsightsPeriod) {
     first_session: ms.filter((m) => agreed(m) >= 1).length,
     continued: ms.filter((m) => agreed(m) >= 2).length,
     outcomes,
+  };
+}
+
+// Activity over time (D-16): days and weeks start at midnight India time, which has no daylight saving.
+const SIGN_IN_DAYS = 30;
+const ACTIVITY_WEEKS = 12;
+const INDIA_OFFSET_MS = 5.5 * 3_600_000;
+
+/** The date in India at `iso`, as YYYY-MM-DD. */
+const indiaDay = (iso: string) => new Date(new Date(iso).getTime() + INDIA_OFFSET_MS).toISOString().slice(0, 10);
+const shiftDay = (day: string, days: number) => addDays(`${day}T00:00:00.000Z`, days).slice(0, 10);
+/** The Monday that starts the week `day` is in. */
+const mondayOf = (day: string) => shiftDay(day, -((new Date(`${day}T00:00:00.000Z`).getUTCDay() + 6) % 7));
+
+function activity(d: Db): ActivityInsight {
+  const today = indiaDay(clock.nowIso());
+  const days = Array.from({ length: SIGN_IN_DAYS }, (_, i) => shiftDay(today, i - SIGN_IN_DAYS + 1));
+  const students = new Set(d.users.filter((u) => u.role === 'STUDENT').map((u) => u.id));
+  const byDay = new Map<string, Set<number>>();
+  for (const s of d.sign_ins) {
+    const day = indiaDay(s.signed_in_at);
+    if (!students.has(s.user_id) || day < days[0]!) continue;
+    byDay.set(day, (byDay.get(day) ?? new Set()).add(s.user_id));
+  }
+  const weeks = Array.from({ length: ACTIVITY_WEEKS }, (_, i) => shiftDay(mondayOf(today), 7 * (i - ACTIVITY_WEEKS + 1)));
+  const perWeek = (moments: (string | null)[]) => {
+    const counts = new Map<string, number>();
+    for (const iso of moments) {
+      if (!iso) continue;
+      const week = mondayOf(indiaDay(iso));
+      counts.set(week, (counts.get(week) ?? 0) + 1);
+    }
+    return (week: string) => counts.get(week) ?? 0;
+  };
+  const people = d.users.filter((u) => u.role !== 'ADMIN');
+  const signUps = perWeek(people.map((u) => u.created_at));
+  const verified = perWeek(people.map((u) => u.verified_at));
+  const requests = perWeek(d.requests.map((r) => r.created_at));
+  const sessions = perWeek(d.sessions.map((s) => s.confirmed_at));
+  return {
+    student_sign_ins: days.map((day) => ({ date: day, count: byDay.get(day)?.size ?? 0 })),
+    students_signed_in: new Set([...byDay.values()].flatMap((ids) => [...ids])).size,
+    students_total: d.users.filter((u) => u.role === 'STUDENT' && u.account_status === 'ACTIVE').length,
+    weeks: weeks.map((week) => ({
+      week_start: week,
+      sign_ups: signUps(week),
+      verified: verified(week),
+      requests: requests(week),
+      sessions: sessions(week),
+    })),
   };
 }
 
@@ -657,6 +714,7 @@ export const mockApi: Api = {
       if (user.role !== role) notAllowed(`This account can no longer sign in as a ${user.role.toLowerCase()}.`);
       requireActiveAccount(user);
       user.avatar_url = identity.picture; // Refreshed on every sign-in, as the backend does.
+      noteSignIn(d, user.id);
       d.current_user_id = user.id;
       return { status: 'LOGGED_IN', user: meView(d, user) };
     }),
@@ -1608,6 +1666,8 @@ export const mockApi: Api = {
   getFeedbackInsights: (params) => handle((d) => adminOnly(d, () => feedbackInsight(d, params?.period))),
   getPerformance: (params) => handle((d) => adminOnly(d, () => performance(d, params?.period))),
 
+  getActivity: () => handle((d) => adminOnly(d, () => activity(d))),
+
   exportInsightsCsv: (params) =>
     handle((d) => {
       requireRole(d, 'ADMIN');
@@ -1616,6 +1676,8 @@ export const mockApi: Api = {
       const times = responseTimes(d, params?.period);
       const fb = feedbackInsight(d, params?.period);
       const perf = performance(d, params?.period);
+      const recent = activity(d);
+      const weekly = { 'sign-ups': 'sign_ups', verified: 'verified', requests: 'requests', 'agreed sessions': 'sessions' } as const;
       const lines: (string | number)[][] = [
         ['section', 'metric', 'value'],
         ['funnel', 'requests sent', f.requests],
@@ -1628,6 +1690,13 @@ export const mockApi: Api = {
         ['feedback', 'average rating', fb.average ?? ''],
         ['feedback', 'ratings', fb.count],
         ['activity', 'stale mentorships', load.stale_mentorships],
+        // Activity over time has fixed windows, whatever the period.
+        ['activity', 'students signed in, last 30 days', recent.students_signed_in],
+        ['activity', 'student accounts', recent.students_total],
+        ...recent.student_sign_ins.map((day) => ['students signing in', day.date, day.count]),
+        ...recent.weeks.flatMap((week) =>
+          Object.entries(weekly).map(([label, key]) => ['weekly activity', `week of ${week.week_start}: ${label}`, week[key]]),
+        ),
         // "1 of 2", because a spreadsheet would read 1/2 as a date.
         ...load.rows.map((r) => ['mentor load', r.mentor.name, `${r.places_used} of ${r.capacity}`]),
         ...unmetDemand(d).map((u) => ['unmet demand', u.tag.name, u.students]),

@@ -95,6 +95,7 @@ try {
     reports: db.reports.map(({ resolved_by, ...r }) => ({ ...r, resolved_by_id: resolved_by })),
     blocks: db.blocks.map((b) => ({ ...b })),
     audit_log: db.audit.map((a) => ({ ...a })),
+    sign_ins: db.sign_ins.map((s) => ({ ...s })),
     notifications: db.notifications
       .filter((n) => NOTIFICATION_TYPES.has(n.type))
       .map((n) => ({ ...n })),
