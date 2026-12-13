@@ -15,7 +15,10 @@ SETTING_ENTITY_ID = 0
 
 # Each rule's default and the decision behind it. A rule with no row in rule_settings uses its default,
 # so a new database needs no seeding. Keys match the frontend's Settings type.
-DEFAULT_RULES: Mapping[str, int] = MappingProxyType(
+#
+# A switch (a bool) is off by default and stored as 1 while it's on, with no row while it's off: stored
+# values run from RULE_VALUE_MIN to RULE_VALUE_MAX, so 0 can't be saved.
+DEFAULT_RULES: Mapping[str, int | bool] = MappingProxyType(
     {
         "pending_request_limit": 3,  # D-01, R1
         "request_expiry_days": 7,  # D-02
@@ -31,5 +34,7 @@ DEFAULT_RULES: Mapping[str, int] = MappingProxyType(
         "rating_min_count": 3,  # D-07, R8
         "inactivity_nudge_days": 30,  # D-08, R12
         "stale_flag_days": 60,  # D-08, R12
+        "auto_verify_students": False,  # D-17: a new student's filled-in profile skips the admin queue
     }
 )
+SWITCH_ON = 1

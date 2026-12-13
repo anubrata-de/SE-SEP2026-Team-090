@@ -23,6 +23,7 @@ from app.modules.accounts.constants import (
     UserAuditAction,
     VerificationStatus,
 )
+from app.modules.accounts import verification
 from app.modules.accounts.models import SignIn, User
 from app.modules.accounts.schemas import (
     AdminUserRow,
@@ -225,21 +226,7 @@ def _lock_for_review(db: Session, user_id: int, target: VerificationStatus) -> U
 def verify(db: Session, admin: User, user_id: int) -> None:
     """PENDING → VERIFIED. Notifies the user."""
     user = _lock_for_review(db, user_id, VerificationStatus.VERIFIED)
-    previous = user.verification_status
-    user.verification_status = VerificationStatus.VERIFIED
-    user.verified_at = utcnow()
-    user.verified_by_id = admin.id
-    _audit_user(db, admin.id, user, UserAuditAction.VERIFY, previous, user.verification_status)
-
-    is_student = user.role == Role.STUDENT
-    notifications.notify(
-        db,
-        user.id,
-        NotificationType.ACCOUNT_VERIFIED,
-        "Your account is verified",
-        "You can now send mentoring requests." if is_student else "Students can now find you and send requests.",
-        link="/mentors" if is_student else "/mentor",
-    )
+    verification.mark_verified(db, user, actor_id=admin.id)
     db.commit()
 
 

@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.modules.audit.models import AuditLog
 from app.modules.profiles.models import MentorProfile
 from app.modules.rules.constants import DEFAULT_RULES
+from app.modules.rules.models import RuleSetting
 from tests.helpers import FakeGoogle, expect_error, sign_in_admin, sign_up_mentor, sign_up_student
 
 SETTINGS = "/api/v1/admin/settings"
@@ -55,6 +56,24 @@ def test_new_values_apply_from_the_next_request(
         assert db.get(MentorProfile, me["id"]).capacity == 3
 
 
+def test_admins_switch_student_auto_verify_on_and_off(app: FastAPI, admin: TestClient) -> None:
+    assert admin.get(SETTINGS).json()["auto_verify_students"] is False
+
+    on = admin.put(SETTINGS, json={"auto_verify_students": True})
+    assert on.status_code == 200, on.text
+    assert on.json() == {**DEFAULT_RULES, "auto_verify_students": True}
+    assert admin.get(SETTINGS).json()["auto_verify_students"] is True
+
+    admin.put(SETTINGS, json={"auto_verify_students": True})  # No change, so no audit row.
+    assert admin.put(SETTINGS, json={"auto_verify_students": False}).json() == dict(DEFAULT_RULES)
+    assert _setting_audit(app) == [
+        (0, "SET auto_verify_students", "off", "on"),
+        (0, "SET auto_verify_students", "on", "off"),
+    ]
+    with app.state.session_factory() as db:  # Off is the default, kept as no row.
+        assert db.get(RuleSetting, "auto_verify_students") is None
+
+
 @pytest.mark.parametrize(
     ("body", "field"),
     [
@@ -68,6 +87,9 @@ def test_new_values_apply_from_the_next_request(
         ({"reminder_second_day": 7}, "reminder_first_day"),
         ({"inactivity_nudge_days": 60}, "inactivity_nudge_days"),
         ({"no_such_rule": 3}, "no_such_rule"),
+        ({"auto_verify_students": 1}, "auto_verify_students"),
+        ({"auto_verify_students": "true"}, "auto_verify_students"),
+        ({"max_capacity": True}, "max_capacity"),
     ],
     ids=[
         "below-1",
@@ -80,6 +102,9 @@ def test_new_values_apply_from_the_next_request(
         "second-reminder-at-expiry",
         "nudge-not-before-stale",
         "unknown-rule",
+        "switch-as-a-number",
+        "switch-as-text",
+        "number-as-a-switch",
     ],
 )
 def test_bad_values_are_refused_and_nothing_changes(app: FastAPI, admin: TestClient, body: dict, field: str) -> None:
