@@ -8,6 +8,7 @@ from app.middlewares.auth import AdminUser
 from app.modules.insights import service as insights
 from app.modules.insights.constants import InsightsPeriod
 from app.modules.insights.schemas import (
+    ActivityInsight,
     FeedbackInsight,
     FunnelInsight,
     MentorLoadInsight,
@@ -63,6 +64,14 @@ def get_performance(_: AdminUser, db: DbDep, period: InsightsPeriod = InsightsPe
     """Mentors banded on ratings and replies, and students with a mentorship banded on attendance and ratings: `HIGH`,
     `LOW` (needs support), `STEADY` or `NEW` (not enough data), in that order, with the counts and reasons behind each."""
     return insights.performance(db, period)
+
+
+@router.get("/activity")
+def get_activity(_: AdminUser, db: DbDep) -> ActivityInsight:
+    """Students who signed in on each of the last 30 days, each counted once a day, and how many different students
+    that was. Also sign-ups, verifications, requests and agreed sessions (D-13) in each of the last 12 weeks. Days and
+    weeks are India time; weeks start on Monday. Only counts of sign-ins are kept and shown (D-16)."""
+    return insights.activity(db)
 
 
 @router.get("/export", response_class=CsvResponse, dependencies=[DueJobs])

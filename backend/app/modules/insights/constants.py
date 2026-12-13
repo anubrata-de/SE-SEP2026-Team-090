@@ -2,6 +2,7 @@
 Insights have no tables of their own."""
 
 from collections.abc import Mapping
+from datetime import timedelta, timezone
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -59,3 +60,10 @@ EXPIRED_BUCKET = "No reply, expired"
 DEMAND_TAG_TYPES = frozenset({TagType.PATHWAY, TagType.DOMAIN})
 
 CSV_COLUMNS = ("section", "metric", "value")
+
+# Activity over time (D-16): students signing in on each of the last SIGN_IN_DAYS days, today included, and what
+# happened in each of the last ACTIVITY_WEEKS weeks, Monday to Sunday, this week included.
+SIGN_IN_DAYS = 30
+ACTIVITY_WEEKS = 12
+# Days and weeks start at midnight India time, where IITM's students and alumni are. India has no daylight saving.
+ACTIVITY_TIMEZONE = timezone(timedelta(hours=5, minutes=30), "IST")

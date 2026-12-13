@@ -1,5 +1,7 @@
 """What the insights page shows. Field names match frontend/src/types/models.ts. Counts and ratings only (D-12)."""
 
+import datetime as dt
+
 from app.common.schemas import Model
 from app.modules.accounts.schemas import PersonSummary
 from app.modules.discovery.constants import Availability
@@ -99,3 +101,31 @@ class PerformanceInsight(Model):
     students: list[StudentPerformanceRow]
     # Verified students left out because they have no mentorship yet.
     students_without_mentorship: int
+
+
+class DayCount(Model):
+    # A day in India time (D-16).
+    date: dt.date
+    count: int
+
+
+class ActivityWeek(Model):
+    # The Monday the week starts on, in India time.
+    week_start: dt.date
+    # Student and mentor accounts created, and verified, that week. Admins aren't counted.
+    sign_ups: int
+    verified: int
+    requests: int
+    # Agreed that week (D-13).
+    sessions: int
+
+
+class ActivityInsight(Model):
+    # Students who signed in on each of the last 30 days, oldest first, today last. Each student counts once a day.
+    student_sign_ins: list[DayCount]
+    # Different students who signed in at least once in those 30 days.
+    students_signed_in: int
+    # Student accounts that can sign in: active, whether verified or not.
+    students_total: int
+    # The last 12 weeks, oldest first, this week last.
+    weeks: list[ActivityWeek]
