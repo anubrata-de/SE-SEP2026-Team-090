@@ -23,7 +23,7 @@ from app.modules.accounts.constants import (
     UserAuditAction,
     VerificationStatus,
 )
-from app.modules.accounts.models import User
+from app.modules.accounts.models import SignIn, User
 from app.modules.accounts.schemas import (
     AdminUserRow,
     MentorApplicationIn,
@@ -72,8 +72,13 @@ def _audit_user(
 # ---- Sign-up and sign-in ---------------------------------------------------------------
 
 
+def _note_sign_in(db: Session, user: User) -> None:
+    """Saves the sign-in for the activity chart (D-16), at the user's last_login_at."""
+    db.add(SignIn(user_id=user.id, signed_in_at=user.last_login_at))
+
+
 def _save_new_account(db: Session, user: User, reason: str | None = None) -> User:
-    """Inserts the account with its REGISTER audit row, or 409 EMAIL_TAKEN if it already exists."""
+    """Inserts the account with its REGISTER audit row and its first sign-in, or 409 EMAIL_TAKEN if it already exists."""
     db.add(user)
     try:
         db.flush()  # Assigns the id the audit row needs. A second sign-up for the same Google account fails here.
@@ -81,6 +86,7 @@ def _save_new_account(db: Session, user: User, reason: str | None = None) -> Use
         db.rollback()
         raise conflict("EMAIL_TAKEN", "An account already exists for this Google account. Log in instead.") from exc
     _audit_user(db, user.id, user, UserAuditAction.REGISTER, to_status=user.verification_status, reason=reason)
+    _note_sign_in(db, user)  # Signing up signs them in.
     db.commit()
     return user
 
@@ -143,6 +149,7 @@ def create_admin(db: Session, identity: GoogleIdentity) -> User:
 def record_sign_in(db: Session, user: User, identity: GoogleIdentity) -> None:
     user.avatar_url = identity.picture  # Refreshed on every sign-in, since Google profile photos change.
     user.last_login_at = utcnow()
+    _note_sign_in(db, user)
     db.commit()
 
 
