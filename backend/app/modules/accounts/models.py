@@ -1,11 +1,11 @@
-"""The users table (REQUIREMENTS-ANALYSIS.md §2). Names, enums and limits come from constants.py."""
+"""The users and sign_ins tables (REQUIREMENTS-ANALYSIS.md §2). Names, enums and limits come from constants.py."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import String
+from sqlalchemy import Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.common.clock import utcnow
@@ -16,6 +16,7 @@ from app.modules.accounts.constants import (
     GOOGLE_SUB_MAX,
     NAME_MAX,
     REJECTION_REASON_MAX,
+    SIGN_INS_TABLE,
     USERS_TABLE,
     AccountStatus,
     Role,
@@ -67,3 +68,15 @@ class User(Base):
             and self.rejected_at is not None
             and self.profile_edited_at > self.rejected_at
         )
+
+
+class SignIn(Base):
+    """One sign-in, sign-up included: who and when, nothing else (D-16). Kept for SIGN_IN_KEEP_DAYS."""
+
+    __tablename__ = SIGN_INS_TABLE
+    # The activity chart reads the last few weeks; the daily job deletes the oldest.
+    __table_args__ = (Index(f"ix_{SIGN_INS_TABLE}_signed_in_at", "signed_in_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(fk(USERS_TABLE, ondelete="CASCADE"))
+    signed_in_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

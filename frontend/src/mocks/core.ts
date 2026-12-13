@@ -165,13 +165,20 @@ export function notify(
 
 // ---- Scheduled jobs, run before every call -----------------------------------
 
+/** Sign-ins are kept this long, then deleted (D-16). */
+export const SIGN_IN_KEEP_DAYS = 90;
+
 /**
- * The backend's periodic job (D-02, D-08), plus the read-time check that keeps
- * an expired request from ever showing as pending.
+ * The backend's periodic job (D-02, D-08, D-16), plus the read-time check that
+ * keeps an expired request from ever showing as pending.
  */
 export function sweep(d: Db): void {
   const now = clock.nowIso();
   const s = d.settings;
+  const keepFrom = addDays(now, -SIGN_IN_KEEP_DAYS);
+  if (d.sign_ins.some((r) => r.signed_in_at < keepFrom)) {
+    d.sign_ins = d.sign_ins.filter((r) => r.signed_in_at >= keepFrom);
+  }
   for (const r of d.requests) {
     if (r.status !== 'PENDING') continue;
     if (r.expires_at <= now) {

@@ -176,6 +176,13 @@ export interface AuditRow {
   created_at: string;
 }
 
+/** One sign-in, sign-up included: who and when, nothing else (D-16). Deleted after SIGN_IN_KEEP_DAYS. */
+export interface SignInRow {
+  id: number;
+  user_id: number;
+  signed_in_at: string;
+}
+
 export interface Db {
   version: number;
   seq: Partial<Record<Table, number>>;
@@ -193,11 +200,12 @@ export interface Db {
   blocks: BlockRow[];
   notifications: NotificationRow[];
   audit: AuditRow[];
+  sign_ins: SignInRow[];
   settings: Settings;
 }
 
 // Bump when the shape changes, so a copy saved by an older build is discarded.
-export const DB_VERSION = 6;
+export const DB_VERSION = 7;
 const STORAGE_KEY = 'mentor-connect.mock-db';
 
 function storage(): Storage | null {
@@ -249,7 +257,8 @@ export type Table =
   | 'feedback'
   | 'reports'
   | 'notifications'
-  | 'audit';
+  | 'audit'
+  | 'sign_ins';
 
 /** Next id for a table, like a database sequence. */
 export function nextId(db: Db, table: Table): number {

@@ -133,6 +133,7 @@ export const httpApi: Api = {
   getUnmetDemand: (params) => get('/admin/insights/unmet-demand', params),
   getFeedbackInsights: (params) => get('/admin/insights/feedback', params),
   getPerformance: (params) => get('/admin/insights/performance', params),
+  getActivity: () => get('/admin/insights/activity'),
   exportInsightsCsv: (params) => get('/admin/insights/export', params),
   getAuditLog: (params) => get('/admin/audit-log', params as Query),
 

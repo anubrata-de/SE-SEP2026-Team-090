@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
 import { mockApi } from '@/mocks';
-import type { PerformanceInsight } from '@/types';
+import type { ActivityInsight, PerformanceInsight } from '@/types';
 import { choose, heading, renderApp, signIn } from '../../setup/render';
 
 // Kept before any test replaces them, to build variations of the real answers.
@@ -349,5 +349,102 @@ describe("who's doing well, and who needs support", () => {
     expect(rowOf('Student Some').textContent).toContain('2 of 3');
     expect(rowOf('Student Some').textContent).toContain('75% · 3 of 4');
     expect(screen.getByText("1 verified student without a mentorship yet isn't listed.")).toBeTruthy();
+  });
+});
+
+describe('activity (D-16)', () => {
+  const dayAt = (i: number) => new Date(Date.UTC(2026, 10, 13 + i)).toISOString().slice(0, 10); // 13 Nov to 12 Dec
+  const ACTIVITY: ActivityInsight = {
+    // The busiest day is the 16th, Sat 28 Nov, with 7; the last two have 2 and 1.
+    student_sign_ins: Array.from({ length: 30 }, (_, i) => ({ date: dayAt(i), count: i === 15 ? 7 : i % 3 })),
+    students_signed_in: 12,
+    students_total: 40,
+    weeks: Array.from({ length: 12 }, (_, i) => ({
+      week_start: new Date(Date.UTC(2026, 8, 21 + 7 * i)).toISOString().slice(0, 10), // Mondays, 21 Sept to 7 Dec
+      sign_ups: i,
+      verified: 1,
+      requests: 2,
+      sessions: i === 11 ? 1 : 0,
+    })),
+  };
+
+  async function openActivity(activity: ActivityInsight = ACTIVITY) {
+    vi.spyOn(mockApi, 'getActivity').mockResolvedValue(activity);
+    const view = await open();
+    await screen.findByRole('group', { name: /^Students signing in each day/ });
+    return view;
+  }
+  const chart = (title: string) => screen.getByRole('group', { name: new RegExp(`^${title}`) });
+  const columns = (title: string) => within(chart(title)).getAllByTestId('column');
+  /** What a screen reader hears about the column in focus or under the pointer. */
+  const spoken = () => document.querySelector('[aria-live="polite"].sr-only:not(:empty)')?.textContent ?? '';
+  const sentence = (text: string) => screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === text);
+
+  it('says how many students signed in, and charts them day by day', async () => {
+    await openActivity();
+    expect(sentence('12 of 40 students signed in during the last 30 days (30%).')).toBeTruthy();
+    expect(columns('Students signing in each day')).toHaveLength(30);
+    const daily = within(chart('Students signing in each day').parentElement!);
+    expect(daily.getByText('7')).toBeTruthy(); // The busiest day is labelled.
+    expect(daily.getByText('5')).toBeTruthy(); // The axis goes 0, 5, 10.
+    expect(screen.getByText('13 Nov')).toBeTruthy();
+    expect(screen.getByText('12 Dec')).toBeTruthy();
+  });
+
+  it('shows a column\'s count in a tooltip while pointing at it', async () => {
+    const { user } = await openActivity();
+    await user.hover(columns('Students signing in each day')[15]!);
+    await waitFor(() => expect(document.querySelector('[data-radix-popper-content-wrapper]')?.textContent).toContain('7 students · Sat 28 Nov'));
+    expect(spoken()).toBe('7 students, Sat 28 Nov');
+    await user.unhover(chart('Students signing in each day'));
+    await waitFor(() => expect(spoken()).toBe(''));
+  });
+
+  it('reads the columns one by one with the arrow keys', async () => {
+    const { user } = await openActivity();
+    act(() => chart('Students signing in each day').focus());
+    expect(spoken()).toBe('2 students, Sat 12 Dec'); // Today first.
+    await user.keyboard('{ArrowLeft}');
+    expect(spoken()).toBe('1 student, Fri 11 Dec');
+    await user.keyboard('{Home}');
+    expect(spoken()).toBe('0 students, Fri 13 Nov');
+    await user.keyboard('{ArrowLeft}a');
+    expect(spoken()).toBe('0 students, Fri 13 Nov');
+    await user.keyboard('{End}{ArrowRight}');
+    expect(spoken()).toBe('2 students, Sat 12 Dec');
+    act(() => chart('Students signing in each day').blur());
+    expect(spoken()).toBe('');
+  });
+
+  it('totals each weekly count over the 12 weeks, and names the weeks', async () => {
+    const { user } = await openActivity();
+    const total = (title: string) => within(chart(title).parentElement!).getByText('in 12 weeks').parentElement!.textContent;
+    expect(total('Sign-ups')).toBe('66in 12 weeks');
+    expect(total('Verified')).toBe('12in 12 weeks');
+    expect(total('Requests sent')).toBe('24in 12 weeks');
+    expect(total('Agreed sessions')).toBe('1in 12 weeks');
+    const weeks = within(chart('Agreed sessions')).getAllByTestId('point');
+    expect(weeks).toHaveLength(12);
+    await user.hover(weeks[11]!);
+    await waitFor(() => expect(spoken()).toBe('1 session, This week so far'));
+    await user.hover(weeks[0]!);
+    await waitFor(() => expect(spoken()).toBe('0 sessions, Week of 21 Sept'));
+  });
+
+  it('gives no share when there are no student accounts, and copes with no days at all', async () => {
+    await openActivity({ ...ACTIVITY, students_signed_in: 0, students_total: 0, student_sign_ins: [] });
+    expect(sentence('0 of 0 students signed in during the last 30 days.')).toBeTruthy();
+    expect(within(chart('Students signing in each day')).queryAllByTestId('column')).toHaveLength(0);
+  });
+
+  it('shows every number as tables', async () => {
+    const { user } = await openActivity();
+    await user.click(screen.getByRole('button', { name: 'Show the numbers as tables' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Activity' });
+    const [weekly, daily] = within(dialog).getAllByRole('table');
+    expect(within(weekly!).getAllByRole('row')).toHaveLength(13);
+    expect(within(weekly!).getAllByRole('row')[12]!.textContent).toBe('7 Dec (so far)11121');
+    expect(within(daily!).getAllByRole('row')).toHaveLength(31);
+    expect(within(daily!).getAllByRole('row')[16]!.textContent).toBe('Sat 28 Nov7');
   });
 });

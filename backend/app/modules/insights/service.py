@@ -7,7 +7,8 @@ import csv
 import io
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import ColumnElement, case, func, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
@@ -15,7 +16,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from app.common.clock import utcnow
 from app.common.numbers import median_days, one_decimal
 from app.modules.accounts.constants import AccountStatus, Role, VerificationStatus
-from app.modules.accounts.models import User
+from app.modules.accounts.models import SignIn, User
 from app.modules.accounts.schemas import PersonSummary
 from app.modules.discovery import links
 from app.modules.discovery import service as discovery
@@ -23,15 +24,21 @@ from app.modules.discovery.constants import Availability
 from app.modules.discovery.schemas import RatingSummary
 from app.modules.insights.bands import mentor_band, student_band
 from app.modules.insights.constants import (
+    ACTIVITY_TIMEZONE,
+    ACTIVITY_WEEKS,
     BAND_ORDER,
     CSV_COLUMNS,
     DEMAND_TAG_TYPES,
     EXPIRED_BUCKET,
     PERIOD_DAYS,
     REPLY_BUCKETS,
+    SIGN_IN_DAYS,
     InsightsPeriod,
 )
 from app.modules.insights.schemas import (
+    ActivityInsight,
+    ActivityWeek,
+    DayCount,
     FeedbackInsight,
     FunnelInsight,
     MentorLoadInsight,
@@ -346,6 +353,68 @@ def performance(db: Session, period: InsightsPeriod) -> PerformanceInsight:
     )
 
 
+# ---- Activity over time (D-16) ---------------------------------------------------------------
+
+
+def _local_day(moment: datetime) -> date:
+    return moment.astimezone(ACTIVITY_TIMEZONE).date()
+
+
+def _start_of(day: date) -> datetime:
+    """Midnight India time at the start of `day`."""
+    return datetime.combine(day, time(), ACTIVITY_TIMEZONE)
+
+
+def _per_week(db: Session, column: InstrumentedAttribute[Any], since: date, *where: ColumnElement[bool]) -> Counter[date]:
+    """How many rows have `column` in each week from `since`, keyed by the week's Monday."""
+    counts: Counter[date] = Counter()
+    for moment in db.scalars(select(column).where(column >= _start_of(since), *where)):
+        day = _local_day(moment)
+        counts[day - timedelta(days=day.weekday())] += 1
+    return counts
+
+
+def activity(db: Session) -> ActivityInsight:
+    """Students signing in each day for the last 30 days, and sign-ups, verifications, requests and agreed sessions
+    each week for the last 12. Days and weeks are India time."""
+    today = _local_day(utcnow())
+    days = [today - timedelta(days=back) for back in range(SIGN_IN_DAYS - 1, -1, -1)]
+    sign_ins = db.execute(
+        select(SignIn.user_id, SignIn.signed_in_at)
+        .join(User, User.id == SignIn.user_id)
+        .where(User.role == Role.STUDENT, SignIn.signed_in_at >= _start_of(days[0]))
+    ).all()
+    students_by_day: defaultdict[date, set[int]] = defaultdict(set)
+    for user_id, moment in sign_ins:
+        students_by_day[_local_day(moment)].add(user_id)
+    students_total = db.scalar(
+        select(func.count()).where(User.role == Role.STUDENT, User.account_status == AccountStatus.ACTIVE)
+    )
+
+    this_week = today - timedelta(days=today.weekday())
+    weeks = [this_week - timedelta(weeks=back) for back in range(ACTIVITY_WEEKS - 1, -1, -1)]
+    not_admin = User.role != Role.ADMIN
+    sign_ups = _per_week(db, User.created_at, weeks[0], not_admin)
+    verified = _per_week(db, User.verified_at, weeks[0], not_admin)
+    requests = _per_week(db, MentoringRequest.created_at, weeks[0])
+    sessions = _per_week(db, MentoringSession.confirmed_at, weeks[0])
+    return ActivityInsight(
+        student_sign_ins=[DayCount(date=day, count=len(students_by_day[day])) for day in days],
+        students_signed_in=len({user_id for user_id, _ in sign_ins}),
+        students_total=students_total or 0,
+        weeks=[
+            ActivityWeek(
+                week_start=week,
+                sign_ups=sign_ups[week],
+                verified=verified[week],
+                requests=requests[week],
+                sessions=sessions[week],
+            )
+            for week in weeks
+        ],
+    )
+
+
 # ---- Export ------------------------------------------------------------------------------
 
 
@@ -358,7 +427,8 @@ def _cell(value: object) -> str:
 def export_csv(db: Session, period: InsightsPeriod) -> str:
     """All the insights as one CSV of section, metric and value."""
     requests, times, ratings = funnel(db, period), response_times(db, period), feedback(db, period)
-    load, results = mentor_load(db), performance(db, period)
+    load, results, recent = mentor_load(db), performance(db, period), activity(db)
+    weekly = {"sign-ups": "sign_ups", "verified": "verified", "requests": "requests", "agreed sessions": "sessions"}
     rows: list[tuple[str, str, object]] = [
         ("funnel", "requests sent", requests.requests),
         ("funnel", "accepted", requests.accepted),
@@ -370,6 +440,15 @@ def export_csv(db: Session, period: InsightsPeriod) -> str:
         ("feedback", "average rating", ratings.average),
         ("feedback", "ratings", ratings.count),
         ("activity", "stale mentorships", load.stale_mentorships),
+        # Activity over time has fixed windows, whatever the period.
+        ("activity", "students signed in, last 30 days", recent.students_signed_in),
+        ("activity", "student accounts", recent.students_total),
+        *(("students signing in", day.date.isoformat(), day.count) for day in recent.student_sign_ins),
+        *(
+            ("weekly activity", f"week of {week.week_start.isoformat()}: {label}", getattr(week, field))
+            for week in recent.weeks
+            for label, field in weekly.items()
+        ),
         # "1 of 2", because a spreadsheet would read 1/2 as a date.
         *(("mentor load", row.mentor.name, f"{row.places_used} of {row.capacity}") for row in load.rows),
         *(("unmet demand", row.tag.name, row.students) for row in unmet_demand(db)),

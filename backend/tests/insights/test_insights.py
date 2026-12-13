@@ -2,19 +2,20 @@
 
 import csv
 import io
-from datetime import timedelta
+from collections import Counter
+from datetime import date, datetime, timedelta
 
 import pytest
 
 from app.common.clock import clock, utcnow
 from app.modules.mentorships.models import Mentorship
 from app.modules.requests.models import MentoringRequest
-from tests.helpers import AVATAR, OTHER_STUDENT_EMAIL, THIRD_STUDENT_EMAIL, expect_error
+from tests.helpers import AVATAR, OTHER_STUDENT_EMAIL, STUDENT_EMAIL, THIRD_STUDENT_EMAIL, expect_error, sign_in
 from tests.world import QUESTION, World
 
 INSIGHTS = "/api/v1/admin/insights"
 WITH_A_PERIOD = ["funnel", "response-times", "feedback", "performance", "export"]
-ALL_INSIGHTS = [*WITH_A_PERIOD, "mentor-load", "unmet-demand"]
+ALL_INSIGHTS = [*WITH_A_PERIOD, "mentor-load", "unmet-demand", "activity"]
 
 
 def _read(world: World, insight: str, period: str | None = None):  # type: ignore[no-untyped-def]
@@ -293,6 +294,66 @@ def test_performance_in_a_period(world: World) -> None:
     assert (student_row["attendance"], student_row["rating"]["count"], student_row["feedback_given"]) == (0.0, 1, 0)
 
 
+# ---- Activity over time (D-16) ---------------------------------------------------------------
+
+INDIA = timedelta(hours=5, minutes=30)
+
+
+def _india_day(moment: datetime) -> date:
+    return (moment + INDIA).date()
+
+
+def test_activity_counts_each_student_once_a_day_in_india_time(world: World) -> None:
+    # From 20:00 UTC it's already the next day in India, which is the day a sign-in belongs to.
+    now = utcnow()
+    evening = now.replace(hour=20, minute=0, second=0, microsecond=0)
+    clock.advance(hours=((evening if evening > now else evening + timedelta(days=1)) - now).total_seconds() / 3600)
+    asha, _ = world.student()  # Signing up signs her in.
+    _, ravi_id = world.student(email=OTHER_STUDENT_EMAIL, name="Ravi Kumar", verify=False)
+    world.mentor("Meera Iyer")  # Mentors aren't counted.
+    assert sign_in(world.browser(), world.google, STUDENT_EMAIL).status_code == 200  # Asha again: still one student.
+    first_day = _india_day(utcnow())
+    assert first_day != utcnow().date()
+    clock.advance(days=1)
+    assert sign_in(world.browser(), world.google, STUDENT_EMAIL).status_code == 200
+
+    data = _read(world, "activity")
+    days = data["student_sign_ins"]
+    assert len(days) == 30
+    assert [day["date"] for day in days[-2:]] == [first_day.isoformat(), _india_day(utcnow()).isoformat()]
+    assert [day["count"] for day in days[-2:]] == [2, 1]
+    assert sum(day["count"] for day in days) == 3
+    assert (data["students_signed_in"], data["students_total"]) == (2, 2)
+
+    world.suspend(ravi_id)  # He can't sign in now, but his earlier sign-in still counts.
+    data = _read(world, "activity")
+    assert (data["students_signed_in"], data["students_total"]) == (2, 1)
+
+    clock.advance(days=30)
+    assert _read(world, "activity")["students_signed_in"] == 0
+
+
+def test_activity_counts_each_weeks_sign_ups_verifications_requests_and_agreed_sessions(world: World) -> None:
+    meera, meera_id = world.mentor("Meera Iyer")
+    asha, _ = world.student()
+    world.student(email=OTHER_STUDENT_EMAIL, name="Ravi Kumar", verify=False)
+    ongoing = world.mentorship(asha, meera, meera_id, mode="ONGOING")
+    world.held(asha, meera, ongoing)
+    world.proposed(asha, ongoing)  # Not agreed, so not counted.
+
+    weeks = _read(world, "activity")["weeks"]
+    assert len(weeks) == 12
+    today = _india_day(utcnow())
+    assert weeks[-1]["week_start"] == (today - timedelta(days=today.weekday())).isoformat()
+    assert {date.fromisoformat(week["week_start"]).weekday() for week in weeks} == {0}  # Mondays
+    fields = ("sign_ups", "verified", "requests", "sessions")
+    # The admin's account isn't counted, and Ravi isn't verified.
+    assert {key: sum(week[key] for week in weeks) for key in fields} == dict(zip(fields, (3, 2, 1, 1), strict=True))
+
+    clock.advance(days=12 * 7)
+    assert all(week[key] == 0 for week in _read(world, "activity")["weeks"] for key in fields)
+
+
 # ---- Export ------------------------------------------------------------------------------
 
 
@@ -309,7 +370,18 @@ def test_the_export_has_every_insight(world: World) -> None:
     response = world.admin.get(f"{INSIGHTS}/export", params={"period": "30d"})
     assert response.headers["content-type"] == "text/csv; charset=utf-8"
     assert response.headers["content-disposition"] == 'attachment; filename="mentor-connect-insights-30d.csv"'
-    assert list(csv.reader(io.StringIO(response.text))) == [
+    rows = list(csv.reader(io.StringIO(response.text)))
+    # Activity over time: 30 days, then 12 weeks of four numbers. Checked by their totals, since helpers move the clock.
+    days = [row for row in rows if row[0] == "students signing in"]
+    weeks = [row for row in rows if row[0] == "weekly activity"]
+    assert len(days) == 30 and sum(int(row[2]) for row in days) == 1  # Asha signed up, which signs her in.
+    assert len(weeks) == 12 * 4
+    totals = Counter({row[1].partition(": ")[2]: 0 for row in weeks})
+    for row in weeks:
+        totals[row[1].partition(": ")[2]] += int(row[2])
+    assert totals == {"sign-ups": 3, "verified": 3, "requests": 2, "agreed sessions": 1}
+    assert weeks[0][1].startswith("week of ") and weeks[-1][1].endswith(": agreed sessions")
+    assert [row for row in rows if row not in days and row not in weeks] == [
         ["section", "metric", "value"],
         ["funnel", "requests sent", "2"],
         ["funnel", "accepted", "1"],
@@ -329,6 +401,8 @@ def test_the_export_has_every_insight(world: World) -> None:
         ["feedback", "average rating", "4.0"],
         ["feedback", "ratings", "1"],
         ["activity", "stale mentorships", "0"],
+        ["activity", "students signed in, last 30 days", "1"],
+        ["activity", "student accounts", "1"],
         ["mentor load", "Meera Iyer", "1 of 1"],  # Not 1/1, which a spreadsheet would read as a date.
         ["mentor load", f"'{formula}", "0 of 2"],  # The quote makes a spreadsheet show it as text.
         ["unmet demand", "Research", "1"],

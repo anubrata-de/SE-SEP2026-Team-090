@@ -8,6 +8,11 @@ from enum import StrEnum
 # ---- Tables ------------------------------------------------------------------------------
 
 USERS_TABLE = "users"
+# One row per sign-in, for the admin's activity chart (D-16). Only who and when: no IP address or device.
+SIGN_INS_TABLE = "sign_ins"
+
+# Sign-ins older than this are deleted (D-16). The activity chart needs the last 30 days.
+SIGN_IN_KEEP_DAYS = 90
 
 
 # ---- Enums (stored as VARCHAR with a CHECK listing these values) ---------------------------

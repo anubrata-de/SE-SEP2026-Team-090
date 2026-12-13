@@ -88,6 +88,7 @@ For `GET /mentorships/{id}`, the admin response contains only `mentorship_status
 | Block | One user blocking another | blocker, blocked, created_at | Two users |
 | Notification | In-app alert | type, payload, read_at | User |
 | AuditLog | Every status change | actor (user or SYSTEM), entity, entity_id, from_status, to_status, reason, created_at | Any entity |
+| SignIn | One sign-in, kept for 90 days (D-16) | user, signed_in_at | User |
 | Setting | Admin-editable rule values | key, value | — |
 
 **Design choices**
@@ -283,3 +284,4 @@ Every decision gets a row here. Code that implements a decision references its I
 | D-13 | 2026-11-04 | A session needs both participants to agree; once it's agreed, both are notified and admins see it as a count | Avoids sessions booked by one side only, and gives admins an activity signal without seeing content | Sessions booked by one participant | Team-agreed (4 Nov) |
 | D-14 | 2026-11-04 | The frontend is React 18 + TypeScript (strict), with Vite, React Router, TanStack Query and Tailwind CSS | Typed statuses catch mismatches with this design at build time, and Vite provides the `VITE_USE_MOCKS` switch for M2 | Vue 3 | Team-agreed (4 Nov) |
 | D-15 | 2026-12-11 | Verified mentors can search mentors, to pick one to refer a student to. They see the same cards students see, never themselves, and never another mentor's full page or suggestions. Mentors who aren't verified can't search | A referral (US-05) needs a way to pick a mentor, and the cards hold nothing a student can't already see. Unverified mentors have no requests to refer, and stay out of the mentoring flow (D-11) | A referral-only endpoint listing a few mentors for one pending request; no picker, only a name in the decline note | Proposed |
+| D-16 | 2026-12-12 | Every sign-in is saved as who and when, nothing else, and deleted after 90 days. Admins see counts only: how many students signed in on each of the last 30 days, and each week's sign-ups, verifications, requests and agreed sessions for the last 12 weeks. Days are India time | Admins need to see whether students use the platform (US-11), and `last_login_at` keeps only the latest sign-in, so it can't show a trend. Counts, never names, follow D-12, and 90 days is enough for a term's trend without keeping a long history of when people sign in | Only `last_login_at`; keeping sign-ins for good; listing who signed in | Proposed |

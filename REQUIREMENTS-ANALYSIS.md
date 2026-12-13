@@ -206,6 +206,11 @@ erDiagram
         string reason
         datetime created_at
     }
+    SIGN_IN {
+        int id PK
+        int user_id FK
+        datetime signed_in_at "deleted after 90 days"
+    }
     SETTING {
         string key PK
         string value
@@ -228,6 +233,7 @@ erDiagram
     USER ||--o{ BLOCK : blocks
     USER ||--o{ NOTIFICATION : receives
     USER |o--o{ AUDIT_LOG : "acts in"
+    USER ||--o{ SIGN_IN : "signs in"
 ```
 
 **Notes:** verification fields live on USER because admins verify students and mentors alike (D-11). Reports carry no message content (D-12), so reports and messages aren't linked. BLOCK has been added to PRODUCT.md §2.
@@ -363,6 +369,7 @@ Both profile types persist `is_hidden` (default false). Admin hide/unhide action
 | GET | /admin/insights/unmet-demand | Admin | Pathways students ask about that no mentor covers | US-11 |
 | GET | /admin/insights/feedback | Admin | Rating distribution and averages | Course note |
 | GET | /admin/insights/performance | Admin | Mentors and students banded high, steady, needs support or not enough data, from ratings, replies and attendance; counts only | New; mentor UI review; D-07, D-12 |
+| GET | /admin/insights/activity | Admin | Students signing in on each of the last 30 days, and each week's sign-ups, verifications, requests and agreed sessions for 12 weeks; counts only, whatever the period | US-11; D-12, D-16 |
 | GET | /admin/insights/export | Admin | Download insights as CSV | US-11 |
 | GET | /admin/audit-log | Admin | Read-only audit history, filtered by record and date | R11 |
 

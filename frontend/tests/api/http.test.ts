@@ -102,6 +102,7 @@ describe('every call goes to the backend route in the API contract', () => {
     ['getUnmetDemand', [{ period: 'all' }], 'GET', '/admin/insights/unmet-demand?period=all'],
     ['getFeedbackInsights', [{ period: 'all' }], 'GET', '/admin/insights/feedback?period=all'],
     ['getPerformance', [{ period: 'all' }], 'GET', '/admin/insights/performance?period=all'],
+    ['getActivity', [], 'GET', '/admin/insights/activity'],
     ['exportInsightsCsv', [{ period: 'all' }], 'GET', '/admin/insights/export?period=all'],
     ['getAuditLog', [{ page: 3 }], 'GET', '/admin/audit-log?page=3'],
     ['listNotifications', [], 'GET', '/me/notifications'],

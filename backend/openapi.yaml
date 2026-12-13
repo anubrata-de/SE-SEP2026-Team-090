@@ -3436,6 +3436,37 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/admin/insights/activity:
+    get:
+      tags:
+      - admin
+      summary: Get Activity
+      description: |-
+        Students who signed in on each of the last 30 days, each counted once a day, and how many different students
+        that was. Also sign-ups, verifications, requests and agreed sessions (D-13) in each of the last 12 weeks. Days and
+        weeks are India time; weeks start on Monday. Only counts of sign-ins are kept and shown (D-16).
+      operationId: get_activity_api_v1_admin_insights_activity_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityInsight'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/admin/insights/export:
     get:
       tags:
@@ -3554,6 +3585,57 @@ components:
       - SUSPENDED
       - DEACTIVATED
       title: AccountStatus
+    ActivityInsight:
+      properties:
+        student_sign_ins:
+          items:
+            $ref: '#/components/schemas/DayCount'
+          type: array
+          title: Student Sign Ins
+        students_signed_in:
+          type: integer
+          title: Students Signed In
+        students_total:
+          type: integer
+          title: Students Total
+        weeks:
+          items:
+            $ref: '#/components/schemas/ActivityWeek'
+          type: array
+          title: Weeks
+      type: object
+      required:
+      - student_sign_ins
+      - students_signed_in
+      - students_total
+      - weeks
+      title: ActivityInsight
+    ActivityWeek:
+      properties:
+        week_start:
+          type: string
+          format: date
+          title: Week Start
+        sign_ups:
+          type: integer
+          title: Sign Ups
+        verified:
+          type: integer
+          title: Verified
+        requests:
+          type: integer
+          title: Requests
+        sessions:
+          type: integer
+          title: Sessions
+      type: object
+      required:
+      - week_start
+      - sign_ups
+      - verified
+      - requests
+      - sessions
+      title: ActivityWeek
     AdminAction:
       type: string
       enum:
@@ -3810,6 +3892,20 @@ components:
       - type
       - name
       title: CreateTagIn
+    DayCount:
+      properties:
+        date:
+          type: string
+          format: date
+          title: Date
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - date
+      - count
+      title: DayCount
     DeclineReason:
       type: string
       enum:
