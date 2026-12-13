@@ -60,7 +60,7 @@ A new account joins the verification queue once its profile has at least one pat
 - `DB_VERSION` in [db.ts](db.ts) is `7` (last raised for the sign-ins behind the activity chart). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
 - **Reset demo data**, in the page footer in mock mode, calls `resetDb()`. It clears the saved copy, rebuilds the seed, empties the query cache and opens the log-in page. From the browser console, `localStorage.removeItem('mentor-connect.mock-db')` followed by a reload does the same.
 - If local storage isn't available (a private window, or the quota is full), the mock runs in memory and starts fresh on every reload.
-- Each tab loads its own copy when it opens and saves the whole database after every call, so two open tabs overwrite each other's changes. Use one tab.
+- Each tab saves the whole database after every call, and the other open tabs take up that copy, so open tabs share one database and one login, as tabs share the backend's session cookie. Two calls made at the same moment in two tabs can still overwrite each other's changes.
 - There is no Google in mock mode. [google.ts](google.ts) builds a credential from an email and a name and treats it as a verified Google account whose Workspace domain is the email's domain. Sign-up tokens are plain JSON with an expiry, not signed.
 
 ### Ids and time
