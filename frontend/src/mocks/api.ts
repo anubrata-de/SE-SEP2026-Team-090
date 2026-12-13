@@ -34,7 +34,7 @@ import { HEALTH } from '@/utils/health';
 import { addDays, clock, daysBetween } from '@/mocks/clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
 import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
-import { MOCK_ADMIN_EMAILS } from '@/mocks/seed';
+import { DEFAULT_SETTINGS, MOCK_ADMIN_EMAILS } from '@/mocks/seed';
 import {
   audit,
   availability,
@@ -90,6 +90,27 @@ function periodStart(period: InsightsPeriod | undefined): string {
   if (period === '30d') return addDays(clock.nowIso(), -30);
   if (period === 'term') return addDays(clock.nowIso(), -120);
   return '';
+}
+
+const AUTO_VERIFY_REASON = 'Verified automatically: a new student filled in their profile (D-17)';
+
+/** PENDING → VERIFIED, audited and notified. `actorId` null is the system (D-17). */
+function markVerified(d: Db, user: UserRow, actorId: number | null, reason: string | null = null): void {
+  user.verification_status = 'VERIFIED';
+  user.verified_at = clock.nowIso();
+  audit(d, actorId, 'USER', user.id, 'VERIFY', 'PENDING', 'VERIFIED', reason);
+  const student = user.role === 'STUDENT';
+  notify(d, user.id, 'ACCOUNT_VERIFIED', 'Your account is verified', student ? 'You can now send mentoring requests.' : 'Students can now find you and send requests.', student ? '/mentors' : '/mentor');
+}
+
+/**
+ * D-17: while the switch is on, a student whose profile is filled in for the first time is verified at
+ * once. Students already in the queue, and anyone an admin rejected, still wait for an admin.
+ */
+function verifyNewStudent(d: Db, user: UserRow): void {
+  if (d.settings.auto_verify_students && user.verification_status === 'PENDING' && !user.rejected_at) {
+    markVerified(d, user, null, AUTO_VERIFY_REASON);
+  }
 }
 
 function markProfileEdited(user: UserRow): void {
@@ -378,10 +399,21 @@ function reportView(d: Db, r: Db['reports'][number]): Report {
   };
 }
 
+/** A switch is a boolean in the defaults (D-17); every other setting is a number. */
+function isSwitch(key: keyof Settings): boolean {
+  return typeof DEFAULT_SETTINGS[key] === 'boolean';
+}
+
+function shownSetting(value: Settings[keyof Settings]): string {
+  return typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value);
+}
+
 function validateSettings(next: Settings): void {
-  const entries = Object.entries(next) as [keyof Settings, number][];
+  const entries = Object.entries(next) as [keyof Settings, unknown][];
   for (const [key, value] of entries) {
-    if (!Number.isInteger(value) || value < 1 || value > 1000) {
+    if (isSwitch(key)) {
+      if (typeof value !== 'boolean') invalid('A switch is either on or off.', { [key]: 'type' });
+    } else if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > 1000) {
       invalid('Every setting must be a whole number of at least 1.', { [key]: 'range' });
     }
   }
@@ -839,10 +871,7 @@ export const mockApi: Api = {
       const admin = requireRole(d, 'ADMIN');
       const user = userById(d, userId);
       if (user.verification_status !== 'PENDING') conflict('INVALID_TRANSITION', `${user.name} is not waiting for verification.`);
-      user.verification_status = 'VERIFIED';
-      user.verified_at = clock.nowIso();
-      audit(d, admin.id, 'USER', user.id, 'VERIFY', 'PENDING', 'VERIFIED');
-      notify(d, user.id, 'ACCOUNT_VERIFIED', 'Your account is verified', user.role === 'STUDENT' ? 'You can now send mentoring requests.' : 'Students can now find you and send requests.', user.role === 'STUDENT' ? '/mentors' : '/mentor');
+      markVerified(d, user, admin.id);
     }),
 
   rejectUser: (userId, reason) =>
@@ -865,6 +894,7 @@ export const mockApi: Api = {
     handle((d) => {
       const user = requireRole(d, 'STUDENT');
       const p = d.student_profiles.find((x) => x.user_id === user.id) ?? notFound('Your profile');
+      const wasFilledIn = profileComplete(d, user);
       if (!STUDENT_LEVELS.includes(input.level)) invalid('Choose your level.', { level: 'required' });
       p.level = input.level;
       p.expected_graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
@@ -873,6 +903,7 @@ export const mockApi: Api = {
       saveLinks(p, input as unknown as Record<string, unknown>);
       p.tag_ids = validateTagIds(d, input.tag_ids);
       markProfileEdited(user);
+      if (!wasFilledIn && profileComplete(d, user)) verifyNewStudent(d, user);
       return studentProfileView(d, user.id);
     }),
 
@@ -1653,7 +1684,7 @@ export const mockApi: Api = {
       const next = { ...d.settings, ...input };
       validateSettings(next);
       for (const key of Object.keys(input) as (keyof Settings)[]) {
-        if (d.settings[key] !== next[key]) audit(d, admin.id, 'SETTING', 0, `SET ${key}`, String(d.settings[key]), String(next[key]));
+        if (d.settings[key] !== next[key]) audit(d, admin.id, 'SETTING', 0, `SET ${key}`, shownSetting(d.settings[key]), shownSetting(next[key]));
       }
       d.settings = next;
       return d.settings;

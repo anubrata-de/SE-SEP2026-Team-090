@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { Save, Send } from 'lucide-react';
 import { api } from '@/api';
@@ -22,7 +22,7 @@ import { LEVEL_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { useTitle } from '@/hooks/useTitle';
 import { needsProfile } from '@/routes/guards';
-import { STUDENT_LEVELS, type StudentLevel, type StudentProfile, type Tag } from '@/types';
+import { STUDENT_LEVELS, type Me, type StudentLevel, type StudentProfile, type Tag } from '@/types';
 
 const YEARS = Array.from({ length: 6 }, (_, i) => String(new Date().getFullYear() - 1 + i));
 
@@ -36,8 +36,11 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
   const [tagErrors, setTagErrors] = useState<{ pathway?: string; domain?: string }>({});
   const me = useMe();
   const navigate = useNavigate();
-  // A new account's first full save sends it for verification (D-11).
+  const client = useQueryClient();
+  // A new account's first full save sends it for verification (D-11), or verifies it at once while an
+  // admin has automatic verification on (D-17). useAction has fetched `me` again by the time this runs.
   const sending = needsProfile(me);
+  const verifiedNow = () => client.getQueryData<Me | null>(['me'])?.verification_status === 'VERIFIED';
   useEffect(() => {
     setLevel(profile.level);
     setGraduation(profile.expected_graduation);
@@ -49,9 +52,12 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
   const save = useAction(
     (_sending: boolean) => api.updateStudentProfile({ level, expected_graduation: graduation, summary, career, ...links, tag_ids: tagIds }),
     {
-      success: (_, sent) => (sent ? 'Profile sent for verification' : 'Profile saved'),
+      success: (_, sent) => {
+        if (!sent) return 'Profile saved';
+        return verifiedNow() ? 'Profile saved and your account is verified' : 'Profile sent for verification';
+      },
       onSuccess: (_, sent) => {
-        if (sent) navigate('/pending');
+        if (sent) navigate(verifiedNow() ? '/student' : '/pending');
       },
     },
   );

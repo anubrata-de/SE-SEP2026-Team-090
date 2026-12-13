@@ -130,6 +130,14 @@ describe("a new student's first full save", () => {
     await waitFor(() => expect(currentPath()).toBe('/pending'));
     expect(karan().verification_status).toBe('PENDING');
   });
+
+  it('verifies the account at once while automatic verification is on (D-17)', async () => {
+    getDb().settings.auto_verify_students = true;
+    await fillIn();
+    expect(await screen.findByText('Profile saved and your account is verified')).toBeTruthy();
+    await waitFor(() => expect(currentPath()).toBe('/student'));
+    expect(karan().verification_status).toBe('VERIFIED');
+  });
 });
 
 describe('verification banner on the profile', () => {

@@ -56,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rating_min_count: 3, // D-07
   inactivity_nudge_days: 30, // D-08
   stale_flag_days: 60, // D-08
+  auto_verify_students: false, // D-17
 };
 
 const FIRST_NAMES = [

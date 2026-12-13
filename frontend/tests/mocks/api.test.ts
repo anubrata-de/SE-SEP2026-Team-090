@@ -353,6 +353,67 @@ describe('verification retry (D-11)', () => {
   });
 });
 
+describe('automatic verification of new students (D-17)', () => {
+  const NEW_STUDENT = '24f1009998@ds.study.iitm.ac.in';
+  const FORM = { level: 'DIPLOMA', expected_graduation: '2027', summary: '' } as const;
+  const tagOf = (type: string) => getDb().tags.find((t) => t.type === type && t.active)!.id;
+  const fillIn = () => api.updateStudentProfile({ ...FORM, tag_ids: [tagOf('PATHWAY'), tagOf('DOMAIN')] });
+  const verifications = () => getDb().audit.filter((a) => a.action === 'VERIFY');
+  async function switchTo(on: boolean) {
+    await as(ADMIN);
+    await api.updateSettings({ auto_verify_students: on });
+  }
+
+  it('is off by default, and each switch is audited as on or off', async () => {
+    await as(ADMIN);
+    expect((await api.getSettings()).auto_verify_students).toBe(false);
+    await switchTo(true);
+    await switchTo(false);
+    const rows = getDb().audit.filter((a) => a.action === 'SET auto_verify_students');
+    expect(rows.map((a) => [a.from_status, a.to_status])).toEqual([
+      ['off', 'on'],
+      ['on', 'off'],
+    ]);
+  });
+
+  it('verifies a new student, as the system, once their profile is filled in', async () => {
+    await switchTo(true);
+    const signup = await startSignup({ email: NEW_STUDENT, name: 'Asha Rao' });
+    const me = await api.register({ google_signup_token: signup.signup_token, ...FORM });
+    await api.updateStudentProfile({ ...FORM, tag_ids: [tagOf('PATHWAY')] });
+    expect((await api.getMe()).verification_status).toBe('PENDING'); // a pathway alone isn't filled in
+
+    await fillIn();
+    expect((await api.getMe()).verification_status).toBe('VERIFIED');
+    expect(verifications().at(-1)).toMatchObject({ actor_id: null, entity_id: me.id, reason: expect.stringContaining('D-17') });
+    expect((await api.listNotifications())[0]).toMatchObject({ type: 'ACCOUNT_VERIFIED', link: '/mentors' });
+  });
+
+  it('leaves new students to an admin while it is off', async () => {
+    const signup = await startSignup({ email: NEW_STUDENT, name: 'Asha Rao' });
+    await api.register({ google_signup_token: signup.signup_token, ...FORM });
+    await fillIn();
+    expect((await api.getMe()).verification_status).toBe('PENDING');
+  });
+
+  it('leaves students already in the queue, and rejected ones, to an admin', async () => {
+    await switchTo(true);
+    const before = verifications().length;
+
+    await as(demoEmail('pending')); // Neha, filled in and queued before the switch went on
+    const neha = await api.getStudentProfile();
+    await api.updateStudentProfile({ ...FORM, tag_ids: [...neha.pathways, ...neha.domains].map((t) => t.id) });
+    expect((await api.getMe()).verification_status).toBe('PENDING');
+
+    await asName('Diya Reddy'); // rejected: emptied, resubmitted and filled in again
+    await api.updateStudentProfile({ ...FORM, tag_ids: [] });
+    await api.resubmitVerification();
+    await fillIn();
+    expect((await api.getMe()).verification_status).toBe('PENDING');
+    expect(verifications()).toHaveLength(before);
+  });
+});
+
 describe('admin privacy (R9, D-12)', () => {
   it('returns only mentorship_status and agreed_session_count', async () => {
     const m1 = getDb().mentorships.find((m) => m.student_id === idOf(AARAV) && m.mentor_id === idOf(MEERA))!.id;
