@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, isApiError, type GoogleSignInResult } from '@/api';
+import { cacheChangesSeen } from '@/cachingClient/query';
 import type { Me } from '@/types';
 
 interface AuthValue {
@@ -52,6 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.logout();
     } finally {
       setUser(null);
+      // The caller navigates next: let the guards see there's no user first, or they bounce it.
+      await cacheChangesSeen();
     }
   }, [setUser]);
 
