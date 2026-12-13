@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
 import { mockApi as api } from '@/mocks/api';
 import { clock } from '@/mocks/clock';
-import { getDb, resetDb } from '@/mocks/core';
+import { SIGN_IN_KEEP_DAYS, getDb, resetDb } from '@/mocks/core';
 import { mockGoogleCredential, type MockGoogleAccount } from '@/mocks/google';
 import { DEMO_ACCOUNTS } from '@/mocks/seed';
 
@@ -554,6 +554,125 @@ describe('admin performance insights', () => {
     }
     for (const f of db.feedback) if (f.comment) expect(json).not.toContain(f.comment);
     expect(json).not.toContain('@');
+  });
+});
+
+describe('sign-ins and activity (D-16)', () => {
+  const NEW_STUDENT = { email: '24f1009999@ds.study.iitm.ac.in', name: 'Asha Rao' };
+  const signUp = async () => {
+    const signup = await startSignup(NEW_STUDENT);
+    return api.register({ google_signup_token: signup.signup_token, level: 'DIPLOMA', expected_graduation: '2027' });
+  };
+  const signInsOf = (id: number) => getDb().sign_ins.filter((s) => s.user_id === id);
+
+  beforeEach(() => {
+    // 01:30 on Saturday 12 December in India, while it's still the 11th in UTC.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-11T20:00:00Z'));
+    resetDb();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('saves who signed in and when, on every sign-in and sign-up, but not a refused one', async () => {
+    const aarav = idOf(AARAV);
+    const before = signInsOf(aarav).length;
+    await as(AARAV);
+    expect(signInsOf(aarav)).toHaveLength(before + 1);
+    const saved = signInsOf(aarav).at(-1)!;
+    expect(Object.keys(saved).sort()).toEqual(['id', 'signed_in_at', 'user_id']);
+    expect(saved.signed_in_at).toBe(clock.nowIso());
+
+    expect(signInsOf((await signUp()).id)).toHaveLength(1);
+
+    const yash = getDb().users.find((u) => u.name === 'Yash Mishra')!;
+    await expectApiError(google({ email: yash.email }), 403, 'ACCOUNT_SUSPENDED');
+    expect(signInsOf(yash.id)).toHaveLength(0);
+  });
+
+  it('seeds sign-ins only for accounts that can sign in, never before the account existed', () => {
+    const db = getDb();
+    expect(db.sign_ins.length).toBeGreaterThan(0);
+    for (const s of db.sign_ins) {
+      const user = db.users.find((u) => u.id === s.user_id)!;
+      expect(user.account_status).toBe('ACTIVE');
+      expect(s.signed_in_at >= user.created_at).toBe(true);
+      expect(s.signed_in_at <= clock.nowIso()).toBe(true);
+    }
+  });
+
+  it('deletes sign-ins once they are 90 days old', async () => {
+    const aarav = idOf(AARAV);
+    getDb().sign_ins = [
+      { id: 1, user_id: aarav, signed_in_at: inDays(-SIGN_IN_KEEP_DAYS - 0.01) },
+      { id: 2, user_id: aarav, signed_in_at: inDays(-SIGN_IN_KEEP_DAYS + 1) },
+    ];
+    await as(ADMIN); // The sweep runs before every call.
+    expect(signInsOf(aarav).map((s) => s.id)).toEqual([2]);
+  });
+
+  it('counts each student once a day, by the day in India', async () => {
+    getDb().sign_ins = [];
+    await as(AARAV);
+    vi.setSystemTime(new Date('2026-12-12T06:30:00Z')); // Noon in India, the same day.
+    await as(AARAV);
+    await as(demoEmail('pending')); // Students waiting for verification count too.
+    await as(MEERA); // Mentors and admins don't.
+    await as(ADMIN);
+
+    const activity = await api.getActivity();
+    expect(activity.student_sign_ins).toHaveLength(30);
+    expect(activity.student_sign_ins[0]!.date).toBe('2026-11-13');
+    expect(activity.student_sign_ins.slice(-2)).toEqual([
+      { date: '2026-12-11', count: 0 },
+      { date: '2026-12-12', count: 2 },
+    ]);
+    expect(activity.students_signed_in).toBe(2);
+    const students = getDb().users.filter((u) => u.role === 'STUDENT');
+    expect(activity.students_total).toBe(students.filter((u) => u.account_status === 'ACTIVE').length);
+    expect(activity.students_total).toBeLessThan(students.length); // Suspended students can't sign in.
+  });
+
+  it("counts each week's sign-ups, verifications, requests and agreed sessions, weeks starting on Monday", async () => {
+    await as(ADMIN);
+    const before = await api.getActivity();
+    expect(before.weeks).toHaveLength(12);
+    expect(before.weeks[0]!.week_start).toBe('2026-09-21');
+    expect(before.weeks.at(-1)!.week_start).toBe('2026-12-07');
+
+    const asha = await signUp();
+    const { mentorshipId, imranEmail } = await freshOneOff(); // One request.
+    await as(AARAV);
+    const proposed = await api.proposeSession(mentorshipId, { scheduled_at: inDays(2), duration_min: 30, agenda: 'Call' });
+    await as(imranEmail);
+    await api.confirmSession(proposed.id);
+    await as(ADMIN);
+    await api.verifyUser(idOf(demoEmail('pending')));
+    expect(asha.verification_status).toBe('PENDING'); // Not verified, but signed up.
+
+    const week = before.weeks.at(-1)!;
+    expect((await api.getActivity()).weeks.at(-1)).toEqual({
+      ...week,
+      sign_ups: week.sign_ups + 1,
+      verified: week.verified + 1,
+      requests: week.requests + 1,
+      sessions: week.sessions + 1,
+    });
+  });
+
+  it('is admin-only, and the CSV export carries the same counts', async () => {
+    await as(AARAV);
+    await expectApiError(api.getActivity(), 403, 'FORBIDDEN');
+    await as(ADMIN);
+    const activity = await api.getActivity();
+    const lines = (await api.exportInsightsCsv()).split('\n');
+    expect(lines).toContain(`activity,"students signed in, last 30 days",${activity.students_signed_in}`);
+    expect(lines).toContain(`activity,student accounts,${activity.students_total}`);
+    expect(lines).toContain(`students signing in,2026-12-12,${activity.student_sign_ins.at(-1)!.count}`);
+    expect(lines).toContain(`weekly activity,week of 2026-12-07: agreed sessions,${activity.weeks.at(-1)!.sessions}`);
+    expect(lines.filter((line) => line.startsWith('students signing in,'))).toHaveLength(30);
+    expect(lines.filter((line) => line.startsWith('weekly activity,'))).toHaveLength(48);
   });
 });
 

@@ -28,6 +28,7 @@ import type {
   Notification,
   Paginated,
   PerformanceInsight,
+  ActivityInsight,
   ProposeSessionInput,
   RatingSummary,
   Report,
@@ -182,6 +183,8 @@ export interface Api {
   getUnmetDemand(params?: { period?: InsightsPeriod }): Promise<UnmetDemandRow[]>;
   getFeedbackInsights(params?: { period?: InsightsPeriod }): Promise<FeedbackInsight>;
   getPerformance(params?: { period?: InsightsPeriod }): Promise<PerformanceInsight>;
+  /** Fixed windows, whatever the period: the last 30 days and the last 12 weeks (D-16). */
+  getActivity(): Promise<ActivityInsight>;
   exportInsightsCsv(params?: { period?: InsightsPeriod }): Promise<string>;
   getAuditLog(params?: AuditSearchParams): Promise<Paginated<AuditEntry>>;
 
