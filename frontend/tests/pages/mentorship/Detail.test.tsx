@@ -43,6 +43,28 @@ describe('the mentorship page', () => {
     expect(screen.getByRole('link', { name: /Back to dashboard/ }).getAttribute('href')).toBe('/mentor');
   });
 
+  it("lets the mentor open their mentee's profile from the name, without contact details", async () => {
+    const { user } = await asMeera();
+    const name = within(screen.getByRole('heading', { level: 1 })).getByRole('button', { name: 'Aarav Sen' });
+    expect(name.getAttribute('title')).toBe('About Aarav');
+    await user.click(name);
+    const dialog = await screen.findByRole('dialog', { name: 'Aarav Sen' });
+    expect(within(dialog).getByText(/graduating/)).toBeTruthy();
+    expect(within(dialog).getByText(/Contact details are never shown/)).toBeTruthy();
+    expect(dialog.textContent).not.toContain(seedUser('Aarav Sen').email);
+  });
+
+  it('keeps the profile open to the mentor once the mentorship is closed', async () => {
+    const { user } = await open('Rahul Khan', 'Meera Iyer', 'mentor');
+    await user.click(screen.getByRole('button', { name: 'Rahul Khan' }));
+    expect(await screen.findByRole('dialog', { name: 'Rahul Khan' })).toBeTruthy();
+  });
+
+  it('keeps the name plain text for the student', async () => {
+    await open();
+    expect(within(screen.getByRole('heading', { level: 1 })).queryByRole('button')).toBeNull();
+  });
+
   it('flags a mentorship that has gone quiet', async () => {
     meeraAndAarav().last_activity_at = new Date(Date.now() - 90 * DAY).toISOString();
     await open();
