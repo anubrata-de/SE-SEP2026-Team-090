@@ -239,9 +239,12 @@ Admins only. `period` is `30d`, `term` (the last 120 days) or `all` (the default
 | `GET /admin/insights/unmet-demand` | Pathway and domain tags verified students chose where no mentor with that tag has a free place. Ignores `period` |
 | `GET /admin/insights/feedback` | The number of ratings, the average, and the count for each rating from 5 to 1 |
 | `GET /admin/insights/performance` | Mentors and students banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts and plain-language reasons. The thresholds match `frontend/src/utils/health.ts`, so the page's legend stays true |
+| `GET /admin/insights/activity` | Students who signed in on each of the last 30 days (each once a day), how many different students that is out of the active student accounts, and each of the last 12 weeks' sign-ups, verifications, requests and agreed sessions. Days are India time and weeks start on Monday. Ignores `period` (D-16) |
 | `GET /admin/insights/export` | All of the above as one CSV (`section,metric,value`), as `text/csv` |
 
 Tests: the bands at the edges of each threshold, that the thresholds match the frontend's, the period filter, admin-only access, and no content text in any response.
+
+The activity counts come from the `sign_ins` table: one row, user and time, for every sign-in and sign-up, written next to `last_login_at`. A refused sign-in writes nothing. The scheduled job deletes rows older than 90 days (D-16).
 
 The CSV differs from the mock's first version in two ways, and the mock now does the same: places used are written `1 of 2`, because a spreadsheet reads `1/2` as a date, and a name that a spreadsheet would run as a formula gets a leading `'`.
 
