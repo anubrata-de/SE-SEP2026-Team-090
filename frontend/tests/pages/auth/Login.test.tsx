@@ -35,8 +35,25 @@ describe('logging in', () => {
 
   it('sends an unverified account to the waiting page', async () => {
     const { user } = await open();
-    await user.click(screen.getByRole('button', { name: 'Pending student' }));
+    const dialog = await chooser(user);
+    await user.click(within(within(dialog).getByRole('list', { name: 'Demo accounts' })).getByText('Neha Bose'));
     await waitFor(() => expect(currentPath()).toBe('/pending'));
+  });
+
+  it('labels the demo accounts by role, never by a status an admin can change', async () => {
+    const { user } = await open();
+    const shortcuts = screen.getByText('Demo: continue as').parentElement!;
+    expect(within(shortcuts).getAllByRole('button').map((b) => b.textContent)).toEqual(['Student', 'Mentor', 'Admin']);
+    const list = within(within(await chooser(user)).getByRole('list', { name: 'Demo accounts' }));
+    // Each entry's first line: the name, then the role.
+    expect(list.getAllByRole('button').map((b) => b.querySelector('.font-medium')!.textContent)).toEqual([
+      'Aarav Sen · Student',
+      'Meera Iyer · Mentor',
+      'Program Admin · Admin',
+      'Neha Bose · Student',
+      'Tarun Bhat · Mentor',
+    ]);
+    expect(screen.queryByText(/Pending|Rejected/)).toBeNull();
   });
 
   it('returns to the page the visitor first asked for', async () => {

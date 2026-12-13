@@ -94,8 +94,49 @@ describe('the account card', () => {
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
     expect(await screen.findByText('Your account is deactivated')).toBeTruthy();
-    await waitFor(() => expect(currentPath()).toBe('/login'));
+    await waitFor(() => expect(currentPath()).toBe('/')); // the sign-in page
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
     expect(seedUser('Aarav Sen').account_status).toBe('DEACTIVATED');
+  });
+});
+
+describe("a new student's first full save", () => {
+  const karan = () => seedUser('Karan Malhotra'); // signed up, no pathway or domain yet
+
+  async function fillIn() {
+    const { user } = await renderApp('/student/profile', { email: karan().email });
+    await heading('Your profile');
+    await user.click(await screen.findByRole('button', { name: 'Job' }));
+    await user.click(screen.getByRole('button', { name: 'Data science' }));
+    await user.click(screen.getByRole('button', { name: /Save and send for verification/ }));
+  }
+
+  it('needs a pathway and a domain before it is sent', async () => {
+    const { user } = await renderApp('/student/profile', { email: karan().email });
+    await heading('Your profile');
+    await user.click(await screen.findByRole('button', { name: /Save and send for verification/ }));
+    expect(screen.getByText("Choose at least one decision you're facing.")).toBeTruthy();
+    expect(screen.getByText('Choose at least one interest.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Job' }));
+    await user.click(screen.getByRole('button', { name: /Save and send for verification/ }));
+    expect(screen.queryByText("Choose at least one decision you're facing.")).toBeNull();
+    expect(screen.getByText('Choose at least one interest.')).toBeTruthy();
+    expect(profileOf('Karan Malhotra').tag_ids).toEqual([]);
+  });
+
+  it('sends the profile for verification (D-11)', async () => {
+    await fillIn();
+    expect(await screen.findByText('Profile sent for verification')).toBeTruthy();
+    await waitFor(() => expect(currentPath()).toBe('/pending'));
+    expect(karan().verification_status).toBe('PENDING');
+  });
+
+  it('verifies the account at once while automatic verification is on (D-17)', async () => {
+    getDb().settings.auto_verify_students = true;
+    await fillIn();
+    expect(await screen.findByText('Profile saved and your account is verified')).toBeTruthy();
+    await waitFor(() => expect(currentPath()).toBe('/student'));
+    expect(karan().verification_status).toBe('VERIFIED');
   });
 });
 

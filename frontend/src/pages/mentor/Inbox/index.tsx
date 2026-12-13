@@ -13,7 +13,7 @@ import { SessionSummary } from '@/components/SessionSummary';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CapacityPanel } from '@/pages/mentor/components/CapacityPanel';
 import { DeclineDialog } from '@/pages/mentor/Inbox/components/DeclineDialog';
-import { StudentDialog } from '@/pages/mentor/Inbox/components/StudentDialog';
+import { StudentDialog } from '@/components/StudentDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

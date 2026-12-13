@@ -362,7 +362,7 @@ Both profile types persist `is_hidden` (default false). Admin hide/unhide action
 | POST | /admin/mentorships/{id}/suspend, /reinstate, /end | Admin | Mentorship actions for an open report | |
 | POST | /admin/profiles/{id}/hide, /unhide | Admin | Hide a profile from search | Course note |
 | GET, POST, PATCH | /admin/tags | Admin | Manage the tag lists | |
-| GET, PUT | /admin/settings | Admin | Read or change rule values | D-09 |
+| GET, PUT | /admin/settings | Admin | Read or change rule values, and switch automatic verification of new students on or off | D-09, D-17 |
 | GET | /admin/insights/funnel | Admin | Requests sent → accepted → first agreed session → continued, for a date range | US-09, US-11; D-13 |
 | GET | /admin/insights/mentor-load | Admin | Active mentorships per mentor against capacity | US-11 |
 | GET | /admin/insights/response-times | Admin | Time from request to decision | US-11 |

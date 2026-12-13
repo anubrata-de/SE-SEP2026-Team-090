@@ -55,6 +55,20 @@ describe('rule settings (R14, D-09)', () => {
     expect(screen.getByText('No unsaved changes')).toBeTruthy();
   });
 
+  it('switches automatic verification of new students on (D-17)', async () => {
+    const { user } = await open();
+    const toggle = screen.getByRole('switch', { name: /Verify new students automatically/ });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText(/every mentor still need you/)).toBeTruthy();
+
+    await user.click(toggle);
+    expect(screen.getByText('1 unsaved change')).toBeTruthy();
+    await user.click(save());
+    expect(await screen.findByText('Saved 1 setting')).toBeTruthy();
+    expect(getDb().settings.auto_verify_students).toBe(true);
+    expect(screen.getByRole('switch', { name: /Verify new students automatically/ }).getAttribute('aria-checked')).toBe('true');
+  });
+
   it('shows why a value was refused', async () => {
     const { user } = await open();
     await user.clear(field(/Default mentor capacity/));

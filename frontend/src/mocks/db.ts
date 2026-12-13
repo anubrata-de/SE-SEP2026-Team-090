@@ -205,7 +205,7 @@ export interface Db {
 }
 
 // Bump when the shape changes, so a copy saved by an older build is discarded.
-export const DB_VERSION = 7;
+export const DB_VERSION = 8;
 const STORAGE_KEY = 'mentor-connect.mock-db';
 
 function storage(): Storage | null {

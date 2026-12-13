@@ -3159,8 +3159,9 @@ paths:
       - admin
       summary: Update Settings
       description: |-
-        Any subset of the rules. Every value is a whole number from 1 to 1000, and rules that depend on
-        each other must stay in order. Each changed value writes an audit row (SET <key>).
+        Any subset of the rules. Every value is a whole number from 1 to 1000, except
+        `auto_verify_students`, which is true or false (D-17). Rules that depend on each other must stay in
+        order. Each changed value writes an audit row (SET <key>).
       operationId: update_settings_api_v1_admin_settings_put
       requestBody:
         content:
@@ -5342,6 +5343,9 @@ components:
         stale_flag_days:
           type: integer
           title: Stale Flag Days
+        auto_verify_students:
+          type: boolean
+          title: Auto Verify Students
       additionalProperties: false
       type: object
       required:
@@ -5359,6 +5363,7 @@ components:
       - rating_min_count
       - inactivity_nudge_days
       - stale_flag_days
+      - auto_verify_students
       title: Rules
       description: The current value of every rule. Field names match the frontend's Settings type.
     RulesUpdateIn:
@@ -5433,6 +5438,11 @@ components:
           - type: integer
           - type: 'null'
           title: Stale Flag Days
+        auto_verify_students:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Auto Verify Students
       additionalProperties: false
       type: object
       title: RulesUpdateIn

@@ -30,8 +30,8 @@ export function LoginPage() {
     void google.signIn(chooserCredential({ email: account.email, name: account.name })).finally(() => setDemoKey(null));
   };
 
+  // One button per role. The other demo people are in the account chooser behind "Sign in with Google".
   const primary = DEMO_ACCOUNTS.filter((a) => a.key in ICONS);
-  const extra = DEMO_ACCOUNTS.filter((a) => !(a.key in ICONS));
 
   return (
     <AuthLayout>
@@ -64,24 +64,10 @@ export function LoginPage() {
                         {account.label}
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>{account.note}</TooltipContent>
+                    <TooltipContent>{account.name}</TooltipContent>
                   </Tooltip>
                 );
               })}
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {extra.map((account) => (
-                <Button
-                  key={account.key}
-                  variant="link"
-                  size="sm"
-                  disabled={google.busy}
-                  onClick={() => demo(account)}
-                  title={account.note}
-                >
-                  {account.label}
-                </Button>
-              ))}
             </div>
             <p className="text-sm text-muted-foreground">Each one signs in as that account's Google identity.</p>
           </div>

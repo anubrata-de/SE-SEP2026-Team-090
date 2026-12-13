@@ -477,6 +477,12 @@ describe('admin settings', () => {
   it('takes whole numbers of at least 1', async () => {
     await expectApiError(api.updateSettings({ pending_request_limit: 0 }), 400, 'VALIDATION', 'pending_request_limit');
     await expectApiError(api.updateSettings({ max_capacity: 2.5 }), 400, 'VALIDATION', 'max_capacity');
+    await expectApiError(api.updateSettings({ max_capacity: true as never }), 400, 'VALIDATION', 'max_capacity');
+  });
+
+  it('takes a switch only as on or off (D-17)', async () => {
+    await expectApiError(api.updateSettings({ auto_verify_students: 1 as never }), 400, 'VALIDATION', 'auto_verify_students');
+    expect(getDb().settings.auto_verify_students).toBe(false);
   });
 
   it('keeps related settings in order', async () => {

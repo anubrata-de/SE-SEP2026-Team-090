@@ -52,7 +52,7 @@ The mock uses no cookies. The logged-in user is `current_user_id` inside the sav
 
 Each handler checks the caller's role (403 `FORBIDDEN`). Pending and rejected users can log in. The UI keeps them on the pending, profile and notification pages; in the mock, sending and accepting requests are the calls that check verification (403 `NOT_VERIFIED`).
 
-A new account joins the verification queue once its profile has at least one pathway and one domain. `profile_complete` on the user says whether it has (always true for admins), and the UI sends a new student or mentor to their profile until then.
+A new account joins the verification queue once its profile has at least one pathway and one domain. While `auto_verify_students` is on, a student whose profile is filled in for the first time skips the queue: they're verified at once, with a system audit entry and the usual notification. Students already in the queue, rejected students and mentors still wait for an admin (D-17). `profile_complete` on the user says whether it has (always true for admins), and the UI sends a new student or mentor to their profile until then.
 
 ### Saved data
 
@@ -103,8 +103,9 @@ Admins change these with `updateSettings` (R14, D-09). Handlers read the current
 | `rating_min_count` | 3 | D-07 | Ratings needed before a mentor's average is shown |
 | `inactivity_nudge_days` | 30 | D-08 | Quiet days before both participants are nudged |
 | `stale_flag_days` | 60 | D-08 | Quiet days before a mentorship is flagged as stale |
+| `auto_verify_students` | `false` | D-17 | A switch: while it's on, a new student is verified once their profile is filled in |
 
-A save is refused (400) unless every value is a whole number from 1 to 1000, the minimum question length is below the maximum, the default capacity is at most the maximum, the first reminder comes before the second and both come before expiry, and the nudge comes before the stale flag. Each changed value gets its own audit entry (`SET <key>`). New values apply from the next call and don't rewrite existing data: a mentor whose capacity is above a lowered `max_capacity` keeps it until they change it.
+A save is refused (400) unless every number is a whole number from 1 to 1000, the switch is `true` or `false`, the minimum question length is below the maximum, the default capacity is at most the maximum, the first reminder comes before the second and both come before expiry, and the nudge comes before the stale flag. Each changed value gets its own audit entry (`SET <key>`), with the switch shown as `on` or `off`. New values apply from the next call and don't rewrite existing data: a mentor whose capacity is above a lowered `max_capacity` keeps it until they change it.
 
 ## Errors
 
@@ -342,7 +343,7 @@ Every mock sign-in and sign-up saves a row in `sign_ins`, user and time only, as
 | `FEEDBACK_OPEN` | Both | A session is marked completed |
 | `MENTORSHIP_CHANGED` | The other participant; both when an admin suspends, reinstates or ends the mentorship itself | A participant pauses, resumes, completes or ends it; a participant is suspended or deactivates; an admin acts on it |
 | `NEW_MESSAGE` | The other participant | A message is posted, with an 80-character preview |
-| `ACCOUNT_VERIFIED` | The user | An admin verifies the account |
+| `ACCOUNT_VERIFIED` | The user | An admin verifies the account, or a new student is verified automatically (D-17) |
 | `ACCOUNT_REJECTED` | The user | An admin rejects the account, with the reason |
 | `INACTIVITY_NUDGE` | Both | A mentorship has been quiet for 30 days |
 

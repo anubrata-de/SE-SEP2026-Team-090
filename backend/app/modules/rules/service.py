@@ -14,7 +14,7 @@ from app.errors import ApiError
 from app.modules.accounts.models import User
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
-from app.modules.rules.constants import DEFAULT_RULES, RULES_LOCK_KEY, SET_ACTION, SETTING_ENTITY_ID
+from app.modules.rules.constants import DEFAULT_RULES, RULES_LOCK_KEY, SET_ACTION, SETTING_ENTITY_ID, SWITCH_ON
 from app.modules.rules.models import RuleSetting
 
 
@@ -37,6 +37,7 @@ class Rules(BaseModel):
     rating_min_count: int
     inactivity_nudge_days: int
     stale_flag_days: int
+    auto_verify_students: bool
 
 
 def get_rules(db: Session) -> Rules:
@@ -60,7 +61,14 @@ def check_consistent(rules: Rules) -> None:
         raise _refuse("inactivity_nudge_days", "The nudge must come before a mentorship is flagged as stale.")
 
 
-def update_rules(db: Session, admin: User, changes: dict[str, int]) -> Rules:
+def _shown(value: int | bool) -> str:
+    """A rule's value as the audit log shows it: a switch is "on" or "off"."""
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    return str(value)
+
+
+def update_rules(db: Session, admin: User, changes: dict[str, int | bool]) -> Rules:
     """Saves the changed rules. Each changed value gets its own audit row: SET <key>, old → new."""
     advisory_lock(db, RULES_LOCK_KEY)
     current = get_rules(db)
@@ -72,10 +80,15 @@ def update_rules(db: Session, admin: User, changes: dict[str, int]) -> Rules:
         if value == old:
             continue
         row = db.get(RuleSetting, key)
-        if row is None:
-            db.add(RuleSetting(key=key, value=value, updated_by_id=admin.id))
+        stored = SWITCH_ON if value is True else int(value)
+        if value is False:
+            # A switch is off by default and has no row while off (rules/constants.py). It changed, so it
+            # was on, and its row is there.
+            db.delete(row)
+        elif row is None:
+            db.add(RuleSetting(key=key, value=stored, updated_by_id=admin.id))
         else:
-            row.value = value
+            row.value = stored
             row.updated_by_id = admin.id
         audit.record(
             db,
@@ -83,8 +96,8 @@ def update_rules(db: Session, admin: User, changes: dict[str, int]) -> Rules:
             entity=AuditEntity.SETTING,
             entity_id=SETTING_ENTITY_ID,
             action=f"{SET_ACTION} {key}",
-            from_status=str(old),
-            to_status=str(value),
+            from_status=_shown(old),
+            to_status=_shown(value),
         )
     db.commit()
     return updated

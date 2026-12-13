@@ -397,7 +397,7 @@ export interface AuditSearchParams {
   page_size?: number;
 }
 
-/** Admin-editable rule values (R14, D-09). */
+/** Admin-editable rule values (R14, D-09), and one on/off switch (D-17). */
 export interface Settings {
   pending_request_limit: number;
   request_expiry_days: number;
@@ -413,6 +413,8 @@ export interface Settings {
   rating_min_count: number;
   inactivity_nudge_days: number;
   stale_flag_days: number;
+  /** D-17: a new student whose profile is filled in is verified without waiting for an admin. */
+  auto_verify_students: boolean;
 }
 
 export interface FunnelInsight {
