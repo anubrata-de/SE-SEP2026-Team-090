@@ -11,15 +11,19 @@ Project maintainer: [Samyabrata Roy](https://github.com/samyaroy).
 - [Samyabrata Roy](https://github.com/samyaroy) — Maintainer
 - [Sayantan Dey](https://github.com/22f3002449)
 
-Project repository: [SE-SEP2026-Team-090](https://github.com/anubrata-de/SE-SEP2026-Team-090). See [License.md](License.md) for attribution and the copyright notice.
+Project repository: [SE-SEP2026-Team-090](https://github.com/anubratade2109/SE-SEP2026-Team-090). See [License.md](../License.md) for attribution and the copyright notice.
 
 ## Getting started
 
-- Read [README.md](README.md) and [PRODUCT.md](PRODUCT.md) for the project overview, proposed requirements, and decision log.
+- Read [README.md](../README.md) and [PRODUCT.md](../PRODUCT.md) for the project overview, proposed requirements, and decision log.
 - Check existing issues and pull requests before starting work to avoid duplication.
 - Discuss substantial changes in an issue or pull request before implementation. Distinguish proposed decisions from team-agreed and client-confirmed requirements, as described in PRODUCT.md.
 
-For frontend prerequisites, installation, development commands, and demo accounts, follow [frontend/README.md](frontend/README.md). Run `npm test` and `npm run build` from the `frontend` directory when changing frontend code. Document setup and validation commands alongside any new components you add.
+For frontend prerequisites, installation, development commands, and demo accounts, follow [frontend/README.md](../frontend/README.md). Run `npm test` and `npm run build` from the `frontend` directory when changing frontend code.
+
+For the backend (FastAPI and PostgreSQL), follow [backend/README.md](../backend/README.md). Run `pytest` from the `backend` directory when changing backend code. When you change the API or the models, regenerate `openapi.yaml` with `python -m app.openapi_doc` and `app/db/schema.sql` with `python -m app.db.schema`; the tests fail if either is out of date. [start-local.sh](../start-local.sh) starts the backend and the frontend together.
+
+Document setup and validation commands alongside any new components you add.
 
 ## Making changes
 
@@ -48,7 +52,7 @@ Keep pull requests small enough to review, respond constructively to feedback, a
 
 For bugs, include reproduction steps, expected and actual behavior, and relevant environment details. Remove credentials and personal information from logs or screenshots. For feature requests, describe the user need and how the proposal relates to the product requirements.
 
-Do not include sensitive vulnerability details in public issues. SECURITY.md currently contains a template; contact a project maintainer privately to establish a reporting channel until a project-specific process is documented.
+Do not include sensitive vulnerability details in public issues. [SECURITY.md](../SECURITY.md) currently contains a template; contact a project maintainer privately to establish a reporting channel until a project-specific process is documented.
 
 ## Working together
 
