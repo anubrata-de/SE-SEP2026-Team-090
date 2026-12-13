@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, notifyManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage, isApiError } from '@/api';
 
@@ -47,6 +47,9 @@ export function useAction<TVars = void, TData = unknown>(
     onSuccess: async (data, vars) => {
       await client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
       await client.invalidateQueries({ queryKey: ['me'] });
+      // The cache holds the new data now, but components hear of it a tick later. Wait for that, so a
+      // page that onSuccess navigates to renders with the new user and its guards don't send it back.
+      await new Promise<void>((resolve) => notifyManager.schedule(resolve));
       const message = typeof options.success === 'function' ? options.success(data, vars) : options.success;
       if (message) toast.success(message);
       options.onSuccess?.(data, vars);
