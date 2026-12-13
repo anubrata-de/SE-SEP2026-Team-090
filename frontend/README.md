@@ -87,7 +87,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 | `/notifications` | Notifications | Any logged-in user |
 | `/admin`, `/admin/verification`, `/admin/users`, `/admin/reports`, `/admin/tags`, `/admin/settings`, `/admin/audit-log` | Insights, verification queue, users, safety reports, tags, rule settings, audit log | Admin |
 
-Unverified students and mentors can only reach the pending, profile and notification pages. A new account goes to its profile first: once that has at least one pathway and one domain, saving it sends the account to the admin's verification queue and opens `/pending`. Each role's pages load on demand.
+Unverified students and mentors can only reach the pending, profile and notification pages. A new account goes to its profile first: once that has at least one pathway and one domain, saving it sends the account to the admin's verification queue and opens `/pending`. While an admin has **Verify new students automatically** on in Settings, that save verifies a new student at once and opens their dashboard instead (D-17). Each role's pages load on demand.
 
 ## How data flows
 

@@ -77,7 +77,7 @@ python -m app.db.schema --check   # fail if it's stale; tests/test_schema.py che
 ```
 
 - **Audit log (R11).** Every status change writes one `audit_log` row in the same transaction as the change. A trigger refuses `UPDATE` and `DELETE` on `audit_log`, so nobody can rewrite history, including admins.
-- **Rule settings (R14).** Every number in PRODUCT.md §4 is a row in `rule_settings`. A rule with no row uses its default from `app/modules/rules/constants.py`, so a new database needs no seeding.
+- **Rule settings (R14).** Every number in PRODUCT.md §4 is a row in `rule_settings`. A rule with no row uses its default from `app/modules/rules/constants.py`, so a new database needs no seeding. `auto_verify_students` (D-17) is a switch, off by default: it's stored as 1 while it's on and has no row while it's off, so the table and its 1 to 1000 check stay as they are.
 - **Row locks.** A check that must not race, such as a status change or a limit, first locks the row with `SELECT ... FOR UPDATE` (`app/common/locks.py`). A second request then waits for the first one and sees its result. The same file gives the order to take locks in, so that two changes can't deadlock.
 
 ## Mock data
@@ -121,7 +121,7 @@ python -m app.seed --reset   # empties the database and starts the demo again
    - mentors: `POST /auth/mentor-applications`
 
    The token lasts 10 minutes. No account exists until the form is submitted.
-5. New students and mentors start `PENDING` until an admin verifies them (D-11).
+5. New students and mentors start `PENDING` until an admin verifies them (D-11). While an admin has `auto_verify_students` on, a new student is verified as soon as their profile has a pathway and a domain; students already in the queue, rejected students and mentors still wait for an admin (D-17).
 
 | Role | Email structure (default) | Example |
 |---|---|---|
@@ -190,7 +190,7 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/admin/mentorships/{id}/end` | Admin | SUSPENDED → ENDED, with a reason of 5 to 300 that both participants see. Notifies both |
 | GET, POST | `/api/v1/admin/tags` | Admin | Every tag, inactive ones included; or create one (name 2 to 40, unique in its type ignoring case: 409 `TAG_EXISTS`) |
 | PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
-| GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order |
+| GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order, except `auto_verify_students`, which is `true` or `false` (D-17) |
 | GET | `/api/v1/admin/insights/funnel` | Admin | Of the requests sent in the period: how many were accepted, led to a first agreed session and to a second, and how many are in each status |
 | GET | `/api/v1/admin/insights/mentor-load` | Admin | Each mentor students can find, with places used, capacity and availability, fullest first; and the number of open mentorships with no activity for `stale_flag_days`. Always the current state |
 | GET | `/api/v1/admin/insights/response-times` | Admin | Median days to accept or decline, the replies grouped by how long they took, and the requests that expired with no reply |
