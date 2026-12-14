@@ -303,3 +303,24 @@ The app refuses to start in production unless all of these hold:
 - `SESSION_HTTPS_ONLY=true`
 - `DEV_FAKE_GOOGLE=false`
 - `CORS_ORIGINS` lists only the real frontend origin
+
+
+## Bounded Playwright API load probe
+
+The backend has pytest/TestClient functional tests; the optional Playwright probe sends real HTTP requests to a running backend using Playwright's `APIRequestContext`. It measures throughput and p50/p95/p99 latency for the public liveness endpoint. It does not exercise authenticated business flows or replace a production load-testing tool.
+
+Install the optional dependency and start the backend using the setup above:
+
+```bash
+cd backend
+pip install -r requirements-load.txt
+python -m app
+```
+
+In another terminal, from `backend/`:
+
+```bash
+python scripts/playwright_load.py --base-url http://127.0.0.1:8000 --requests 100 --concurrency 10
+```
+
+The probe is deliberately bounded (at most 5,000 requests and 25 concurrent requests). Run only against an environment you own or are authorized to test. Start with the defaults, monitor server/database resource use, and increase load only with explicit approval. Results are environment-specific; do not treat one run as a production capacity claim.
