@@ -5,12 +5,14 @@ on:
     paths:
       - "backend/**"
       - "frontend/src/api/**"
+      - "frontend/src/utils/health.ts"
       - ".github/workflows/backend-ci.yml"
   push:
     branches: [main]
     paths:
       - "backend/**"
       - "frontend/src/api/**"
+      - "frontend/src/utils/health.ts"
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch:
 
