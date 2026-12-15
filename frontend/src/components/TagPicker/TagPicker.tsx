@@ -13,7 +13,7 @@ interface TagPickerProps {
   error?: string;
 }
 
-/** Toggle chips for admin-managed tags (no free text, so matching stays consistent). */
+/** Toggle chips for picking tags. Everyone picks from one shared list, so matching stays consistent. */
 export function TagPicker({ legend, hint, tags, value, onChange, error }: TagPickerProps) {
   const errorId = useId();
   const selected = new Set(value);

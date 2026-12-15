@@ -173,6 +173,7 @@ export interface Api {
   reinstateMentorshipAsAdmin(mentorshipId: number): Promise<AdminMentorshipView>;
   endMentorshipAsAdmin(mentorshipId: number, reason: string): Promise<AdminMentorshipView>;
   listAdminTags(): Promise<Tag[]>;
+  addStudentTerm(input: { type: 'DOMAIN' | 'SKILL'; name: string }): Promise<Tag>;
   createTag(input: { type: TagType; name: string }): Promise<Tag>;
   updateTag(tagId: number, input: { name?: string; active?: boolean }): Promise<Tag>;
   getSettings(): Promise<Settings>;

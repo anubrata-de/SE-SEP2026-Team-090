@@ -11,9 +11,10 @@ from app.errors import ApiError, conflict, not_found
 from app.modules.accounts.models import User
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
-from app.modules.tags.constants import ACTIVE, INACTIVE, TagAuditAction, TagType
+from app.modules.tags.constants import ACTIVE, INACTIVE, TAG_NAME_MAX, TAG_NAME_MIN, TagAuditAction, TagType
 from app.modules.tags.models import Tag
 from app.modules.tags.schemas import TagGroups, TagOut
+from app.modules.tags.terms import term_name
 
 _BY_NAME = (func.lower(Tag.name), Tag.id)
 
@@ -50,17 +51,42 @@ def _flush_unique(db: Session, name: str) -> None:
         raise _taken(name) from exc
 
 
-def create(db: Session, admin: User, kind: TagType, name: str) -> Tag:
+def create(db: Session, actor: User, kind: TagType, name: str) -> Tag:
     if _name_in_use(db, kind, name):
         raise _taken(name)
     tag = Tag(type=kind, name=name, active=True)
     db.add(tag)
     _flush_unique(db, name)
     audit.record(
-        db, actor_id=admin.id, entity=AuditEntity.TAG, entity_id=tag.id, action=TagAuditAction.CREATE, to_status=ACTIVE
+        db, actor_id=actor.id, entity=AuditEntity.TAG, entity_id=tag.id, action=TagAuditAction.CREATE, to_status=ACTIVE
     )
     db.commit()
     return tag
+
+
+def student_term(db: Session, student: User, kind: TagType, raw: str) -> Tag:
+    """The active tag for a term a student typed: an existing one with the same normalized name, or a new one (D-18)."""
+    name = term_name(raw)
+    if not TAG_NAME_MIN <= len(name) <= TAG_NAME_MAX or not name.isprintable() or not any(c.isalnum() for c in name):
+        message = "Enter a term with a letter or number and 2 to 40 characters after normalization."
+        raise ApiError(400, "VALIDATION", message, {"name": message})
+
+    # Older admin labels may use a plural or an abbreviation. Preserve their profile links.
+    candidates = select(Tag).where(Tag.type == kind).order_by(Tag.active.desc(), Tag.id)
+    for tag in db.scalars(candidates):
+        if term_name(tag.name) == name:
+            if not tag.active:
+                raise conflict("TAG_INACTIVE", "This term has been retired.")
+            return tag
+    try:
+        return create(db, student, kind, name)
+    except ApiError as exc:
+        if exc.code == "TAG_EXISTS":
+            # A simultaneous submission can win the unique insert between lookup and flush.
+            winner = db.scalar(select(Tag).where(Tag.type == kind, Tag.name == name, Tag.active.is_(True)))
+            if winner is not None:
+                return winner
+        raise
 
 
 def update(db: Session, admin: User, tag_id: int, name: str | None, active: bool | None) -> Tag:

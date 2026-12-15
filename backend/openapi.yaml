@@ -744,10 +744,11 @@ paths:
       - mentors
       summary: Suggest Mentors
       description: |-
-        Up to 3 open mentors who share active tags with you, ranked by weighted cosine similarity.
+        Up to 3 open mentors who share active tags with you or work in a related field, ranked by weighted
+        cosine similarity. A related term, such as Data science and an AI engineer, counts for part of a shared tag.
 
-        Each `score` is the weighted overlap of active tags (3 per pathway, 2 per domain, 1 per skill).
-        Each suggestion includes up to 4 reasons tied to those shared tags.
+        Each `score` is the weighted overlap of shared active tags (3 per pathway, 2 per domain, 1 per skill), so
+        it's 0 for a mentor who is only related. Each suggestion has up to 4 reasons, shared tags first.
       operationId: suggest_mentors_api_v1_mentors_suggestions_get
       responses:
         '200':
@@ -2282,6 +2283,51 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '403':
           description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+    post:
+      tags:
+      - tags
+      summary: Add Student Term
+      description: Create or reuse an active interest or skill by its normalized English noun phrase.
+      operationId: add_student_term_api_v1_tags_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentTermIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
           content:
             application/json:
               schema:
@@ -5788,6 +5834,24 @@ components:
       - level
       - expected_graduation
       title: StudentSignupIn
+    StudentTermIn:
+      properties:
+        type:
+          type: string
+          enum:
+          - DOMAIN
+          - SKILL
+          title: Type
+        name:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Name
+      type: object
+      required:
+      - type
+      - name
+      title: StudentTermIn
     StudentView:
       properties:
         linkedin_url:

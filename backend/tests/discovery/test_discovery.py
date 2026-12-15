@@ -250,7 +250,7 @@ def test_suggestions_are_the_best_three_open_matches_with_reasons(world: World, 
     _, ravi = world.mentor("Ravi Kumar", tags=["Job", "Python", "SQL"])  # 3 + 1 + 1
     _, vikram = world.mentor("Vikram Rao", tags=["Data science"])  # 2
     _, sana = world.mentor("Sana Kapoor", tags=["SQL"])  # 1
-    world.mentor("Aarav Mehta", tags=["Finance"])  # No shared tag.
+    world.mentor("Aarav Mehta", tags=["Finance"], current_role="Accountant")  # Nothing shared or related.
     world.mentor("Nina Shah", tags=["Job", "Data science", "Python", "SQL"], accepting=False)
     _, full = world.mentor("Rohan Das", tags=["Job", "Data science", "Python", "SQL"], capacity=1)
     _, hidden = world.mentor("Ananya Pillai", tags=["Job", "Data science", "Python", "SQL"])
@@ -262,7 +262,7 @@ def test_suggestions_are_the_best_three_open_matches_with_reasons(world: World, 
     suggestions = student.get(f"{MENTORS}/suggestions").json()
     assert [(s["name"], s["score"], s["reasons"]) for s in suggestions] == [
         ("Meera Iyer", 6, ["Same pathway: Job", "Same domain: Data science", "1 of your skills match"]),
-        ("Ravi Kumar", 5, ["Same pathway: Job", "2 of your skills match"]),
+        ("Ravi Kumar", 5, ["Same pathway: Job", "2 of your skills match", "Related: Data science and Data Analyst"]),
         ("Vikram Rao", 2, ["Same domain: Data science"]),
     ]
     assert suggestions[0]["availability"] == "OPEN"

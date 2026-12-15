@@ -7,3 +7,4 @@ psycopg[binary]==3.2.9
 google-auth==2.40.0
 requests==2.33.0
 itsdangerous==2.2.0
+inflection==0.5.1

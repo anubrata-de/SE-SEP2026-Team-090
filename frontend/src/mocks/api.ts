@@ -28,13 +28,14 @@ import {
   type Settings,
   type StudentPerformanceRow,
   type TagGroups,
-  type TagType,
   type VerificationQueueItem,
 } from '@/types';
 import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/utils/career';
 import { HEALTH } from '@/utils/health';
 import { addDays, clock, daysBetween } from '@/mocks/clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
+import { MATCH_WEIGHTS, relatedReason, similarity } from '@/mocks/semantics';
+import { termName } from '@/mocks/terms';
 import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
 import { DEFAULT_SETTINGS, MOCK_ADMIN_EMAILS } from '@/mocks/seed';
 import {
@@ -280,8 +281,6 @@ function eligibility(d: Db, student: UserRow, mentorId: number): Eligibility {
 }
 
 // ---- Matching (US-10) ------------------------------------------------------------
-
-const MATCH_WEIGHTS: Record<TagType, number> = { PATHWAY: 3, DOMAIN: 2, SKILL: 1 };
 
 function matchScore(d: Db, studentId: number, mentorId: number): { score: number; reasons: string[] } {
   const sp = d.student_profiles.find((p) => p.user_id === studentId);
@@ -971,6 +970,25 @@ export const mockApi: Api = {
       };
     }),
 
+  addStudentTerm: (input) =>
+    handle((d) => {
+      const student = requireRole(d, 'STUDENT');
+      if (!['DOMAIN', 'SKILL'].includes(input.type)) invalid('Choose an interest or skill.', { type: 'invalid' });
+      const raw = requireText(input.name, 'name', 'Term', 1, 160);
+      const name = termName(raw);
+      if ([...name].length < 2 || [...name].length > 40 || !/[\p{L}\p{N}]/u.test(name) || /\p{C}/u.test(name)) {
+        invalid('Enter a term with a letter or number and 2 to 40 characters after normalization.', { name: 'invalid' });
+      }
+      const matches = d.tags.filter((tag) => tag.type === input.type && termName(tag.name) === name);
+      const active = matches.find((tag) => tag.active);
+      if (active) return active;
+      if (matches.length) conflict('TAG_INACTIVE', 'This term has been retired.');
+      const tag = { id: nextId(d, 'tags'), type: input.type, name, active: true };
+      d.tags.push(tag);
+      audit(d, student.id, 'TAG', tag.id, 'CREATE', null, 'ACTIVE');
+      return tag;
+    }),
+
   listTags: (params) =>
     handle((d) => {
       currentUser(d);
@@ -1054,12 +1072,9 @@ export const mockApi: Api = {
   getMentorSuggestions: () =>
     handle((d) => {
       const student = requireRole(d, 'STUDENT');
-      const weights = new Map(d.tags.filter((tag) => tag.active).map((tag) => [tag.id, MATCH_WEIGHTS[tag.type]] as const));
-      const studentIds = new Set(d.student_profiles.find((profile) => profile.user_id === student.id)?.tag_ids);
-      const totalWeight = (ids: ReadonlySet<number>) => [...ids].reduce((total, id) => total + (weights.get(id) ?? 0), 0);
-      const studentWeight = totalWeight(studentIds);
-      if (!studentWeight) return [];
-      const mine = groupTags(d, [...studentIds].filter((id) => weights.has(id)));
+      const activeTags = (ids: number[] = []) => d.tags.filter((tag) => tag.active && ids.includes(tag.id));
+      const mine = activeTags(d.student_profiles.find((profile) => profile.user_id === student.id)?.tag_ids);
+      const myGroups = groupTags(d, mine.map((tag) => tag.id));
 
       return d.users
         .filter(isDiscoverableMentor)
@@ -1067,15 +1082,13 @@ export const mockApi: Api = {
           const profile = mentorProfileRow(d, user.id);
           if (availability(d, profile) !== 'OPEN' || relationship(d, student.id, user.id) || isBlockedPair(d, student.id, user.id)) return [];
 
-          const mentorIds = new Set(profile.tag_ids);
-          const { score, reasons } = matchTags(mine, mentorIds);
-          if (!score) return [];
-
-          const cosineSquared = score ** 2 / (studentWeight * totalWeight(mentorIds));
-          return [{ user, name: user.name.toLowerCase(), cosineSquared, score, reasons }];
+          const { rank, related } = similarity(mine, activeTags(profile.tag_ids), profile.current_role);
+          if (!rank) return [];
+          const { score, reasons } = matchTags(myGroups, new Set(profile.tag_ids));
+          return [{ user, name: user.name.toLowerCase(), rank, score, reasons: [...reasons, ...related.map(relatedReason)] }];
         })
         .sort((a, b) => {
-          const byScore = b.cosineSquared - a.cosineSquared || b.score - a.score;
+          const byScore = b.rank - a.rank || b.score - a.score;
           if (byScore) return byScore;
           return a.name === b.name ? a.user.id - b.user.id : a.name < b.name ? -1 : 1;
         })

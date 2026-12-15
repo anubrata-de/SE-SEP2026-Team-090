@@ -6,6 +6,8 @@ on:
       - "backend/**"
       - "frontend/src/api/**"
       - "frontend/src/utils/health.ts"
+      - "frontend/src/mocks/relatedFields.json"
+      - "frontend/src/mocks/terms.json"
       - ".github/workflows/backend-ci.yml"
   push:
     branches: [main]
@@ -13,6 +15,8 @@ on:
       - "backend/**"
       - "frontend/src/api/**"
       - "frontend/src/utils/health.ts"
+      - "frontend/src/mocks/relatedFields.json"
+      - "frontend/src/mocks/terms.json"
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch:
 
