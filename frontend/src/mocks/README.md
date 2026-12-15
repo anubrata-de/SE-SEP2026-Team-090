@@ -30,6 +30,8 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [core.ts](core.ts) | The store, `handle()`, the scheduled jobs, auth checks, and the view builders that shape responses |
 | [db.ts](db.ts) | Row types for each table, local-storage saving and id sequences |
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
+| [semantics.ts](semantics.ts), [relatedFields.json](relatedFields.json) | How close two terms are, and how similar a student and a mentor are (D-18). The JSON is a copy of the backend's |
+| [terms.ts](terms.ts), [terms.json](terms.json) | One spelling for the terms students add (D-18). The JSON is a copy of the backend's |
 | [clock.ts](clock.ts) | The mock's "now", which tests can move forward |
 | [api.test.ts](../../tests/mocks/api.test.ts) | Acceptance tests (Vitest) |
 | [index.ts](index.ts) | Public exports: `mockApi`, `DEMO_ACCOUNTS`, `mockGoogleCredential`, `clock`, `resetDb` |
@@ -149,6 +151,7 @@ Screens show `errorMessage(error)`.
 | 409 | `THREAD_CLOSED` | Messaging, or editing a session, in a mentorship that isn't ACTIVE or PAUSED |
 | 409 | `NO_EDIT_SINCE_REJECTION` | Resubmitting for verification without saving a profile change since the rejection (D-11) |
 | 409 | `TAG_EXISTS` | A tag of the same type already has this name |
+| 409 | `TAG_INACTIVE` | A student added a term that an admin has retired (D-18) |
 | 0 | `NETWORK` | HTTP client only: the server couldn't be reached |
 
 `MODE_NOT_OFFERED` is in the code list but not used: the mock returns `VALIDATION` for that case.
@@ -184,6 +187,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 | `updateAvailability(input)` | `PATCH /me/mentor-profile/availability` | Mentor | `capacity` from 1 to `max_capacity`, and `accepting_requests`. Capacity may go below the places in use: existing mentorships carry on and the mentor shows as full. Not a profile edit |
 | `getStudent(id)` | `GET /students/{id}` | Mentor, admin | A mentor sees only students who sent them a request or share a mentorship with them (403 otherwise). No email |
 | `listTags(params)` | `GET /tags` | Logged in | Active tags sorted by name, filtered by `type` |
+| `addStudentTerm(input)` | `POST /tags` | Student | Add an interest (`DOMAIN`) or `SKILL`. The name is put into one spelling first ("neural networks" → "Neural network"), and an existing tag with that name is returned instead of a new one (D-18) |
 
 ### Discovery and matching (E3)
 
@@ -191,7 +195,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 |---|---|---|---|
 | `listMentors(params)` | `GET /mentors` | Student, admin, mentor | See below |
 | `getMentor(id)` | `GET /mentors/{id}` | Student, admin | The card plus `experience`, `career`, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
-| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 3 mentors who are accepting requests, have a free place and share at least one active tag with the student. Weighted cosine similarity sets the order. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a weighted overlap `score` and up to 4 `reasons` |
+| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 3 mentors who are accepting requests, have a free place and share at least one active tag with the student or are in a related field (D-18). Weighted cosine similarity sets the order. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a weighted overlap `score` and up to 4 `reasons` |
 
 `listMentors` details:
 
@@ -205,7 +209,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 
 A mentor's `career` is a list of steps shown as a timeline on their profile, newest first. Each step has `kind` (`WORK` or `STUDY`), `title` (2 to 80), `organisation` (2 to 80), `start_year` (2015 to this year), `end_year` (null while current, otherwise from the start year to this year) and `summary` (0 to 300). `updateMentorProfile` replaces the whole list when `career` is given and leaves it alone when it's left out. More than 8 steps, or any invalid step, returns 400 `VALIDATION` with the field named, such as `career.0.end_year`. The list is stored and returned sorted: current steps first, then by end year, then by start year (`sortCareer` in [../utils/career.ts](../utils/career.ts)). The BS graduation isn't a step; the profile page adds it from `graduation_year`.
 
-Each shared pathway contributes 3 points, each shared domain 2 and each shared skill 1. The directory's `best` sort uses this overlap score. Suggestions divide the active overlap by the square root of the product of both profiles' total active tag weights. Ties use active overlap, then lowercase name and mentor ID. The suggestion `score` remains the weighted active overlap, and reasons use only shared active tags. Both rankings use the current profiles on every call (US-10).
+Each shared pathway contributes 3 points, each shared domain 2 and each shared skill 1. The directory's `best` sort uses this overlap score. Suggestions divide the active overlap, plus part of the weight for each related pair such as Data science and an AI engineer (D-18, [semantics.ts](semantics.ts)), by the square root of the product of both profiles' total active tag weights. Ties use active overlap, then lowercase name and mentor ID. The suggestion `score` remains the weighted active overlap, and reasons name the shared active tags first, then the related pairs. Both rankings use the current profiles on every call (US-10).
 
 `request_eligibility` tells the request form whether this student can ask this mentor now, and if not, why. It checks, in this order: the student is verified, the account is active, the mentor is available, no pending request, no mentorship, no cooldown, no block, under the pending limit, the mentor is accepting, and the mentor isn't full. The ongoing limit depends on the kind of help, so it is reported separately as `ongoing_limit_reached`, and the form then offers a one-off call only.
 

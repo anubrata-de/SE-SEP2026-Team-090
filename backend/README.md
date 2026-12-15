@@ -155,8 +155,9 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | PATCH | `/api/v1/me/mentor-profile/availability` | Mentor | `capacity` from 1 to the `max_capacity` setting, and `accepting_requests` |
 | GET | `/api/v1/students/{id}` | Mentor or admin | A student's profile without contact details. A mentor sees only students who requested them or share a mentorship (403 otherwise) |
 | GET | `/api/v1/tags` | Logged in | Active tags sorted by name (`?type=PATHWAY\|DOMAIN\|SKILL`) |
+| POST | `/api/v1/tags` | Student | Add an interest (`DOMAIN`) or `SKILL`. The name is tidied first ("neural networks" → "Neural network", "ML" → "Machine learning"), and an existing tag with that name is returned instead of a new one. 409 `TAG_INACTIVE` if it was retired (D-18) |
 | GET | `/api/v1/mentors` | Student, mentor, admin | Verified, active, visible mentors other than you (R5), as `{items, total, page, page_size}`. Filters: `q` (every word must appear in the name, role, organisation, experience, career path or tag names), `pathway`, `domain`, `skill`, `mode`. `sort`: `best` (open first, then match score, then name), `free` or `recent`. 9 per page, at most 100. Mentors can search so they can refer a student |
-| GET | `/api/v1/mentors/suggestions` | Student | Up to 3 open mentors who share active tags with you, ranked by weighted cosine similarity. The `score` reports weighted overlap (3 per shared pathway, 2 per domain, 1 per skill), with up to 4 `reasons`. Leaves out mentors you have a pending request, mentorship, cooldown or block with |
+| GET | `/api/v1/mentors/suggestions` | Student | Up to 3 open mentors who share active tags with you or work in a related field, such as Data science and an AI engineer (D-18), ranked by weighted cosine similarity. The `score` reports weighted overlap (3 per shared pathway, 2 per domain, 1 per skill), with up to 4 `reasons`. Leaves out mentors you have a pending request, mentorship, cooldown or block with |
 | GET | `/api/v1/mentors/{id}` | Student or admin | The card plus experience, career, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
 | POST | `/api/v1/requests` | Verified student | Ask a discoverable mentor for help: an active PATHWAY decision tag, what you've already tried (10 to 1000), a question of `question_min_chars` to `question_max_chars` (D-06), and a mode the mentor offers. Refused with the code the mentor's `request_eligibility` shows, or `ONGOING_LIMIT` (R4). Expires after `request_expiry_days`. Notifies the mentor |
 | GET | `/api/v1/requests` | Student or mentor | Requests you sent or received, newest first (`?status=`) |
@@ -243,7 +244,7 @@ app/
     auth/            /auth routes; Google token check, email rules, sign-up tokens, sessions
     accounts/        users, sign-up, verification, suspension and deactivation, the admin's user list
     profiles/        student and mentor profiles, profile tags, career path, availability
-    tags/            the admin-managed pathway, domain and skill lists
+    tags/            the pathway, domain and skill lists; admins manage them, students can add domains and skills
     discovery/       mentor search, a mentor's page, suggestions, match scores and request eligibility;
                      links.py gathers what links a student to mentors (requests, mentorships, blocks, ratings)
     requests/        mentoring requests, their limits (R1 to R6), and jobs.py: expiry and reminders

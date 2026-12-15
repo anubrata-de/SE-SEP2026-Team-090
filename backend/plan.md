@@ -282,7 +282,7 @@ similarity = weight(student_tags ∩ mentor_tags)
              / sqrt(weight(student_tags) × weight(mentor_tags))
 ```
 
-This is cosine similarity with each present tag's vector coordinate set to the square root of its weight. The result ranges from 0 to 1. An empty tag set or a pair with no shared active tags scores 0 and produces no suggestion. For example, if a student picks one pathway, domain and skill, a mentor with exactly those tags scores `1.0`. A mentor with those three plus two additional domains scores `6 / sqrt(6 × 10) ≈ 0.775`. Compare both cases during the pilot because mentors with broader profiles can still be relevant.
+This is cosine similarity with each present tag's vector coordinate set to the square root of its weight. The result ranges from 0 to 1. An empty tag set, or a pair with nothing shared or related (see [Semantic matching](#semantic-matching-d-18)), scores 0 and produces no suggestion. For example, if a student picks one pathway, domain and skill, a mentor with exactly those tags scores `1.0`. A mentor with those three plus two additional domains scores `6 / sqrt(6 × 10) ≈ 0.775`. Compare both cases during the pilot because mentors with broader profiles can still be relevant.
 
 ### Implementation
 
@@ -296,6 +296,24 @@ This is cosine similarity with each present tag's vector coordinate set to the s
 - Extend the backend and frontend mock tests with the same example in which equal overlap gives different cosine scores. Cover empty and disjoint profiles, tie order, the top-three limit, and reasons that name only active shared tags. [Backend discovery tests](tests/discovery/test_discovery.py), [frontend mock tests](../frontend/tests/mocks/api.test.ts)
 - Create a tag through the admin API and assign it to a student and mentor whose other tags do not overlap. Verify that the mentor appears in suggestions, the reason uses the new name after a rename, and the mentor drops out after deactivation. Exercise existing exclusions for hidden, unverified, full and blocked mentors, mentors who have stopped accepting requests, and mentors with pending requests, mentorships or cooldowns.
 - In staging, run both rankings over representative profiles. Compare top-three relevance and the share of students with a suggestion by pathway, paying particular attention to students with few tags and mentors with broad profiles. During the pilot, track how often a request sent to a suggested mentor leads to a first agreed session. Keep the prior overlap ranking available for rollback until the pilot review.
+
+### Semantic matching (D-18)
+
+**Implemented in the API and frontend mock.** Tag IDs alone can't see that a student interested in Data science and an AI engineer belong together. Related terms now count for part of a shared tag:
+
+- [related_fields.json](app/modules/discovery/related_fields.json) groups tag names and job titles into 14 fields (data science, AI, analytics, software and so on) and lists which fields are close, from 0.5 to 0.8. Two different terms in the same field count 0.8.
+- [semantics.py](app/modules/discovery/semantics.py) first takes the shared tags, then pairs each remaining student interest or skill with at most one of the mentor's, closest first. A pair adds `closeness × sqrt(student weight × mentor weight)` to the top of the formula above. With no related terms the result is exactly the cosine above, and it never goes over 1.
+- The mentor's job title counts as one more interest (weight 2), but only when that raises the score, so a title never counts against a mentor.
+- Pathways match only when they're the same.
+- `score` stays the overlap of shared tags, so it's 0 for a mentor who is only related. Each related pair gives a reason, such as "Related: Data science and AI engineer".
+
+A table was chosen over text embeddings because every match can be explained and corrected in review, it needs no model download or outside service, and results don't change between runs. **Limit:** a term that isn't in the table matches only the same tag. During the pilot, review the terms students add and put the common ones in the table. Reconsider embeddings if that list keeps growing.
+
+### Interests and skills students add (D-18)
+
+**Implemented in the API, the student profile page and the mock.** `POST /api/v1/tags` takes an interest or skill, never a pathway. [terms.py](app/modules/tags/terms.py) gives it one name: spaces tidied, the last word made singular, common abbreviations expanded and usual capitals applied, so "ML" and "machine learning" are one tag. A term that matches an existing tag reuses it, and one that matches a retired tag is refused. New tags show for everyone at once, are in the audit log under the student, and can be renamed or retired in Admin → Tags.
+
+The two word lists, `related_fields.json` and `terms.json`, have identical copies in `frontend/src/mocks/`. Backend tests fail if they differ.
 
 ---
 
