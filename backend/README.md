@@ -324,3 +324,19 @@ python scripts/playwright_load.py --base-url http://127.0.0.1:8000 --requests 10
 ```
 
 The probe is deliberately bounded (at most 5,000 requests and 25 concurrent requests). Run only against an environment you own or are authorized to test. Start with the defaults, monitor server/database resource use, and increase load only with explicit approval. Results are environment-specific; do not treat one run as a production capacity claim.
+
+
+## Continuous integration and Playwright API checks
+
+GitHub Actions runs the complete pytest suite against a disposable PostgreSQL 15 test database for backend pull requests. It then starts the API and runs bounded Playwright `APIRequestContext` probes against the health endpoint and the unauthenticated access guards for `/api/v1/me` and `/api/v1/admin/insights/performance`.
+
+For a local or staging API you are authorized to test:
+
+```bash
+cd backend
+pip install -r requirements-load.txt
+python scripts/playwright_load.py --base-url http://127.0.0.1:8000 --path /api/v1/health --expected-status 200 --requests 100 --concurrency 10
+python scripts/playwright_load.py --base-url http://127.0.0.1:8000 --path /api/v1/me --expected-status 401 --requests 30 --concurrency 5
+```
+
+The probe reports request throughput and min/mean/p50/p95/p99/max latency. It checks one GET route per run, validates the expected HTTP status, and is intentionally bounded. It does not replace authenticated workload testing, database stress testing, or a sustained load test. Never point it at production without explicit authorization.
