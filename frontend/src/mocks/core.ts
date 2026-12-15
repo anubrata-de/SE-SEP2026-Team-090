@@ -23,6 +23,7 @@ import {
   clearPersisted,
   loadPersisted,
   nextId,
+  onPersistedByOtherTab,
   persist,
   type Db,
   type MentorProfileRow,
@@ -36,6 +37,10 @@ import { createSeed } from '@/mocks/seed';
 // ---- Store -------------------------------------------------------------------
 
 let db: Db = loadPersisted() ?? createSeed();
+// Tabs of the demo share one database, and so one session, as tabs share the backend's cookie.
+onPersistedByOtherTab((saved) => {
+  db = saved;
+});
 
 export function getDb(): Db {
   return db;

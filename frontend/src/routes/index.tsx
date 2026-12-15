@@ -6,6 +6,7 @@ import { mentorshipRoutes } from '@/routes/mentorship';
 import { studentProfileRoute, studentRoutes } from '@/routes/student';
 import { Shell } from '@/components/layout/Shell';
 import { FullPageSpinner } from '@/components/QueryState';
+import { useAccountSwitch } from '@/hooks/useAccountSwitch';
 import { NotFoundPage, RouteErrorPage } from '@/pages/Errors';
 import { NotificationsPage } from '@/pages/Notifications';
 import { ApplyPage } from '@/pages/auth/Apply';
@@ -19,6 +20,7 @@ import { RegisterPage } from '@/pages/auth/Register';
  */
 
 function Root() {
+  useAccountSwitch();
   return (
     <>
       <ScrollRestoration />

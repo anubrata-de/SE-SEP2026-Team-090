@@ -229,6 +229,23 @@ export function loadPersisted(): Db | null {
   }
 }
 
+/**
+ * Calls `handler` with the database each time another tab of the demo saves it. A `storage` event never
+ * fires in the tab that saved, so a tab doesn't hear its own saves.
+ */
+export function onPersistedByOtherTab(handler: (db: Db) => void): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY || !event.newValue) return;
+    try {
+      const parsed = JSON.parse(event.newValue) as Db;
+      if (parsed.version === DB_VERSION) handler(parsed);
+    } catch {
+      // A broken copy: keep this tab's own.
+    }
+  });
+}
+
 export function persist(db: Db): void {
   const store = storage();
   if (!store) return;

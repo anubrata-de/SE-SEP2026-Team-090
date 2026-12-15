@@ -30,7 +30,7 @@ npm install
 npm run dev    # http://localhost:5173
 ```
 
-Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in page (dev sign-in and mock mode), or with "Sign in with Google". Use `localhost`, not `127.0.0.1`, so the backend's session cookie is sent.
+Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in page (dev sign-in and mock mode), or with "Sign in with Google". Use `localhost`, not `127.0.0.1`, so the backend's session cookie is sent. All open tabs share that session: signing in or out in one tab does the same in the others straight away.
 
 | Command | What it does |
 |---|---|
