@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Search, SearchX, Sparkles, X } from 'lucide-react';
 import { api } from '@/api';
@@ -15,42 +15,35 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTitle } from '@/hooks/useTitle';
 import { cn } from '@/utils/cn';
-import type { Mode, MentorSearchParams, Tag } from '@/types';
+import type { MentorSearchParams, Tag } from '@/types';
 
 const ANY = 'any';
 const PAGE_SIZE = 9;
 
+type Filters = Omit<MentorSearchParams, 'page_size'>;
+
+/**
+ * The filters live in the history entry, not the URL: the address stays /mentors, while a refresh or
+ * coming back from a mentor's profile still finds them. Changing one keeps the scroll position, so only
+ * the cards change.
+ */
 function useFilters() {
-  const [params, setParams] = useSearchParams();
-  const num = (key: string) => (params.get(key) ? Number(params.get(key)) : undefined);
-  const filters: MentorSearchParams = {
-    q: params.get('q') ?? undefined,
-    pathway: num('pathway'),
-    domain: num('domain'),
-    skill: num('skill'),
-    mode: (params.get('mode') as Mode | null) ?? undefined,
-    sort: (params.get('sort') as MentorSearchParams['sort']) ?? 'best',
-    page: num('page') ?? 1,
-    page_size: PAGE_SIZE,
-  };
-  const update = (patch: Record<string, string | number | undefined>) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === undefined || value === '' || value === ANY) next.delete(key);
-      else next.set(key, String(value));
-    }
-    if (!('page' in patch)) next.delete('page');
-    setParams(next, { replace: true });
-  };
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const chosen = (state as { filters?: Filters } | null)?.filters ?? {};
+  const filters: MentorSearchParams = { sort: 'best', page: 1, ...chosen, page_size: PAGE_SIZE };
+  const save = (next: Filters) => navigate('/mentors', { replace: true, preventScrollReset: true, state: { filters: next } });
+  // Any change but a page change starts again from page 1.
+  const update = (patch: Filters) => save({ ...chosen, page: 1, ...patch });
   const active = Boolean(filters.q || filters.pathway || filters.domain || filters.skill || filters.mode);
-  return { filters, update, active, clear: () => setParams(new URLSearchParams(), { replace: true }) };
+  return { filters, update, active, clear: () => save({}) };
 }
 
-function TagSelect({ id, label, tags, value, onChange }: { id: string; label: string; tags: Tag[]; value?: number; onChange: (v: string) => void }) {
+function TagSelect({ id, label, tags, value, onChange }: { id: string; label: string; tags: Tag[]; value?: number; onChange: (id: number | undefined) => void }) {
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Select value={value ? String(value) : ANY} onValueChange={onChange}>
+      <Select value={value ? String(value) : ANY} onValueChange={(v) => onChange(v === ANY ? undefined : Number(v))}>
         <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>
@@ -85,6 +78,12 @@ export function FindMentorsPage() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     update({ q: q.trim() || undefined });
+  };
+  const results = useRef<HTMLElement>(null);
+  const goToPage = (page: number) => {
+    update({ page });
+    // The page buttons sit below the cards: show the new ones from the top.
+    results.current?.scrollIntoView({ block: 'start' });
   };
   const totalPages = mentors.data ? Math.max(1, Math.ceil(mentors.data.total / PAGE_SIZE)) : 1;
 
@@ -137,7 +136,7 @@ export function FindMentorsPage() {
           <TagSelect id="skill" label="Skill" tags={byType('SKILL')} value={filters.skill} onChange={(v) => update({ skill: v })} />
           <div className="flex flex-col gap-2">
             <Label htmlFor="mode">Mode</Label>
-            <Select value={filters.mode ?? ANY} onValueChange={(v) => update({ mode: v })}>
+            <Select value={filters.mode ?? ANY} onValueChange={(v) => update({ mode: v === ANY ? undefined : (v as Filters['mode']) })}>
               <SelectTrigger id="mode">
                 <SelectValue />
               </SelectTrigger>
@@ -184,7 +183,7 @@ export function FindMentorsPage() {
         </section>
       )}
 
-      <section className="flex flex-col gap-4" aria-labelledby="all-heading">
+      <section ref={results} className="flex scroll-mt-32 flex-col gap-4" aria-labelledby="all-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="all-heading" className="text-xl font-bold">
             {active ? 'Results' : 'All mentors'}
@@ -198,7 +197,7 @@ export function FindMentorsPage() {
             <Label htmlFor="sort" className="font-normal text-muted-foreground">
               Sort
             </Label>
-            <Select value={filters.sort ?? 'best'} onValueChange={(v) => update({ sort: v === 'best' ? undefined : v })}>
+            <Select value={filters.sort ?? 'best'} onValueChange={(v) => update({ sort: v as Filters['sort'] })}>
               <SelectTrigger id="sort" className="h-10 w-[190px]">
                 <SelectValue />
               </SelectTrigger>
@@ -226,7 +225,7 @@ export function FindMentorsPage() {
                       size="icon"
                       aria-label="Previous page"
                       disabled={page.page <= 1}
-                      onClick={() => update({ page: page.page - 1 })}
+                      onClick={() => goToPage(page.page - 1)}
                     >
                       <ChevronLeft />
                     </Button>
@@ -237,7 +236,7 @@ export function FindMentorsPage() {
                         size="icon"
                         aria-current={n === page.page ? 'page' : undefined}
                         aria-label={`Page ${n}`}
-                        onClick={() => update({ page: n })}
+                        onClick={() => goToPage(n)}
                       >
                         {n}
                       </Button>
@@ -247,7 +246,7 @@ export function FindMentorsPage() {
                       size="icon"
                       aria-label="Next page"
                       disabled={page.page >= totalPages}
-                      onClick={() => update({ page: page.page + 1 })}
+                      onClick={() => goToPage(page.page + 1)}
                     >
                       <ChevronRight />
                     </Button>

@@ -1,10 +1,18 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { api } from '@/api';
 import { mockApi } from '@/mocks';
 import { router } from '@/routes';
+import type { MentorSearchParams } from '@/types';
 import { choose, heading, mentorProfileOf, renderApp, signIn } from '../../setup/render';
 
-const search = () => new URLSearchParams(router.state.location.search);
+/** The filters chosen on the page, which stay out of the URL. */
+const filters = () => {
+  expect(router.state.location.search).toBe('');
+  return (router.state.location.state as { filters?: MentorSearchParams } | null)?.filters ?? {};
+};
+/** Open the page with a search already made. */
+const searchFor = (q: string) => router.navigate('/mentors', { state: { filters: { q } } });
 const allMentors = () => screen.getByRole('region', { name: /All mentors|Results/ });
 
 async function open() {
@@ -26,25 +34,25 @@ describe('Find a mentor', () => {
     const { user } = await open();
     expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Page 3' }));
-    await waitFor(() => expect(search().get('page')).toBe('3'));
+    await waitFor(() => expect(filters().page).toBe(3));
     expect(screen.getByRole('button', { name: 'Page 3' }).getAttribute('aria-current')).toBe('page');
     expect((screen.getByRole('button', { name: 'Next page' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Previous page' }));
-    await waitFor(() => expect(search().get('page')).toBe('2'));
+    await waitFor(() => expect(filters().page).toBe(2));
     await user.click(screen.getByRole('button', { name: 'Next page' }));
-    await waitFor(() => expect(search().get('page')).toBe('3'));
+    await waitFor(() => expect(filters().page).toBe(3));
   });
 
   it('searches by text, hides suggestions while filtering, and clears', async () => {
     const { user } = await open();
     await user.type(screen.getByRole('searchbox'), '  Germany ');
     await user.click(screen.getByRole('button', { name: 'Search' }));
-    await waitFor(() => expect(search().get('q')).toBe('Germany'));
+    await waitFor(() => expect(filters().q).toBe('Germany'));
     expect(await screen.findByRole('heading', { name: /^Results/ })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Suggested for you' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-    await waitFor(() => expect(search().toString()).toBe(''));
+    await waitFor(() => expect(filters()).toEqual({}));
     expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('');
   });
 
@@ -53,26 +61,62 @@ describe('Find a mentor', () => {
     const chip = screen.getByRole('button', { name: 'Research' });
     await user.click(chip);
     await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
-    expect(search().get('pathway')).toBeTruthy();
+    expect(filters().pathway).toBeTruthy();
     await user.click(chip);
-    await waitFor(() => expect(search().get('pathway')).toBeNull());
+    await waitFor(() => expect(filters().pathway).toBeUndefined());
   });
 
   it('filters by domain, skill and mode, and sorts', async () => {
     const { user } = await open();
     await choose(user, 'Domain', 'Data science');
-    await waitFor(() => expect(search().get('domain')).toBeTruthy());
+    await waitFor(() => expect(filters().domain).toBeTruthy());
     await choose(user, 'Skill', 'Statistics');
-    await waitFor(() => expect(search().get('skill')).toBeTruthy());
+    await waitFor(() => expect(filters().skill).toBeTruthy());
     await choose(user, 'Mode', 'One-off call');
-    await waitFor(() => expect(search().get('mode')).toBe('ONE_OFF'));
+    await waitFor(() => expect(filters().mode).toBe('ONE_OFF'));
     await choose(user, 'Domain', 'Any domain');
-    await waitFor(() => expect(search().get('domain')).toBeNull());
+    await waitFor(() => expect(filters().domain).toBeUndefined());
 
     await choose(user, 'Sort', 'Available first');
-    await waitFor(() => expect(search().get('sort')).toBe('free'));
+    await waitFor(() => expect(filters().sort).toBe('free'));
     await choose(user, 'Sort', 'Best match');
-    await waitFor(() => expect(search().get('sort')).toBeNull());
+    await waitFor(() => expect(filters().sort).toBe('best'));
+  });
+
+  it('keeps the page still and the old cards up until the new ones arrive', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    const { user } = await open();
+    scrollTo.mockClear();
+    const listMentors = api.listMentors;
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    vi.spyOn(api, 'listMentors').mockImplementation(async (params) => {
+      await held;
+      return listMentors(params);
+    });
+
+    await choose(user, 'Domain', 'Data science');
+    await waitFor(() => expect(filters().domain).toBeTruthy());
+    expect(within(allMentors()).getAllByRole('link', { name: /^View profile of/ })).toHaveLength(9);
+    expect(within(allMentors()).queryByRole('status', { name: 'Loading' })).toBeNull();
+
+    answer();
+    await waitFor(() => expect(screen.queryByText(/24 matches/)).toBeNull());
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('keeps the filters when coming back from a profile', async () => {
+    const { user } = await open();
+    await user.type(screen.getByRole('searchbox'), 'Germany{Enter}');
+    await screen.findByRole('heading', { name: /^Results/ });
+    await waitFor(() => expect(screen.queryByText(/24 matches/)).toBeNull());
+    await user.click(within(allMentors()).getAllByRole('link', { name: /^View profile of/ })[0]!);
+    await screen.findByRole('link', { name: 'Back to mentors' });
+
+    await router.navigate(-1);
+    await heading('Find a mentor');
+    expect(filters().q).toBe('Germany');
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Germany');
   });
 
   it('says when nothing matches, with a way back', async () => {
@@ -88,18 +132,19 @@ describe('Find a mentor', () => {
   it('shows why a mentor cannot take a request, but never their numbers (R5)', async () => {
     mentorProfileOf('Vikram Rao').accepting_requests = false;
     mentorProfileOf('Sana Kapoor').capacity = 0;
-    await renderApp('/mentors?q=Vikram', 'student');
+    await open();
+    await searchFor('Vikram');
     expect(await screen.findByText('Not accepting requests right now')).toBeTruthy();
-    await router.navigate('/mentors?q=Sana');
+    await searchFor('Sana');
     expect(await screen.findByText('Full right now')).toBeTruthy();
     expect(screen.queryByText(/places/i)).toBeNull();
   });
 
   it('points to an existing request or mentorship with a mentor', async () => {
     await open();
-    await router.navigate('/mentors?q=Kavya');
+    await searchFor('Kavya');
     expect(await screen.findByRole('link', { name: 'You already have a pending request' })).toBeTruthy();
-    await router.navigate('/mentors?q=Meera');
+    await searchFor('Meera');
     expect(await screen.findByRole('link', { name: 'You have a mentorship together' })).toBeTruthy();
   });
 
