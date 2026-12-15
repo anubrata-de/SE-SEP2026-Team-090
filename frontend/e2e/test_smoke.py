@@ -1,7 +1,8 @@
-"""Browser-level smoke tests for the built frontend in mock mode.
+"""Browser-level smoke tests for the frontend in mock mode.
 
-Run against a local Vite preview:
-  FRONTEND_BASE_URL=http://127.0.0.1:4173 pytest -q e2e
+Run against a local Vite dev server (or another server configured for mock mode):
+  VITE_USE_MOCKS=true npm run dev -- --host 127.0.0.1
+  FRONTEND_BASE_URL=http://127.0.0.1:5173 pytest -q e2e
 """
 import os
 import re
