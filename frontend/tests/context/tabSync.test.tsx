@@ -1,8 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { queryClient } from '@/cachingClient/query';
 import { announceSession, onSessionMessage, type SessionMessage } from '@/context/tabSync';
+import { mockApi } from '@/mocks';
 import { DB_VERSION } from '@/mocks/db';
 import { getDb } from '@/mocks/core';
+import type { Me } from '@/types';
 import { currentPath, demo, heading, renderApp, seedUser } from '../setup/render';
 
 const KEY = 'mentor-connect.session';
@@ -99,6 +102,111 @@ describe('every open tab follows a sign-in or sign-out', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(currentPath()).toBe('/student/requests');
     expect(screen.queryByText(/in another tab/)).toBeNull();
+  });
+});
+
+describe('switching accounts by logging out first', () => {
+  async function loggedOutElsewhere() {
+    const view = await renderApp('/student/requests', 'student');
+    await heading('My requests');
+    getDb().current_user_id = null;
+    fromAnotherTab({ type: 'signed-out' });
+    await waitFor(() => expect(currentPath()).toBe('/login'));
+    return view;
+  }
+
+  it('opens the new account’s home page, not the page the last person was on', async () => {
+    await loggedOutElsewhere();
+    // Another student, who could open the last person's page, so no role check moves them off it.
+    const other = getDb().users.find((u) => u.role === 'STUDENT' && u.verification_status === 'VERIFIED' && u.account_status === 'ACTIVE' && u.name !== demo('student').name)!;
+    getDb().current_user_id = other.id;
+    fromAnotherTab({ type: 'signed-in', userId: other.id });
+    expect(await screen.findByText(`You signed in as ${other.name} in another tab`)).toBeTruthy();
+    await waitFor(() => expect(currentPath()).toBe('/student'));
+  });
+
+  it('returns the same person to the page they were on', async () => {
+    await loggedOutElsewhere();
+    const aarav = seedUser(demo('student').name);
+    getDb().current_user_id = aarav.id;
+    fromAnotherTab({ type: 'signed-in', userId: aarav.id });
+    await waitFor(() => expect(currentPath()).toBe('/student/requests'));
+    expect(screen.queryByText(/You signed in as/)).toBeNull();
+  });
+
+  it('does not mention another tab when the new sign-in is in this one', async () => {
+    const { user } = await loggedOutElsewhere();
+    await user.click(await screen.findByRole('button', { name: 'Mentor' }));
+    await waitFor(() => expect(currentPath()).toBe('/mentor'));
+    expect(screen.queryByText(/You signed in as/)).toBeNull();
+  });
+});
+
+describe('a user still loading when another tab changes the session', () => {
+  /** The next session check waits for the returned function, then answers with who was signed in before. */
+  function slowSessionCheck() {
+    const before = seedUser(demo('student').name).id;
+    const realGetMe = mockApi.getMe.bind(mockApi);
+    let answer = () => {};
+    vi.spyOn(mockApi, 'getMe').mockImplementationOnce(async () => {
+      const me = await realGetMe();
+      expect(me.id).toBe(before);
+      await new Promise<void>((resolve) => (answer = resolve));
+      return me;
+    });
+    return async () => {
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    };
+  }
+
+  /** Everyone this tab takes as signed in from now on. The end state hides a return: the next request is refused. */
+  function usersSeen() {
+    const seen: string[] = [];
+    const stop = queryClient.getQueryCache().subscribe(({ query }) => {
+      const name = query.queryKey[0] === 'me' ? (query.state.data as Me | null | undefined)?.name : undefined;
+      if (name) seen.push(name);
+    });
+    onTestFinished(stop);
+    return seen;
+  }
+
+  it('stays logged out when the late answer arrives', async () => {
+    await renderApp('/student', 'student');
+    await heading(/Aarav/);
+    const lateAnswer = slowSessionCheck();
+    void queryClient.invalidateQueries({ queryKey: ['me'] });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    getDb().current_user_id = null;
+    fromAnotherTab({ type: 'signed-out' });
+    await waitFor(() => expect(currentPath()).toBe('/login'));
+    const seen = usersSeen();
+    await lateAnswer();
+    expect(seen).toEqual([]);
+    expect(currentPath()).toBe('/login');
+  });
+
+  it('stays logged out when the tab was only just opening', async () => {
+    const lateAnswer = slowSessionCheck();
+    await renderApp('/student', 'student');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    getDb().current_user_id = null;
+    const seen = usersSeen();
+    fromAnotherTab({ type: 'signed-out' });
+    await lateAnswer();
+    await waitFor(() => expect(currentPath()).toBe('/login'));
+    expect(seen).toEqual([]);
+  });
+
+  it('loads the new account when the tab was only just opening', async () => {
+    const lateAnswer = slowSessionCheck();
+    await renderApp('/student', 'student');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const meera = seedUser(demo('mentor').name);
+    getDb().current_user_id = meera.id;
+    fromAnotherTab({ type: 'signed-in', userId: meera.id });
+    await lateAnswer();
+    await waitFor(() => expect(currentPath()).toBe('/mentor'));
   });
 });
 

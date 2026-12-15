@@ -33,16 +33,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
 
-  // Another user's data, or a signed-out user's, must never show: drop every cached query but `me`.
-  const dropOtherQueries = useCallback(() => client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' }), [client]);
+  // Another user's data, or a signed-out user's, must never show. Drop every cached query but `me`, and
+  // cancel a `me` still loading: its late answer is about the old session and would bring that user back.
+  const dropOldSession = useCallback(() => {
+    void client.cancelQueries({ queryKey: ['me'] });
+    client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+  }, [client]);
 
   const setUser = useCallback(
     (user: Me | null) => {
-      dropOtherQueries();
+      dropOldSession();
       client.setQueryData(['me'], user);
       announceSession(user ? { type: 'signed-in', userId: user.id } : { type: 'signed-out' });
     },
-    [client, dropOtherQueries],
+    [client, dropOldSession],
   );
 
   // A sign-in or sign-out in another tab changed the session cookie this tab uses too.
@@ -51,17 +55,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onSessionMessage((message) => {
         const current = client.getQueryData<Me | null>(['me']);
         if (message.type === 'signed-out') {
-          if (!current) return;
-          dropOtherQueries();
+          // Even with nobody shown yet: this tab may still be loading who was signed in.
+          dropOldSession();
           client.setQueryData(['me'], null);
-          toast('You logged out in another tab');
+          if (current) toast('You logged out in another tab');
         } else if (current?.id !== message.userId) {
           // Someone signed in: load who it is. useAccountSwitch then opens their home page.
-          dropOtherQueries();
+          dropOldSession();
           void client.invalidateQueries({ queryKey: ['me'] });
         }
       }),
-    [client, dropOtherQueries],
+    [client, dropOldSession],
   );
 
   const signInWithGoogle = useCallback(
