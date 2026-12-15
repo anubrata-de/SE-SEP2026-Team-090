@@ -58,3 +58,24 @@ def test_student_is_redirected_from_admin_pages(page: Page) -> None:
     page.goto(f"{BASE_URL}/admin/users", wait_until="networkidle")
     page.wait_for_url(re.compile(re.escape("/student") + r"/?$"))
     assert page.url.endswith("/student")
+
+
+def test_student_session_survives_a_full_page_reload(page: Page) -> None:
+    sign_in(page, "Student", "/student")
+    page.reload(wait_until="networkidle")
+    page.get_by_role("heading", name=re.compile(r"Good (morning|afternoon|evening), Aarav")).wait_for()
+    assert page.url.endswith("/student")
+
+
+def test_mentor_is_redirected_away_from_admin_pages(page: Page) -> None:
+    sign_in(page, "Mentor", "/mentor")
+    page.goto(f"{BASE_URL}/admin/users", wait_until="networkidle")
+    page.wait_for_url(re.compile(re.escape("/mentor") + r"/?$"))
+    assert page.url.endswith("/mentor")
+
+
+def test_guest_is_redirected_to_login_from_protected_pages(page: Page) -> None:
+    response = page.goto(f"{BASE_URL}/admin/users", wait_until="networkidle")
+    assert response is not None and response.status == 200
+    page.wait_for_url(re.compile(re.escape("/login") + r"/?$"))
+    page.get_by_role("heading", name="Log in").wait_for()
