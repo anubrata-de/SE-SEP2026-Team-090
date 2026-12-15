@@ -43,9 +43,9 @@ jobs:
         run: |
           python -m pip install -r requirements-e2e.txt
           python -m playwright install --with-deps chromium
-      - name: Start production preview
+      - name: Start mock-mode frontend for browser tests
         run: |
-          npm run preview -- --host 127.0.0.1 > /tmp/frontend-preview.log 2>&1 &
+          VITE_USE_MOCKS=true VITE_MOCK_DELAY_MS=0 npm run dev -- --host 127.0.0.1 > /tmp/frontend-e2e.log 2>&1 &
           python - <<'PY'
           import time
           import urllib.error
@@ -53,13 +53,13 @@ jobs:
 
           for _ in range(60):
               try:
-                  with urllib.request.urlopen("http://127.0.0.1:5173", timeout=2) as response:
+                  with urllib.request.urlopen("http://127.0.0.1:5173/login", timeout=2) as response:
                       if response.status == 200:
                           break
               except (urllib.error.URLError, TimeoutError):
                   time.sleep(1)
           else:
-              raise SystemExit("Vite preview did not become ready")
+              raise SystemExit("Mock-mode Vite dev server did not become ready")
           PY
       - name: Run Playwright end-to-end tests
         env:
