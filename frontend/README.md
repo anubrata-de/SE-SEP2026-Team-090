@@ -190,8 +190,8 @@ In another terminal:
 
 ```bash
 cd frontend
-FRONTEND_BASE_URL=http://127.0.0.1:4173 python -m pytest -q e2e
-python scripts/playwright_load.py --base-url http://127.0.0.1:4173 --requests 30 --concurrency 5
+FRONTEND_BASE_URL=http://127.0.0.1:5173 python -m pytest -q e2e
+python scripts/playwright_load.py --base-url http://127.0.0.1:5173 --requests 30 --concurrency 5
 ```
 
 The end-to-end suite checks Student, Mentor and Admin sign-in/navigation and verifies that a student is redirected away from admin pages. The bounded navigation probe measures browser document-navigation latency and throughput; it is not an API/database load test, a Core Web Vitals audit, or a sustained production load test. Start with the documented low request count and use only a local or staging environment you are authorized to test.
