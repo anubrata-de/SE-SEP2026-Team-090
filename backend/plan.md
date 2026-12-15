@@ -269,6 +269,36 @@ The CSV differs from the mock's first version in two ways, and the mock now does
 
 ---
 
+## Cosine similarity for mentor suggestions (US-10)
+
+**Implemented in the API and frontend mock.** Weighted cosine similarity ranks up to three mentors shown in **Suggested for you** (`GET /api/v1/mentors/suggestions`). The staging comparison and pilot review are pending.
+
+### Scoring
+
+Use the current database tag IDs as vector dimensions. Each active tag attached to a profile contributes a weight of 3 for a pathway, 2 for a domain or 1 for a skill. Deduplicate IDs. Define `weight(tags)` as the sum of those weights.
+
+```text
+similarity = weight(student_tags ∩ mentor_tags)
+             / sqrt(weight(student_tags) × weight(mentor_tags))
+```
+
+This is cosine similarity with each present tag's vector coordinate set to the square root of its weight. The result ranges from 0 to 1. An empty tag set or a pair with no shared active tags scores 0 and produces no suggestion. For example, if a student picks one pathway, domain and skill, a mentor with exactly those tags scores `1.0`. A mentor with those three plus two additional domains scores `6 / sqrt(6 × 10) ≈ 0.775`. Compare both cases during the pilot because mentors with broader profiles can still be relevant.
+
+### Implementation
+
+1. In [discovery/service.py](app/modules/discovery/service.py), reuse `MATCH_WEIGHTS` and the batched profile tag lookup. Build the student's active tag set and total weight once, then calculate each eligible mentor's score from their active tags. Compute from the existing database rows on every request so profile edits and admin-created tags take effect on the next fresh read. Renames preserve tag identity. Retired tags drop out of both scoring and suggestions' reasons.
+2. Apply the existing eligibility checks before ranking. Candidates must be verified, active and visible mentors who are accepting requests and have capacity. Exclude mentors who have a pending request, an existing mentorship, a cooldown or a block with the student. Sort by descending cosine similarity, then descending weighted active overlap, then lowercase name and mentor ID. Return up to three positive matches.
+3. Keep the response's integer `score` field and fill it with the weighted overlap of active tags. Use the order of the returned array to convey the cosine ranking. Build up to four reasons from active shared tags, using the existing reason wording. Keep the directory's `best` sort on its current overlap scoring for this rollout.
+4. Mirror the rules in the [frontend mock API](../frontend/src/mocks/api.ts). Document the ranking and `score` semantics in the route docstring and [mock API guide](../frontend/src/mocks/README.md). Regenerate `openapi.yaml` after updating the route description.
+
+### Verification and rollout
+
+- Extend the backend and frontend mock tests with the same example in which equal overlap gives different cosine scores. Cover empty and disjoint profiles, tie order, the top-three limit, and reasons that name only active shared tags. [Backend discovery tests](tests/discovery/test_discovery.py), [frontend mock tests](../frontend/tests/mocks/api.test.ts)
+- Create a tag through the admin API and assign it to a student and mentor whose other tags do not overlap. Verify that the mentor appears in suggestions, the reason uses the new name after a rename, and the mentor drops out after deactivation. Exercise existing exclusions for hidden, unverified, full and blocked mentors, mentors who have stopped accepting requests, and mentors with pending requests, mentorships or cooldowns.
+- In staging, run both rankings over representative profiles. Compare top-three relevance and the share of students with a suggestion by pathway, paying particular attention to students with few tags and mentors with broad profiles. During the pilot, track how often a request sent to a suggested mentor leads to a first agreed session. Keep the prior overlap ranking available for rollback until the pilot review.
+
+---
+
 ## Decisions to confirm
 
 | # | Decision | Proposal | Status |

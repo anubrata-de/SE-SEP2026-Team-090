@@ -40,7 +40,11 @@ def list_mentors(
 
 @router.get("/suggestions")
 def suggest_mentors(student: StudentUser, db: DbDep) -> list[MentorSuggestion]:
-    """Up to 3 open mentors who share tags with you, best match first, each with a score and up to 4 reasons."""
+    """Up to 3 open mentors who share active tags with you, ranked by weighted cosine similarity.
+
+    Each `score` is the weighted overlap of active tags (3 per pathway, 2 per domain, 1 per skill).
+    Each suggestion includes up to 4 reasons tied to those shared tags.
+    """
     return discovery.suggestions(db, student)
 
 

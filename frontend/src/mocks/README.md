@@ -191,7 +191,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 |---|---|---|---|
 | `listMentors(params)` | `GET /mentors` | Student, admin, mentor | See below |
 | `getMentor(id)` | `GET /mentors/{id}` | Student, admin | The card plus `experience`, `career`, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
-| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 3 mentors who are accepting requests, have a free place and share at least one tag with the student. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a `score` and up to 4 `reasons` |
+| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 3 mentors who are accepting requests, have a free place and share at least one active tag with the student. Weighted cosine similarity sets the order. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a weighted overlap `score` and up to 4 `reasons` |
 
 `listMentors` details:
 
@@ -205,7 +205,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 
 A mentor's `career` is a list of steps shown as a timeline on their profile, newest first. Each step has `kind` (`WORK` or `STUDY`), `title` (2 to 80), `organisation` (2 to 80), `start_year` (2015 to this year), `end_year` (null while current, otherwise from the start year to this year) and `summary` (0 to 300). `updateMentorProfile` replaces the whole list when `career` is given and leaves it alone when it's left out. More than 8 steps, or any invalid step, returns 400 `VALIDATION` with the field named, such as `career.0.end_year`. The list is stored and returned sorted: current steps first, then by end year, then by start year (`sortCareer` in [../utils/career.ts](../utils/career.ts)). The BS graduation isn't a step; the profile page adds it from `graduation_year`.
 
-The match score is 3 for each shared pathway, 2 for each shared domain and 1 for each shared skill, worked out from the current profiles on every call (US-10).
+Each shared pathway contributes 3 points, each shared domain 2 and each shared skill 1. The directory's `best` sort uses this overlap score. Suggestions divide the active overlap by the square root of the product of both profiles' total active tag weights. Ties use active overlap, then lowercase name and mentor ID. The suggestion `score` remains the weighted active overlap, and reasons use only shared active tags. Both rankings use the current profiles on every call (US-10).
 
 `request_eligibility` tells the request form whether this student can ask this mentor now, and if not, why. It checks, in this order: the student is verified, the account is active, the mentor is available, no pending request, no mentorship, no cooldown, no block, under the pending limit, the mentor is accepting, and the mentor isn't full. The ongoing limit depends on the kind of help, so it is reported separately as `ongoing_limit_reached`, and the form then offers a one-off call only.
 

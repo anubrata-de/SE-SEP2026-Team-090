@@ -27,6 +27,8 @@ import {
   type RequestStatus,
   type Settings,
   type StudentPerformanceRow,
+  type TagGroups,
+  type TagType,
   type VerificationQueueItem,
 } from '@/types';
 import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/utils/career';
@@ -277,27 +279,31 @@ function eligibility(d: Db, student: UserRow, mentorId: number): Eligibility {
   return ok;
 }
 
-// ---- Matching (US-10): weighted tag overlap, worked out at search time --------
+// ---- Matching (US-10) ------------------------------------------------------------
+
+const MATCH_WEIGHTS: Record<TagType, number> = { PATHWAY: 3, DOMAIN: 2, SKILL: 1 };
 
 function matchScore(d: Db, studentId: number, mentorId: number): { score: number; reasons: string[] } {
   const sp = d.student_profiles.find((p) => p.user_id === studentId);
   const mp = mentorProfileRow(d, mentorId);
   if (!sp) return { score: 0, reasons: [] };
-  const mine = groupTags(d, sp.tag_ids);
-  const theirs = new Set(mp.tag_ids);
+  return matchTags(groupTags(d, sp.tag_ids), new Set(mp.tag_ids));
+}
+
+function matchTags(mine: TagGroups, theirs: ReadonlySet<number>): { score: number; reasons: string[] } {
   const reasons: string[] = [];
   let score = 0;
   for (const t of mine.pathways.filter((x) => theirs.has(x.id))) {
-    score += 3;
+    score += MATCH_WEIGHTS.PATHWAY;
     reasons.push(`Same pathway: ${t.name}`);
   }
   for (const t of mine.domains.filter((x) => theirs.has(x.id))) {
-    score += 2;
+    score += MATCH_WEIGHTS.DOMAIN;
     reasons.push(`Same domain: ${t.name}`);
   }
   const skills = mine.skills.filter((x) => theirs.has(x.id)).length;
   if (skills) {
-    score += skills;
+    score += skills * MATCH_WEIGHTS.SKILL;
     reasons.push(`${skills} of your skills match`);
   }
   return { score, reasons };
@@ -1048,16 +1054,33 @@ export const mockApi: Api = {
   getMentorSuggestions: () =>
     handle((d) => {
       const student = requireRole(d, 'STUDENT');
+      const weights = new Map(d.tags.filter((tag) => tag.active).map((tag) => [tag.id, MATCH_WEIGHTS[tag.type]] as const));
+      const studentIds = new Set(d.student_profiles.find((profile) => profile.user_id === student.id)?.tag_ids);
+      const totalWeight = (ids: ReadonlySet<number>) => [...ids].reduce((total, id) => total + (weights.get(id) ?? 0), 0);
+      const studentWeight = totalWeight(studentIds);
+      if (!studentWeight) return [];
+      const mine = groupTags(d, [...studentIds].filter((id) => weights.has(id)));
+
       return d.users
         .filter(isDiscoverableMentor)
-        .filter((u) => availability(d, mentorProfileRow(d, u.id)) === 'OPEN' && !relationship(d, student.id, u.id) && !isBlockedPair(d, student.id, u.id))
-        .map((u): MentorSuggestion => {
-          const { score, reasons } = matchScore(d, student.id, u.id);
-          return { ...mentorCard(d, u.id, student), score, reasons: reasons.slice(0, 4) };
+        .flatMap((user) => {
+          const profile = mentorProfileRow(d, user.id);
+          if (availability(d, profile) !== 'OPEN' || relationship(d, student.id, user.id) || isBlockedPair(d, student.id, user.id)) return [];
+
+          const mentorIds = new Set(profile.tag_ids);
+          const { score, reasons } = matchTags(mine, mentorIds);
+          if (!score) return [];
+
+          const cosineSquared = score ** 2 / (studentWeight * totalWeight(mentorIds));
+          return [{ user, name: user.name.toLowerCase(), cosineSquared, score, reasons }];
         })
-        .filter((s) => s.score > 0)
-        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-        .slice(0, 3);
+        .sort((a, b) => {
+          const byScore = b.cosineSquared - a.cosineSquared || b.score - a.score;
+          if (byScore) return byScore;
+          return a.name === b.name ? a.user.id - b.user.id : a.name < b.name ? -1 : 1;
+        })
+        .slice(0, 3)
+        .map(({ user, score, reasons }): MentorSuggestion => ({ ...mentorCard(d, user.id, student), score, reasons: reasons.slice(0, 4) }));
     }),
 
   // Mentoring requests -------------------------------------------------------------

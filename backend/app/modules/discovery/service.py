@@ -298,28 +298,39 @@ def mentor_detail(db: Session, viewer: User, mentor_id: int) -> MentorDetail:
 
 
 def suggestions(db: Session, student: User) -> list[MentorSuggestion]:
-    """Up to 3 open mentors who share at least one tag with the student, best match first.
+    """Up to 3 open mentors ranked by weighted cosine similarity over active tags.
 
     Mentors the student already has a pending request, mentorship, cooldown or block with are left out.
     """
-    mine = profiles.tags_by_user(db, [student.id])[student.id]
+    mine = {tag.id: tag for tag in profiles.tags_by_user(db, [student.id])[student.id] if tag.active}
     if not mine:
         return []
+    student_weight = sum(MATCH_WEIGHTS[tag.type] for tag in mine.values())
     rows = discoverable_mentors(db)
     facts = _facts(db, student, [user.id for user, _ in rows])
     assert facts.student_links is not None
 
-    found: list[tuple[int, tuple[str, int], MentorSuggestion]] = []
+    found: list[tuple[float, int, User, MentorProfile, set[int]]] = []
     for user, profile in rows:
         if availability(profile, facts.places[user.id]) != Availability.OPEN:
             continue
         if facts.student_links.relationship(user.id) is not None or user.id in facts.student_links.blocked:
             continue
-        score, reasons = match(mine, {tag.id for tag in facts.tags[user.id]})
-        if score > 0:
-            suggestion = MentorSuggestion(
-                **_card_fields(user, profile, facts), score=score, reasons=reasons[:SUGGESTION_REASONS_LIMIT]
-            )
-            found.append((score, _name_key(user), suggestion))
-    found.sort(key=lambda item: (-item[0], item[1]))
-    return [suggestion for _, _, suggestion in found[:SUGGESTION_LIMIT]]
+        mentor_weights = {tag.id: MATCH_WEIGHTS[tag.type] for tag in facts.tags[user.id] if tag.active}
+        shared_ids = mine.keys() & mentor_weights.keys()
+        if not shared_ids:
+            continue
+        overlap = sum(mentor_weights[tag_id] for tag_id in shared_ids)
+        # Squaring the nonnegative cosine preserves its ranking and avoids square roots in ties.
+        cosine_squared = overlap**2 / (student_weight * sum(mentor_weights.values()))
+        found.append((cosine_squared, overlap, user, profile, shared_ids))
+
+    found.sort(key=lambda row: (-row[0], -row[1], *_name_key(row[2])))
+    return [
+        MentorSuggestion(
+            **_card_fields(user, profile, facts),
+            score=overlap,
+            reasons=match(mine.values(), shared_ids)[1][:SUGGESTION_REASONS_LIMIT],
+        )
+        for _, overlap, user, profile, shared_ids in found[:SUGGESTION_LIMIT]
+    ]
