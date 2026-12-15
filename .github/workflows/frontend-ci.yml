@@ -67,3 +67,70 @@ jobs:
         run: python -m pytest -q e2e
       - name: Run bounded Playwright navigation probe
         run: python scripts/playwright_load.py --base-url http://127.0.0.1:5173 --requests 30 --concurrency 5
+
+  full-stack-e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: Export shared demo data for the backend
+        run: npm run export:mock-data
+        working-directory: frontend
+      - name: Install backend and browser test dependencies
+        run: python -m pip install -r backend/requirements-dev.txt playwright==1.57.0
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Start backend with shared demo data
+        run: |
+          cd backend
+          APP_ENV=development USE_MOCK_DATA=true DEV_FAKE_GOOGLE=true GOOGLE_CLIENT_ID=ci-test-client SECRET_KEY=ci-integration-test-secret CORS_ORIGINS=http://127.0.0.1:5173 ADMIN_EMAILS=mentoring.admin@study.iitm.ac.in python -m app > /tmp/backend-integration.log 2>&1 &
+          python - <<'PY'
+          import time
+          import urllib.error
+          import urllib.request
+
+          for _ in range(60):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health", timeout=2) as response:
+                      if response.status == 200:
+                          break
+              except (urllib.error.URLError, TimeoutError):
+                  time.sleep(1)
+          else:
+              raise SystemExit("Mock-data backend did not become ready; inspect /tmp/backend-integration.log")
+          PY
+      - name: Start frontend against the real backend API
+        run: |
+          cd frontend
+          VITE_USE_MOCKS=false VITE_DEV_SIGN_IN=true VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1 npm run dev -- --host 127.0.0.1 > /tmp/frontend-integration.log 2>&1 &
+          python - <<'PY'
+          import time
+          import urllib.error
+          import urllib.request
+
+          for _ in range(60):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:5173/login", timeout=2) as response:
+                      if response.status == 200:
+                          break
+              except (urllib.error.URLError, TimeoutError):
+                  time.sleep(1)
+          else:
+              raise SystemExit("Frontend dev server did not become ready; inspect /tmp/frontend-integration.log")
+          PY
+      - name: Run Playwright browser tests against the backend API
+        env:
+          FRONTEND_BASE_URL: http://127.0.0.1:5173
+        run: python -m pytest -q frontend/e2e/test_smoke.py
+      - name: Run bounded browser navigation probe against the full stack
+        run: python frontend/scripts/playwright_load.py --base-url http://127.0.0.1:5173 --requests 30 --concurrency 5
