@@ -172,3 +172,28 @@ The mentor's UI review added two things, both now on the backend:
 
 5. **Career path:** `career` on the mentor profile (`GET`/`PUT /me/mentor-profile`, `GET /mentors/{id}`), stored as up to 8 steps per mentor. The rules are in [src/mocks/README.md](src/mocks/README.md#career-path).
 6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/utils/health.ts` and, with the same values, in `backend/app/modules/insights/constants.py`. Change both together so the page's legend stays true.
+
+
+## Browser tests and frontend load probe
+
+The Python Playwright checks exercise the built production frontend in mock mode, using Chromium:
+
+```bash
+cd frontend
+python -m pip install -r requirements-e2e.txt
+python -m playwright install chromium
+VITE_USE_MOCKS=true npm run build
+npm run preview -- --host 127.0.0.1
+```
+
+In another terminal:
+
+```bash
+cd frontend
+FRONTEND_BASE_URL=http://127.0.0.1:4173 python -m pytest -q e2e
+python scripts/playwright_load.py --base-url http://127.0.0.1:4173 --requests 30 --concurrency 5
+```
+
+The end-to-end suite checks Student, Mentor and Admin sign-in/navigation and verifies that a student is redirected away from admin pages. The bounded navigation probe measures browser document-navigation latency and throughput; it is not an API/database load test, a Core Web Vitals audit, or a sustained production load test. Start with the documented low request count and use only a local or staging environment you are authorized to test.
+
+GitHub Actions runs the frontend typecheck, complete Vitest suite with configured coverage thresholds, production build, Chromium end-to-end suite and bounded navigation probe on frontend pull requests.
