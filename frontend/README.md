@@ -51,6 +51,7 @@ The email's structure decides the role. Students use their roll number at their 
 |---|---|---|
 | Student | `22f1000101@ds.study.iitm.ac.in` (Aarav Sen) | Pending requests, an ongoing and a one-off mentorship, booked and proposed sessions, feedback to give |
 | Mentor | `meera.iyer@alumni.iitm.ac.in` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
+| Mentor | `vikram.rao@alumni.iitm.ac.in` (Vikram Rao) | An ongoing mentorship, and a one-off one with Aarav Sen |
 | Admin | `mentoring.admin@study.iitm.ac.in` | Insights, 17 accounts to verify, 2 open reports, settings, audit log |
 | Student | `23f1000207@ds.study.iitm.ac.in` (Neha Bose) | The "waiting for an admin" page, until an admin verifies her |
 | Mentor | `tarun.bhat@alumni.iitm.ac.in` (Tarun Bhat) | The rejection reason, then edit profile and resubmit, until an admin verifies him |

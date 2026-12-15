@@ -34,6 +34,7 @@ const NEHA_EMAIL = '23f1000207@ds.study.iitm.ac.in';
 export const DEMO_ACCOUNTS = [
   { key: 'student', label: 'Student', name: 'Aarav Sen', email: AARAV_EMAIL },
   { key: 'mentor', label: 'Mentor', name: 'Meera Iyer', email: 'meera.iyer@alumni.iitm.ac.in' },
+  { key: 'other-mentor', label: 'Mentor', name: 'Vikram Rao', email: 'vikram.rao@alumni.iitm.ac.in' },
   { key: 'admin', label: 'Admin', name: 'Program Admin', email: 'mentoring.admin@study.iitm.ac.in' },
   // Neha starts out waiting for verification and Tarun rejected, but an admin can change that, so they're
   // labelled by role only, like everyone else.

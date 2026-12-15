@@ -33,6 +33,14 @@ describe('logging in', () => {
     await waitFor(() => expect(currentPath()).toBe('/admin'));
   });
 
+  it('signs in as the other active mentor from the account chooser', async () => {
+    const { user } = await open();
+    const dialog = await chooser(user);
+    await user.click(within(within(dialog).getByRole('list', { name: 'Demo accounts' })).getByText('Vikram Rao'));
+    expect(await screen.findByText('Welcome back, Vikram')).toBeTruthy();
+    await waitFor(() => expect(currentPath()).toBe('/mentor'));
+  });
+
   it('sends an unverified account to the waiting page', async () => {
     const { user } = await open();
     const dialog = await chooser(user);
@@ -49,6 +57,7 @@ describe('logging in', () => {
     expect(list.getAllByRole('button').map((b) => b.querySelector('.font-medium')!.textContent)).toEqual([
       'Aarav Sen · Student',
       'Meera Iyer · Mentor',
+      'Vikram Rao · Mentor',
       'Program Admin · Admin',
       'Neha Bose · Student',
       'Tarun Bhat · Mentor',

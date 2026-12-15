@@ -5,7 +5,7 @@ import { page } from '@/routes/lazyPage';
 /** Pages for verified students. */
 export const studentRoutes: RouteObject[] = [
   { path: '/student', handle: { wide: true }, lazy: page(() => import('@/pages/student/Dashboard'), 'StudentDashboard') },
-  { path: '/mentors', lazy: page(() => import('@/pages/student/FindMentors'), 'FindMentorsPage') },
+  { path: '/mentors', handle: { wide: true }, lazy: page(() => import('@/pages/student/FindMentors'), 'FindMentorsPage') },
   { path: '/mentors/:id', lazy: page(() => import('@/pages/student/MentorProfile'), 'MentorProfilePage') },
   { path: '/student/requests', lazy: page(() => import('@/pages/student/MyRequests'), 'MyRequestsPage') },
 ];

@@ -377,7 +377,7 @@ Sign in as anyone in the data by typing their email into the mock Google chooser
 - mentors: `first.last@alumni.iitm.ac.in`
 - the admin: `mentoring.admin@study.iitm.ac.in`
 
-The log-in page has buttons for the five demo accounts in [frontend/README.md](../../README.md#demo-logins).
+The log-in page has buttons for three of the six demo accounts in [frontend/README.md](../../README.md#demo-logins); the account chooser lists all of them.
 
 | Data | Count |
 |---|---|

@@ -2,9 +2,11 @@ import { Link } from 'react-router';
 import { Sparkles } from 'lucide-react';
 import type { MentorCard as MentorCardData, MentorSuggestion } from '@/types';
 import { PersonAvatar } from '@/components/PersonAvatar';
+import { statusTone } from '@/components/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { toneEdge } from '@/constants/tone';
 import { formatDay } from '@/utils/format';
 import { cn } from '@/utils/cn';
 
@@ -46,49 +48,49 @@ export function MentorCard({ mentor, suggestion }: { mentor: MentorCardData | Me
   const reasons = 'reasons' in mentor ? mentor.reasons : [];
   const first = mentor.name.split(' ')[0];
   const canAsk = mentor.availability === 'OPEN' && !mentor.relationship;
+  const tone = statusTone({ kind: 'availability', status: mentor.availability });
   return (
-    <Card className={cn('flex h-full flex-col gap-3.5 p-6', suggestion && 'shadow-neu-xl')}>
+    <Card className={cn('flex h-full flex-col gap-3 rounded-2xl border border-button-edge/40 py-3.5 pl-5 pr-4 shadow-neu-sm', toneEdge(tone))}>
       <div className="flex items-center gap-3">
-        <PersonAvatar name={mentor.name} size="lg" />
-        <div className="flex min-w-0 flex-col">
-          <Link
-            to={`/mentors/${mentor.id}`}
-            className="truncate text-base font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {mentor.name}
-          </Link>
-          <span className="text-sm text-muted-foreground">
-            Graduated {mentor.graduation_year} · {mentor.current_role}, {mentor.organisation}
+        <PersonAvatar name={mentor.name} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="flex items-baseline gap-2">
+            <Link
+              to={`/mentors/${mentor.id}`}
+              className="truncate font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {mentor.name}
+            </Link>
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">Graduated {mentor.graduation_year}</span>
+          </span>
+          <span className="truncate text-sm text-muted-foreground" title={`${mentor.current_role}, ${mentor.organisation}`}>
+            {mentor.current_role}, {mentor.organisation}
           </span>
         </div>
       </div>
       {suggestion && reasons.length > 0 ? (
-        <div className="flex flex-col gap-1.5 rounded-2xl px-4 py-3 shadow-neu-inset-sm">
-          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-primary-hover">
+        <div className="text-[13px] leading-snug text-subtle">
+          <span className="flex items-center gap-1.5 font-semibold text-primary-hover">
             <Sparkles className="size-3.5" aria-hidden="true" />
             Why we suggested {first}
           </span>
-          <ul className="flex flex-col gap-1 text-sm text-subtle">
-            {reasons.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
+          {reasons.join(' · ')}
         </div>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {[...mentor.pathways, ...mentor.domains].slice(0, 4).map((t) => (
-            <Badge key={t.id} variant="tag">
+            <Badge key={t.id} variant="tag" className="px-2.5 py-1 text-xs">
               {t.name}
             </Badge>
           ))}
         </div>
       )}
-      <div className="mt-auto flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
+      <div className="mt-auto flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col">
           <AvailabilityLine mentor={mentor} />
           <RelationshipLine mentor={mentor} />
         </div>
-        <Button asChild variant={suggestion && canAsk ? 'default' : 'outline'}>
+        <Button asChild size="sm" variant={suggestion && canAsk ? 'default' : 'outline'} className="shrink-0">
           <Link to={`/mentors/${mentor.id}`} aria-label={`${suggestion && canAsk ? 'View and request' : 'View profile of'} ${mentor.name}`}>
             {suggestion && canAsk ? 'View and request' : 'View profile'}
           </Link>

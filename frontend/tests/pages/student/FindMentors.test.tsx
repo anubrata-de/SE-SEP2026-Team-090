@@ -23,24 +23,25 @@ async function open() {
 }
 
 describe('Find a mentor', () => {
-  it('suggests mentors with the reasons, and lists every mentor nine to a page', async () => {
+  it('suggests mentors with the reasons, and lists every mentor twelve to a page', async () => {
     await open();
     const suggested = screen.getByRole('region', { name: 'Suggested for you' });
     expect(within(suggested).getAllByText(/Why we suggested/).length).toBeGreaterThan(0);
-    expect(within(allMentors()).getAllByRole('link', { name: /^View profile of/ })).toHaveLength(9);
+    expect(within(allMentors()).getAllByRole('link', { name: /^View profile of/ })).toHaveLength(12);
   });
 
   it('pages through the results', async () => {
     const { user } = await open();
     expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Page 3' }));
-    await waitFor(() => expect(filters().page).toBe(3));
-    expect(screen.getByRole('button', { name: 'Page 3' }).getAttribute('aria-current')).toBe('page');
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await waitFor(() => expect(filters().page).toBe(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Page 2' }).getAttribute('aria-current')).toBe('page'));
     expect((screen.getByRole('button', { name: 'Next page' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Previous page' }));
-    await waitFor(() => expect(filters().page).toBe(2));
+    await waitFor(() => expect(filters().page).toBe(1));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Next page' }) as HTMLButtonElement).disabled).toBe(false));
     await user.click(screen.getByRole('button', { name: 'Next page' }));
-    await waitFor(() => expect(filters().page).toBe(3));
+    await waitFor(() => expect(filters().page).toBe(2));
   });
 
   it('searches by text, hides suggestions while filtering, and clears', async () => {
@@ -97,7 +98,7 @@ describe('Find a mentor', () => {
 
     await choose(user, 'Domain', 'Data science');
     await waitFor(() => expect(filters().domain).toBeTruthy());
-    expect(within(allMentors()).getAllByRole('link', { name: /^View profile of/ })).toHaveLength(9);
+    expect(within(allMentors()).getAllByRole('link', { name: /^View profile of/ })).toHaveLength(12);
     expect(within(allMentors()).queryByRole('status', { name: 'Loading' })).toBeNull();
 
     answer();
