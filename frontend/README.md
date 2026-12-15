@@ -176,14 +176,13 @@ The mentor's UI review added two things, both now on the backend:
 
 ## Browser tests and frontend load probe
 
-The Python Playwright checks exercise the built production frontend in mock mode, using Chromium:
+The Python Playwright checks exercise the interactive frontend in mock mode, using Chromium. Start the Vite dev server with the mock API enabled:
 
 ```bash
 cd frontend
 python -m pip install -r requirements-e2e.txt
 python -m playwright install chromium
-VITE_USE_MOCKS=true npm run build
-npm run preview -- --host 127.0.0.1
+VITE_USE_MOCKS=true VITE_MOCK_DELAY_MS=0 npm run dev -- --host 127.0.0.1
 ```
 
 In another terminal:
@@ -194,6 +193,6 @@ FRONTEND_BASE_URL=http://127.0.0.1:5173 python -m pytest -q e2e
 python scripts/playwright_load.py --base-url http://127.0.0.1:5173 --requests 30 --concurrency 5
 ```
 
-The end-to-end suite checks Student, Mentor and Admin sign-in/navigation and verifies that a student is redirected away from admin pages. The bounded navigation probe measures browser document-navigation latency and throughput; it is not an API/database load test, a Core Web Vitals audit, or a sustained production load test. Start with the documented low request count and use only a local or staging environment you are authorized to test.
+The end-to-end suite checks Student, Mentor and Admin sign-in/navigation, session persistence, role-based access and guest redirects. CI builds and type-checks the production bundle separately; browser interaction tests use the mock-mode dev server so the mock authentication flow is tested directly. The bounded navigation probe measures browser document-navigation latency and throughput; it is not an API/database load test, a Core Web Vitals audit, or a sustained production load test. Start with the documented low request count and use only a local or staging environment you are authorized to test.
 
-GitHub Actions runs the frontend typecheck, complete Vitest suite with configured coverage thresholds, production build, Chromium end-to-end suite and bounded navigation probe on frontend pull requests.
+GitHub Actions runs the frontend typecheck, complete Vitest suite with configured coverage thresholds, production build, Chromium end-to-end suite and bounded navigation probe on frontend pull requests. A separate full-stack job runs the same browser suite against the real backend API with development sign-in enabled.
