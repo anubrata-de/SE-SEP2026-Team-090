@@ -8,8 +8,8 @@ import type { MentorSuggestion, SuggestionTier } from '@/types';
 
 const TIERS: SuggestionTier[] = ['STRONG', 'RELATED'];
 
-/** Which colour is which tier, with how many of each there are. */
-function TierKey({ mentors }: { mentors: MentorSuggestion[] }) {
+/** Which colour is which tier, with how many of each there are. Find a mentor shows it beside the panel's title. */
+export function TierKey({ mentors }: { mentors: MentorSuggestion[] }) {
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="Suggestion tiers">
       {TIERS.map((tier) => {
@@ -61,9 +61,8 @@ export function SuggestionCarousel({ mentors }: { mentors: MentorSuggestion[] })
 
   return (
     <div role="region" aria-roledescription="carousel" aria-label="Suggested mentors" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <TierKey mentors={mentors} />
-        <div className="ml-auto flex gap-2">
+      <div className="flex justify-end">
+        <div className="flex gap-2">
           <Button variant="outline" size="icon" className="size-9" aria-label="Previous mentors" disabled={edges.start} onClick={() => move(-1)}>
             <ChevronLeft />
           </Button>

@@ -40,7 +40,9 @@ describe('Find a mentor', () => {
     const tiers = slides.map((slide) => within(slide).getByText(/^(Strong match|Related field)$/).textContent);
     expect(tiers).toEqual([...tiers].sort((a, b) => (a === b ? 0 : a === 'Strong match' ? -1 : 1)));
     expect(slides[0]!.getAttribute('aria-label')).toMatch(/strong match$/);
-    const key = within(carousel).getByRole('list', { name: 'Suggestion tiers' });
+    // The key sits beside the panel's title, above the carousel and its buttons.
+    const key = within(screen.getByRole('region', { name: 'Suggested for you' })).getByRole('list', { name: 'Suggestion tiers' });
+    expect(carousel.contains(key)).toBe(false);
     expect(within(key).getByText('Strong match')).toBeTruthy();
 
     // jsdom doesn't lay anything out: give the row a width so the buttons have somewhere to go.

@@ -6,7 +6,7 @@ import { api } from '@/api';
 import { Panel, PanelEmpty, PanelLoading } from '@/components/Dashboard';
 import { QueryView } from '@/components/QueryState';
 import { MentorCard } from '@/pages/student/components/MentorCard';
-import { SuggestionCarousel } from '@/pages/student/components/SuggestionCarousel';
+import { SuggestionCarousel, TierKey } from '@/pages/student/components/SuggestionCarousel';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -172,7 +172,12 @@ export function FindMentorsPage() {
       </Card>
 
       {!active && (
-        <Panel title="Suggested for you" icon={Sparkles} tone="default">
+        <Panel
+          title="Suggested for you"
+          icon={Sparkles}
+          tone="default"
+          action={suggestions.data?.length ? <TierKey mentors={suggestions.data} /> : undefined}
+        >
           <QueryView query={suggestions} loading={<PanelLoading />}>
             {(items) =>
               items.length ? (

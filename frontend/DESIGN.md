@@ -100,7 +100,7 @@ Rules:
 - **Dots and edge bars use the `-mark` shades** (`success-mark`, `warning-mark`), which keep at least 3:1 contrast on the page colour (#E4E9F1). Text uses the darker `success` and `warning` tokens.
 - **Deadlines get louder as they near** (`deadlineTone()`): a reply or feedback deadline is blue while there's time, amber within 2 days and red on its last day, so the most urgent item on a page is the one that stands out.
 - **Actions that can't be undone are red text**: Cancel session, End early, Block. The confirm button inside their dialog is red too.
-- **Suggested mentors are coloured by tier**: a strong match (shares your pathway, close tags) is green and a related field is blue, on the card's edge bar and its badge, with the tier always written on the card. Every suggested mentor is open, so on suggestions the colour shows the tier instead of availability. On Find a mentor they scroll sideways in a carousel with a key showing how many of each there are.
+- **Suggested mentors are coloured by tier**: a strong match (shares your pathway, close tags) is green and a related field is blue, on the card's edge bar and its badge, with the tier always written on the card. Every suggested mentor is open, so on suggestions the colour shows the tier instead of availability. On Find a mentor they scroll sideways in a carousel, with a key beside the panel's title showing how many of each there are. The dashboard shows only as many as the student has request places left (R1), and none once every place is taken.
 - **Navigation counts say how urgent they are** (`COUNT_TONE`): open safety reports are red, queues waiting on you (requests to answer, accounts to verify) are amber, both with white text.
 
 ## Soft UI
