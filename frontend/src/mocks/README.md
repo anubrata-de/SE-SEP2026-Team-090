@@ -32,6 +32,7 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
 | [semantics.ts](semantics.ts), [relatedFields.json](relatedFields.json) | How close two terms are, and how similar a student and a mentor are (D-18). The JSON is a copy of the backend's |
 | [terms.ts](terms.ts), [terms.json](terms.json) | One spelling for the terms students add (D-18). The JSON is a copy of the backend's |
+| [coach.ts](coach.ts), [coach.json](coach.json) | Tips on a draft request. The JSON is a copy of the backend's word lists |
 | [clock.ts](clock.ts) | The mock's "now", which tests can move forward |
 | [api.test.ts](../../tests/mocks/api.test.ts) | Acceptance tests (Vitest) |
 | [index.ts](index.ts) | Public exports: `mockApi`, `DEMO_ACCOUNTS`, `mockGoogleCredential`, `clock`, `resetDb` |
@@ -217,6 +218,7 @@ Each shared pathway contributes 3 points, each shared domain 2 and each shared s
 
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
+| `coachRequest(input)` | `POST /requests/coach` | Student | The backend's writing checks, word for word. Fit comes from related fields only: the backend also has a local text model that matches by meaning, which the mock doesn't run. A question naming no field gets no fit. Saves nothing |
 | `createRequest(input)` | `POST /requests` | Verified, active student | Checks the decision (an active pathway tag), what was already tried (10 to 1000), the question (50 to 600, D-06) and the mode (one the mentor offers). Then makes the `request_eligibility` checks, and the ongoing limit for an ongoing request. Expires after 7 days. Notifies the mentor |
 | `listRequests(params)` | `GET /requests` | Student, mentor | Sent (student) or received (mentor), newest first, filtered by `status` |
 | `getRequest(id)` | `GET /requests/{id}` | Its student, its mentor, admin | |

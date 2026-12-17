@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, Lock, Send, Star } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { CircleAlert, CircleCheck, Lightbulb, Lock, Send, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage, isApiError } from '@/api';
 import { Field } from '@/components/Field';
@@ -24,7 +24,7 @@ import { useAction } from '@/cachingClient/query';
 import { RULES } from '@/constants/rules';
 import { useTitle } from '@/hooks/useTitle';
 import { cn } from '@/utils/cn';
-import { MODES, type MentorDetail, type Mode } from '@/types';
+import { MODES, type CoachResult, type MentorDetail, type Mode } from '@/types';
 
 /** Where to send the student when they can't request this mentor. */
 function eligibilityLink(detail: MentorDetail): { to: string; label: string } | null {
@@ -41,6 +41,51 @@ function eligibilityLink(detail: MentorDetail): { to: string; label: string } | 
     default:
       return null;
   }
+}
+
+const FIT_ALERT = { GOOD: 'success', PARTIAL: 'info', WEAK: 'warning' } as const;
+
+/** What the request coach found. Suggestions only: sending is never blocked. */
+function CoachPanel({ result }: { result: CoachResult }) {
+  const { tips, fit } = result;
+  return (
+    <section aria-label="Suggestions for your request" className="flex flex-col gap-3">
+      {fit && (
+        <Alert variant={FIT_ALERT[fit.level]}>
+          {fit.level === 'GOOD' ? <CircleCheck aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}
+          <div className="flex flex-col gap-1">
+            <span>{fit.message}</span>
+            {fit.better.length > 0 && (
+              <span>
+                Closer to this question:{' '}
+                {fit.better.map((m, i) => (
+                  <span key={m.id}>
+                    {i > 0 && ', '}
+                    <Link to={`/mentors/${m.id}`} className="font-semibold underline underline-offset-4">
+                      {m.name}
+                    </Link>{' '}
+                    ({m.current_role})
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
+        </Alert>
+      )}
+      {tips.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {tips.map((tip) => (
+            <li key={tip.code} className="flex gap-2.5 text-[15px]">
+              <Lightbulb aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+              <span>{tip.message}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[15px] text-success">Clear and specific. It's ready to send.</p>
+      )}
+    </section>
+  );
 }
 
 function RequestForm({ mentor }: { mentor: MentorDetail }) {
@@ -81,6 +126,11 @@ function RequestForm({ mentor }: { mentor: MentorDetail }) {
       },
     },
   );
+
+  const check = useMutation({
+    mutationFn: () =>
+      api.coachRequest({ mentor_id: mentor.id, decision_tag_id: decision ? Number(decision) : null, already_tried: tried, question }),
+  });
 
   const length = question.trim().length;
   const lengthOk = length >= RULES.questionMin && length <= RULES.questionMax;
@@ -207,10 +257,26 @@ function RequestForm({ mentor }: { mentor: MentorDetail }) {
           </fieldset>
         </fieldset>
 
-        <Button type="submit" size="lg" disabled={!eligibility.allowed || send.isPending}>
-          {send.isPending ? <Spinner /> : <Send />}
-          Send request
-        </Button>
+        {check.data && <CoachPanel result={check.data} />}
+        {check.isError && <p className="text-sm text-muted-foreground">Couldn't check your request just now. You can still send it.</p>}
+
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => check.mutate()}
+            disabled={!eligibility.allowed || check.isPending || !question.trim()}
+            className="sm:flex-1"
+          >
+            {check.isPending ? <Spinner /> : <Lightbulb />}
+            {check.data ? 'Check again' : 'Check my request'}
+          </Button>
+          <Button type="submit" size="lg" disabled={!eligibility.allowed || send.isPending} className="sm:flex-1">
+            {send.isPending ? <Spinner /> : <Send />}
+            Send request
+          </Button>
+        </div>
       </form>
     </Card>
   );

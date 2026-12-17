@@ -7,6 +7,8 @@ import type {
   AuditSearchParams,
   AvailabilityInput,
   CreateReportInput,
+  CoachInput,
+  CoachResult,
   CreateRequestInput,
   DeclineRequestInput,
   FeedbackInsight,
@@ -129,6 +131,8 @@ export interface Api {
 
   // Mentoring requests (E4)
   createRequest(input: CreateRequestInput): Promise<MentoringRequest>;
+  /** Tips on a draft request before it's sent. Saves nothing (POST /requests/coach). */
+  coachRequest(input: CoachInput): Promise<CoachResult>;
   listRequests(params?: { status?: RequestStatus }): Promise<MentoringRequest[]>;
   getRequest(requestId: number): Promise<MentoringRequest>;
   acceptRequest(requestId: number): Promise<MentoringRequest>;

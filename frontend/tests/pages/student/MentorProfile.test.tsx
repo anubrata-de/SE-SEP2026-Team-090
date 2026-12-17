@@ -246,3 +246,40 @@ describe('the kind of help on offer', () => {
     expect(screen.getByLabelText('One-off call').getAttribute('aria-checked')).toBe('true');
   });
 });
+
+describe('checking a request before sending', () => {
+  it('shows tips and points to a closer mentor, without sending anything', async () => {
+    const { user } = await openMentor('Sana Kapoor');
+    const before = getDb().requests.length;
+    expect((screen.getByRole('button', { name: 'Check my request' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.type(screen.getByLabelText('What have you already tried?'), 'nothing');
+    await user.type(screen.getByLabelText('Your question'), 'Which quantitative finance skills matter? Any advice?');
+    await user.click(screen.getByRole('button', { name: 'Check my request' }));
+
+    const panel = await screen.findByRole('region', { name: 'Suggestions for your request' });
+    expect(within(panel).getByText(/This seems far from Sana's experience \(MS Data Science student\)/)).toBeTruthy();
+    expect(within(panel).getByRole('link', { name: 'Kiran Shetty' }).getAttribute('href')).toBe(`/mentors/${seedUser('Kiran Shetty').id}`);
+    expect(within(panel).getByText(/Say what you've actually done so far/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    expect(getDb().requests).toHaveLength(before);
+  });
+
+  it('says so when the request is ready', async () => {
+    const { user } = await openMentor('Kiran Shetty');
+    await user.type(screen.getByLabelText('What have you already tried?'), 'Did two courses on derivatives pricing and asked a senior at a trading firm.');
+    await user.type(screen.getByLabelText('Your question'), 'Should I learn C++ or stay with Python for quantitative finance roles in 2027?');
+    await user.click(screen.getByRole('button', { name: 'Check my request' }));
+    const panel = await screen.findByRole('region', { name: 'Suggestions for your request' });
+    expect(within(panel).getByText("Good fit: this is close to Kiran's experience (Quant developer).")).toBeTruthy();
+    expect(within(panel).getByText("Clear and specific. It's ready to send.")).toBeTruthy();
+  });
+
+  it('still lets the student send when the check fails', async () => {
+    vi.spyOn(mockApi, 'coachRequest').mockRejectedValueOnce(new ApiError(0, 'NETWORK', 'Offline'));
+    const { user } = await openMentor('Sana Kapoor');
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Check my request' }));
+    expect(await screen.findByText("Couldn't check your request just now. You can still send it.")).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Send request' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

@@ -84,6 +84,7 @@ mocks/
 ├── seed.ts               Sample data and demo accounts, generated from a fixed random seed
 ├── semantics.ts          How close two terms are, for suggestions; relatedFields.json is a copy of the backend's table
 ├── terms.ts              One spelling for the terms students add; terms.json is a copy of the backend's word lists
+├── coach.ts              Tips on a draft request; coach.json is a copy of the backend's word lists
 ├── clock.ts              The mock's "now", which tests move forward
 └── google.ts             A pretend Google sign-in: builds a credential from an email
 ```

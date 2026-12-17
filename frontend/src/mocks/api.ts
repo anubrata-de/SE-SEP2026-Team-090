@@ -35,6 +35,7 @@ import { HEALTH } from '@/utils/health';
 import { addDays, clock, daysBetween } from '@/mocks/clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
 import { MATCH_WEIGHTS, relatedReason, similarity } from '@/mocks/semantics';
+import { coach } from '@/mocks/coach';
 import { termName } from '@/mocks/terms';
 import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
 import { DEFAULT_SETTINGS, MOCK_ADMIN_EMAILS } from '@/mocks/seed';
@@ -1097,6 +1098,14 @@ export const mockApi: Api = {
     }),
 
   // Mentoring requests -------------------------------------------------------------
+  coachRequest: (input) =>
+    handle((d) => {
+      requireRole(d, 'STUDENT');
+      const mentor = d.users.find((u) => u.id === input.mentor_id);
+      if (!isDiscoverableMentor(mentor)) notFound('That mentor');
+      return coach(d, input, mentor, d.users.filter((u) => isDiscoverableMentor(u) && u.id !== mentor.id));
+    }),
+
   createRequest: (input) =>
     handle((d) => {
       const student = requireRole(d, 'STUDENT');

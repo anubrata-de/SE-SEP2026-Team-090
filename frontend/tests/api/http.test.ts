@@ -55,6 +55,7 @@ describe('every call goes to the backend route in the API contract', () => {
     ['getMentor', [5], 'GET', '/mentors/5'],
     ['getMentorSuggestions', [], 'GET', '/mentors/suggestions'],
     ['createRequest', [{ mentor_id: 5 }], 'POST', '/requests', { mentor_id: 5 }],
+    ['coachRequest', [{ mentor_id: 5 }], 'POST', '/requests/coach', { mentor_id: 5 }],
     ['listRequests', [{ status: 'PENDING' }], 'GET', '/requests?status=PENDING'],
     ['getRequest', [3], 'GET', '/requests/3'],
     ['acceptRequest', [3], 'POST', '/requests/3/accept', {}],

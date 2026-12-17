@@ -240,6 +240,41 @@ export interface CreateRequestInput {
   mode: Mode;
 }
 
+/** A draft request, for the request coach. Nothing is saved. */
+export interface CoachInput {
+  mentor_id: number;
+  decision_tag_id?: number | null;
+  already_tried: string;
+  question: string;
+}
+
+export type CoachTipCode = 'NO_QUESTION' | 'TOO_MANY_QUESTIONS' | 'VAGUE' | 'TRIED_THIN' | 'REPEATS_TRIED' | 'PATHWAY_NOT_OFFERED';
+export type FitLevel = 'GOOD' | 'PARTIAL' | 'WEAK';
+
+export interface CoachTip {
+  code: CoachTipCode;
+  message: string;
+}
+
+export interface CoachMentor {
+  id: number;
+  name: string;
+  current_role: string;
+}
+
+export interface CoachFit {
+  level: FitLevel;
+  message: string;
+  /** Open mentors whose experience is closer to the question, when the fit is weak. */
+  better: CoachMentor[];
+}
+
+export interface CoachResult {
+  tips: CoachTip[];
+  /** Null when the draft is too short to judge, or (without the text model) names no field. */
+  fit: CoachFit | null;
+}
+
 export interface DeclineRequestInput {
   reason: DeclineReason;
   note?: string;

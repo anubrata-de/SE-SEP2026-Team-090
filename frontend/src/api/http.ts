@@ -83,6 +83,7 @@ export const httpApi: Api = {
   getMentorSuggestions: () => get('/mentors/suggestions'),
 
   createRequest: (input) => post('/requests', input),
+  coachRequest: (input) => post('/requests/coach', input),
   listRequests: (params) => get('/requests', params),
   getRequest: (id) => get(`/requests/${id}`),
   acceptRequest: (id) => post(`/requests/${id}/accept`),
