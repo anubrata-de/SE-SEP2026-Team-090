@@ -12,11 +12,11 @@ import { StatusBadge, statusTone } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { formatDay, inDays } from '@/utils/format';
+import { daysUntil, formatDay, inDays } from '@/utils/format';
 import { DECLINE_REASON_LABEL, MODE_SHORT } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { RULES } from '@/constants/rules';
-import { toneEdge } from '@/constants/tone';
+import { TONE, deadlineTone, toneEdge } from '@/constants/tone';
 import { useTitle } from '@/hooks/useTitle';
 import { cn } from '@/utils/cn';
 import type { MentoringRequest, RequestStatus } from '@/types';
@@ -36,7 +36,7 @@ function Outcome({ request }: { request: MentoringRequest }) {
     case 'PENDING':
       return (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm font-semibold text-warning">
+          <span className={cn('text-sm font-semibold', TONE[deadlineTone(daysUntil(request.expires_at))].text)}>
             Expires {formatDay(request.expires_at)}, {inDays(request.expires_at)}
           </span>
           <ConfirmButton

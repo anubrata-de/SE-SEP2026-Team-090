@@ -109,7 +109,7 @@ interface PanelProps {
 export function Panel({ title, icon: Icon, tone, count, action, children, className }: PanelProps) {
   const id = `panel-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`;
   return (
-    <section className={cn('flex min-w-0 flex-col gap-2.5', className)} aria-labelledby={id}>
+    <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-labelledby={id}>
       <div className="flex min-h-9 items-center justify-between gap-3">
         <h2 id={id} className="flex items-center gap-2 text-[17px] font-bold">
           <span className={cn('flex size-7 items-center justify-center rounded-lg', TONE[tone].soft, TONE[tone].text)}>
@@ -136,7 +136,7 @@ export function RowList({ children }: { children: ReactNode }) {
   );
 }
 
-const ROW = 'relative flex items-center gap-3 py-3 pl-5 pr-4 before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-r-full';
+const ROW = 'relative flex items-center gap-3 py-3.5 pl-5 pr-4 before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-r-full';
 
 /**
  * One row: a coloured bar on the left in the row's tone, and a tinted background when the row
