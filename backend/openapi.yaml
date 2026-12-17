@@ -4735,6 +4735,8 @@ components:
             type: string
           type: array
           title: Reasons
+        tier:
+          $ref: '#/components/schemas/SuggestionTier'
       type: object
       required:
       - pathways
@@ -4751,6 +4753,7 @@ components:
       - relationship
       - score
       - reasons
+      - tier
       title: MentorSuggestion
     MentoringRequestOut:
       properties:
@@ -5946,6 +5949,13 @@ components:
       - career
       title: StudentView
       description: 'What a mentor or admin sees about a student: never contact details (R7).'
+    SuggestionTier:
+      type: string
+      enum:
+      - STRONG
+      - RELATED
+      title: SuggestionTier
+      description: How strong a suggestion is. Strong matches come first, then related fields.
     TagOut:
       properties:
         id:

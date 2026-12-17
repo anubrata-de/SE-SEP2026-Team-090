@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from app.common.schemas import Model
-from app.modules.discovery.constants import Availability
+from app.modules.discovery.constants import Availability, SuggestionTier
 from app.modules.profiles.constants import ModesOffered
 from app.modules.profiles.schemas import CareerEntry, ProfileLinks
 from app.modules.tags.schemas import TagGroups
@@ -63,6 +63,8 @@ class MentorCard(TagGroups):
 class MentorSuggestion(MentorCard):
     score: int
     reasons: list[str]
+    # STRONG: shares your pathway and close tags. RELATED: something in common, shared or related.
+    tier: SuggestionTier
 
 
 class MentorDetail(MentorCard, ProfileLinks):
