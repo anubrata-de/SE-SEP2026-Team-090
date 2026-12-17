@@ -46,6 +46,7 @@ const SUGGESTION_LIMIT = 10;
 const STRONG_MATCH_LIMIT = 6;
 const STRONG_MATCH_MIN_COSINE = 0.5;
 import { likeness } from '@/mocks/tagDuplicates';
+import { knownTerm, termMatches, validTerm } from '@/mocks/tagMatches';
 import { termName } from '@/mocks/terms';
 import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
 import { DEFAULT_SETTINGS, MOCK_ADMIN_EMAILS } from '@/mocks/seed';
@@ -1001,21 +1002,24 @@ export const mockApi: Api = {
       if (!['DOMAIN', 'SKILL'].includes(input.type)) invalid('Choose an interest or skill.', { type: 'invalid' });
       const raw = requireText(input.name, 'name', 'Term', 1, 160);
       const name = termName(raw);
-      if ([...name].length < 2 || [...name].length > 40 || !/[\p{L}\p{N}]/u.test(name) || /\p{C}/u.test(name)) {
+      if (!validTerm(name)) {
         invalid('Enter a term with a letter or number and 2 to 40 characters after normalization.', { name: 'invalid' });
       }
-      const matches = d.tags.filter((tag) => tag.type === input.type && termName(tag.name) === name);
-      const active = matches.find((tag) => tag.active);
-      if (active) return active;
-      // A merged term leads to the tag it was merged into.
-      const merge = matches.map((tag) => d.tag_merges.find((m) => m.tag_id === tag.id)).find(Boolean);
-      const kept = merge ? d.tags.find((tag) => tag.id === merge.into_tag_id) : undefined;
-      if (kept?.active) return kept;
-      if (matches.length) conflict('TAG_INACTIVE', 'This term has been retired.');
+      const { tag: known, retired } = knownTerm(d, input.type, name);
+      if (known) return known;
+      if (retired) conflict('TAG_INACTIVE', 'This term has been retired.');
       const tag = { id: nextId(d, 'tags'), type: input.type, name, active: true };
       d.tags.push(tag);
       audit(d, student.id, 'TAG', tag.id, 'CREATE', null, 'ACTIVE');
       return tag;
+    }),
+
+  matchStudentTerm: (params) =>
+    handle((d) => {
+      requireRole(d, 'STUDENT');
+      if (!['DOMAIN', 'SKILL'].includes(params.type)) invalid('Choose an interest or skill.', { type: 'invalid' });
+      if (params.q.length > 160) invalid('Type at most 160 characters.', { q: 'invalid' });
+      return termMatches(d, params.type, params.q);
     }),
 
   listTags: (params) =>

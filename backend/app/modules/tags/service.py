@@ -1,5 +1,6 @@
 """Tag rules: admins manage the lists; students and mentors pick active tags for their profiles."""
 
+import re
 from collections.abc import Iterable
 
 from sqlalchemy import delete, func, select, update as sql_update
@@ -21,11 +22,14 @@ from app.modules.tags.constants import (
     INACTIVE,
     TAG_NAME_MAX,
     TAG_NAME_MIN,
+    TERM_MATCH_LIMIT,
+    TERM_MATCH_MEANING_MIN,
+    TERM_MATCH_MODEL_MIN_LETTERS,
     TagAuditAction,
     TagType,
 )
 from app.modules.tags.models import Tag, TagMerge, TagPairDismissal
-from app.modules.tags.schemas import MergeTagOut, PossibleDuplicateOut, TagGroups, TagOut, TagUsageOut
+from app.modules.tags.schemas import MergeTagOut, PossibleDuplicateOut, TagGroups, TagOut, TagUsageOut, TermMatchesOut
 from app.modules.tags.terms import term_name
 
 _BY_NAME = (func.lower(Tag.name), Tag.id)
@@ -76,24 +80,39 @@ def create(db: Session, actor: User, kind: TagType, name: str) -> Tag:
     return tag
 
 
-def student_term(db: Session, student: User, kind: TagType, raw: str) -> Tag:
-    """The active tag for a term a student typed: an existing one with the same normalized name, or a new one (D-18)."""
-    name = term_name(raw)
-    if not TAG_NAME_MIN <= len(name) <= TAG_NAME_MAX or not name.isprintable() or not any(c.isalnum() for c in name):
-        message = "Enter a term with a letter or number and 2 to 40 characters after normalization."
-        raise ApiError(400, "VALIDATION", message, {"name": message})
+def _valid_term(name: str) -> bool:
+    return TAG_NAME_MIN <= len(name) <= TAG_NAME_MAX and name.isprintable() and any(c.isalnum() for c in name)
 
-    # Older admin labels may use a plural or an abbreviation. Preserve their profile links.
+
+def _known_term(db: Session, kind: TagType, name: str) -> tuple[Tag | None, bool]:
+    """The active tag for a normalized term, if any, and whether the term was retired instead.
+
+    Older admin labels may use a plural or an abbreviation, so tags are compared by their own normalized names. A
+    merged term leads to the tag it was merged into.
+    """
     candidates = select(Tag).where(Tag.type == kind).order_by(Tag.active.desc(), Tag.id)
     for tag in db.scalars(candidates):
         if term_name(tag.name) == name:
             if tag.active:
-                return tag
-            merge = db.get(TagMerge, tag.id)  # A merged term leads to the tag it was merged into.
+                return tag, False
+            merge = db.get(TagMerge, tag.id)
             kept = db.get(Tag, merge.into_tag_id) if merge is not None else None
-            if kept is None or not kept.active:
-                raise conflict("TAG_INACTIVE", "This term has been retired.")
-            return kept
+            return (kept, False) if kept is not None and kept.active else (None, True)
+    return None, False
+
+
+def student_term(db: Session, student: User, kind: TagType, raw: str) -> Tag:
+    """The active tag for a term a student typed: an existing one with the same normalized name, or a new one (D-18)."""
+    name = term_name(raw)
+    if not _valid_term(name):
+        message = "Enter a term with a letter or number and 2 to 40 characters after normalization."
+        raise ApiError(400, "VALIDATION", message, {"name": message})
+
+    known, retired = _known_term(db, kind, name)
+    if known is not None:
+        return known
+    if retired:
+        raise conflict("TAG_INACTIVE", "This term has been retired.")
     try:
         return create(db, student, kind, name)
     except ApiError as exc:
@@ -142,6 +161,52 @@ def update(db: Session, admin: User, tag_id: int, name: str | None, active: bool
     _flush_unique(db, tag.name)
     db.commit()
     return tag
+
+
+def term_matches(db: Session, kind: TagType, typed: str, model_dir: str) -> TermMatchesOut:
+    """Existing tags for what a student is typing, best first, and the term "Add" would save (docs/TAGS.md).
+
+    In order: the tag with the same term; tags whose name starts with the text; tags with a word that does; then
+    tags that may be the same thing (the duplicate signals, and closeness in meaning from the model when the text
+    is long enough to mean something). frontend/src/mocks/tagMatches.ts follows the same order without the model.
+    """
+    typed = " ".join(typed.split())
+    if not typed:
+        return TermMatchesOut(term=None, can_add=False, suggestions=[])
+    name = term_name(typed)
+    valid = _valid_term(name)
+    known, retired = _known_term(db, kind, name) if valid else (None, False)
+    active = list_active(db, kind)
+    model = embeddings.load(model_dir) if len(duplicates.letters(typed)) >= TERM_MATCH_MODEL_MIN_LETTERS else None
+    cosines = None
+    if model is not None and active:
+        vectors = model.embed([typed] + [tag.name for tag in active])
+        cosines = vectors[1:] @ vectors[0]
+
+    start, term = typed.lower(), name.lower()
+    ranked: list[tuple[int, float, int, str, Tag]] = []
+    for i, tag in enumerate(active):
+        lower = tag.name.lower()
+        if known is not None and tag.id == known.id:
+            tier, score = 0, 1.0
+        elif lower.startswith((start, term)):
+            tier, score = 1, 1.0
+        elif any(word.startswith(start) for word in re.split(r"[^a-z0-9+#]+", lower)):
+            tier, score = 2, 1.0
+        else:
+            likeness = duplicates.likeness(typed, tag.name)
+            meaning = float(cosines[i]) if cosines is not None else 0.0
+            score = max(likeness.score if likeness else 0.0, meaning if meaning >= TERM_MATCH_MEANING_MIN else 0.0)
+            if not score:
+                continue
+            tier = 3
+        ranked.append((tier, -score, len(tag.name), lower, tag))
+    ranked.sort(key=lambda row: row[:4])
+    return TermMatchesOut(
+        term=name if valid else None,
+        can_add=valid and known is None and not retired,
+        suggestions=[TagOut.model_validate(row[-1]) for row in ranked[:TERM_MATCH_LIMIT]],
+    )
 
 
 def _uses(db: Session) -> dict[int, int]:

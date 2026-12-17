@@ -64,6 +64,15 @@ export interface Tag {
   active: boolean;
 }
 
+/** Existing tags for what a student is typing (GET /tags/matches), best first. */
+export interface TermMatches {
+  /** The name adding the text would save, or null when it can't be a tag. */
+  term: string | null;
+  /** False when a tag already has this term (it comes first in suggestions) or the term was retired. */
+  can_add: boolean;
+  suggestions: Tag[];
+}
+
 /** Why two tags are listed as possible duplicates (backend app/modules/tags/duplicates.py). */
 export type DuplicateSignal = 'SAME_TERM' | 'INITIALS' | 'SHORTENED' | 'SPELLING' | 'MEANING';
 

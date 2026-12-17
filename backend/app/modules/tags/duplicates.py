@@ -49,7 +49,7 @@ def _term(name: str) -> str:
     return term_name(name).lower()
 
 
-def _letters(name: str) -> str:
+def letters(name: str) -> str:
     """Lower case without spaces and punctuation, keeping + and # so that C, C++ and C# stay apart."""
     return re.sub(r"[^a-z0-9+#]", "", name.lower())
 
@@ -62,9 +62,9 @@ def _words(name: str) -> list[str]:
 def initials_match(a: str, b: str) -> bool:
     """One name is the other's initials: "ML" and "Machine learning". Single letters don't count."""
     short, long = sorted((a, b), key=len)
-    letters = _letters(short)
+    initials = letters(short)
     words = _words(long)
-    return len(letters) >= 2 and len(words) >= 2 and letters == "".join(word[0] for word in words)
+    return len(initials) >= 2 and len(words) >= 2 and initials == "".join(word[0] for word in words)
 
 
 def shortened(a: str, b: str) -> bool:
@@ -77,7 +77,7 @@ def shortened(a: str, b: str) -> bool:
 
 def spelling(a: str, b: str) -> float:
     """1 minus the edit distance over the longer name, ignoring case, spaces and punctuation."""
-    x, y = _letters(a), _letters(b)
+    x, y = letters(a), letters(b)
     if not x or not y:
         return 0.0
     previous = list(range(len(y) + 1))
@@ -98,7 +98,7 @@ def likeness(a: str, b: str, meaning: float | None = None) -> Likeness | None:
         candidates.append((INITIALS_SCORE, DuplicateSignal.INITIALS))
     if shortened(a, b):
         candidates.append((SHORTENED_SCORE, DuplicateSignal.SHORTENED))
-    shorter, longer = sorted((len(_letters(a)), len(_letters(b))))
+    shorter, longer = sorted((len(letters(a)), len(letters(b))))
     if longer and shorter / longer >= SPELLING_MIN:  # Otherwise the edit distance alone is too big.
         close = spelling(a, b)
         if close >= SPELLING_MIN:

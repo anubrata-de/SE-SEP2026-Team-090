@@ -188,6 +188,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 | `updateAvailability(input)` | `PATCH /me/mentor-profile/availability` | Mentor | `capacity` from 1 to `max_capacity`, and `accepting_requests`. Capacity may go below the places in use: existing mentorships carry on and the mentor shows as full. Not a profile edit |
 | `getStudent(id)` | `GET /students/{id}` | Mentor, admin | A mentor sees only students who sent them a request or share a mentorship with them (403 otherwise). No email |
 | `listTags(params)` | `GET /tags` | Logged in | Active tags sorted by name, filtered by `type` |
+| `matchStudentTerm(params)` | `GET /tags/matches` | Student | Up to 6 active interests or skills for what's being typed, best first, with the term adding it would save and whether it can be added. Spelling signals only: the demo has no text model ([tagMatches.ts](tagMatches.ts)) |
 | `addStudentTerm(input)` | `POST /tags` | Student | Add an interest (`DOMAIN`) or `SKILL`. The name is put into one spelling first ("neural networks" → "Neural network"), and an existing tag with that name is returned instead of a new one (D-18). A retired term is refused with 409 `TAG_INACTIVE`, unless it was merged: then the kept tag is returned |
 
 ### Discovery and matching (E3)

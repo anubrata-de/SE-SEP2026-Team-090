@@ -28,6 +28,14 @@ class StudentTermIn(Model):
     name: Annotated[str, Field(min_length=1, max_length=160)]
 
 
+class TermMatchesOut(Model):
+    """Existing tags for what a student is typing, and whether the text itself can be added."""
+
+    term: str | None  # The name "Add" would save, or None when the text can't be a tag.
+    can_add: bool  # False when a tag already has this term (it comes first in suggestions) or it was retired.
+    suggestions: list[TagOut]
+
+
 class CreateTagIn(Model):
     type: TagType
     name: TagName

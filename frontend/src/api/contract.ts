@@ -48,6 +48,7 @@ import type {
   Tag,
   TagMergeResult,
   TagType,
+  TermMatches,
   UnmetDemandRow,
   UpdateSessionInput,
   VerificationQueueItem,
@@ -180,6 +181,7 @@ export interface Api {
   endMentorshipAsAdmin(mentorshipId: number, reason: string): Promise<AdminMentorshipView>;
   listAdminTags(): Promise<Tag[]>;
   addStudentTerm(input: { type: 'DOMAIN' | 'SKILL'; name: string }): Promise<Tag>;
+  matchStudentTerm(params: { type: 'DOMAIN' | 'SKILL'; q: string }): Promise<TermMatches>;
   createTag(input: { type: TagType; name: string }): Promise<Tag>;
   updateTag(tagId: number, input: { name?: string; active?: boolean }): Promise<Tag>;
   listTagDuplicates(): Promise<PossibleDuplicate[]>;

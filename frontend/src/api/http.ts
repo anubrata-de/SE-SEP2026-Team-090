@@ -76,6 +76,7 @@ export const httpApi: Api = {
   updateAvailability: (input) => patch('/me/mentor-profile/availability', input),
   getStudent: (id) => get(`/students/${id}`),
   addStudentTerm: (input) => post('/tags', input),
+  matchStudentTerm: (params) => get('/tags/matches', params),
   listTags: (params) => get('/tags', params),
 
   listMentors: (params) => get('/mentors', params as Query),

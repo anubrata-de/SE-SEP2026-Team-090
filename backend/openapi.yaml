@@ -2414,6 +2414,61 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/tags/matches:
+    get:
+      tags:
+      - tags
+      summary: Match Student Term
+      description: |-
+        Up to 6 active interests or skills for what a student is typing, best first: the same term, then names
+        that start with the text, then names with a word that does, then tags that may be the same thing. `term` is
+        what adding the text would save, and `can_add` is false when a tag already has that term or it was retired.
+      operationId: match_student_term_api_v1_tags_matches_get
+      parameters:
+      - name: type
+        in: query
+        required: true
+        schema:
+          enum:
+          - DOMAIN
+          - SKILL
+          type: string
+          title: Type
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 160
+          default: ''
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermMatchesOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/admin/verification-queue:
     get:
       tags:
@@ -6372,6 +6427,28 @@ components:
       - active
       - uses
       title: TagUsageOut
+    TermMatchesOut:
+      properties:
+        term:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Term
+        can_add:
+          type: boolean
+          title: Can Add
+        suggestions:
+          items:
+            $ref: '#/components/schemas/TagOut'
+          type: array
+          title: Suggestions
+      type: object
+      required:
+      - term
+      - can_add
+      - suggestions
+      title: TermMatchesOut
+      description: Existing tags for what a student is typing, and whether the text itself can be added.
     UnmetDemandRow:
       properties:
         tag:

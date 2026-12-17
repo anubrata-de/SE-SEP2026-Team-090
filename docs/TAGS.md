@@ -29,8 +29,30 @@ how duplicates get merged.
 
 ## Students adding their own terms
 
-On their profile, a student can type an interest or skill that isn't in the list yet. Before saving it, the app
-tidies the term so that different spellings of one thing become one tag:
+On their profile, a student can type an interest or skill into the "New interest" or "New skill" box.
+
+### Suggestions while typing
+
+As the student types, a list opens under the box, like the skill box on LinkedIn. It shows up to 6 existing tags
+of that kind, best first:
+
+1. The tag with the same term: typing "ml" offers *Machine learning*.
+2. Tags whose name starts with the text: "stat" offers *Statistics*.
+3. Tags with a word that starts with it: "des" offers *System design*.
+4. Tags that may be the same thing, using the duplicate signals below: "Interview preparation" offers *Interview
+   prep*, and with the local model "neural networks" can offer *Deep learning*. This list is looser than the
+   admin's duplicates list, because the student chooses.
+
+If no tag has that term, the last option is **Add "…"**, showing the tidied name that would be saved. The arrow
+keys move through the list, Enter picks the highlighted option (or adds the text when none is highlighted), and
+Escape closes it. Tags already on the profile show as *Selected*. Picking a suggestion only selects it on the
+form; nothing is saved until the profile is saved.
+
+This stops most duplicates before they exist: a student who types "Sys design" sees *System design* first.
+
+### Tidying a new term
+
+Before saving a new term, the app tidies it so that different spellings of one thing become one tag:
 
 - **Spacing and capitals:** " neural  networks " becomes "Neural network".
 - **Plurals:** the last word is made singular, so "APIs" becomes "API" and "Databases" becomes "Database". Words
@@ -119,8 +141,9 @@ or "C#" and "C sharp", are best added to the aliases list.
   `terms.py` and `duplicates.py`.
 - Admin endpoints: `GET/POST /admin/tags`, `PATCH /admin/tags/{id}`, `GET /admin/tags/duplicates`,
   `POST /admin/tags/duplicates/dismissals` and `POST /admin/tags/{id}/merge`.
-- Students' own terms: `POST /tags`.
+- Students' own terms: `GET /tags/matches` (suggestions while typing) and `POST /tags`.
 - Admin page: `frontend/src/pages/admin/Tags/index.tsx` and `PossibleDuplicates.tsx`. Demo-mode copy of the
-  signals: `frontend/src/mocks/tagDuplicates.ts`. Student term box:
+  signals and suggestions: `frontend/src/mocks/tagDuplicates.ts` and `tagMatches.ts`. Student term box:
   `frontend/src/pages/student/Profile/AddTerm.tsx`.
-- Tests: `backend/tests/tags/` and `frontend/tests/pages/admin/Tags.test.tsx`.
+- Tests: `backend/tests/tags/`, `frontend/tests/pages/admin/Tags.test.tsx` and
+  `frontend/tests/pages/student/Profile.test.tsx`.
