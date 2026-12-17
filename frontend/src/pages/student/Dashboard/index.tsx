@@ -28,7 +28,7 @@ import { daysUntil, greeting } from '@/utils/format';
 import { MODE_SHORT } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { RULES } from '@/constants/rules';
-import { TONE } from '@/constants/tone';
+import { TONE, deadlineTone } from '@/constants/tone';
 import { useTitle } from '@/hooks/useTitle';
 import { cn } from '@/utils/cn';
 import type { MentoringRequest } from '@/types';
@@ -38,7 +38,7 @@ function PendingRequestRow({ request }: { request: MentoringRequest }) {
   const first = request.mentor.name.split(' ')[0];
   const days = daysUntil(request.expires_at);
   const soon = days <= 2;
-  const tone = soon ? 'warning' : 'default';
+  const tone = deadlineTone(days);
   return (
     <Row tone={tone} highlight={soon}>
       <PersonAvatar name={request.mentor.name} size="sm" />
@@ -105,7 +105,7 @@ export function StudentDashboard() {
   const sessionsLoading = upcoming.isPending;
 
   return (
-    <div className="-mt-2 flex flex-col gap-5">
+    <div className="-mt-2 flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-[26px] font-bold leading-tight sm:text-[28px]">{`${greeting()}, ${me.name.split(' ')[0]}`}</h1>
@@ -114,7 +114,7 @@ export function StudentDashboard() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <ColourKey className="rounded-full border border-button-edge/40 bg-card px-4 py-2 shadow-neu-xs" />
+          <ColourKey className="hidden rounded-full border border-button-edge/40 bg-card px-4 py-2 shadow-neu-xs sm:flex" />
           <Button asChild>
             <Link to="/mentors">
               <Search /> Find a mentor
@@ -135,7 +135,7 @@ export function StudentDashboard() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <StatTile
           label="Pending requests"
           icon={Send}
@@ -199,12 +199,12 @@ export function StudentDashboard() {
 
       <div
         className={cn(
-          'grid gap-5',
+          'grid gap-6',
           'lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:[grid-template-areas:"a_c"_"b_c"]',
           'xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_340px] xl:grid-rows-1 xl:[grid-template-areas:"a_b_c"]',
         )}
       >
-        <div className="flex min-w-0 flex-col gap-5 lg:[grid-area:a]">
+        <div className="flex min-w-0 flex-col gap-7 lg:[grid-area:a]">
           <Panel
             title="Pending requests"
             icon={Send}
@@ -253,7 +253,7 @@ export function StudentDashboard() {
           </Panel>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-5 lg:[grid-area:b]">
+        <div className="flex min-w-0 flex-col gap-7 lg:[grid-area:b]">
           <Panel title="Next sessions" icon={CalendarClock} tone={needsMe ? 'warning' : 'success'} count={sessionsLoading ? undefined : upcoming.items.length}>
             {sessionsLoading ? (
               <PanelLoading />

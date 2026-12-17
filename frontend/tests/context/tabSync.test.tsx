@@ -136,7 +136,9 @@ describe('switching accounts by logging out first', () => {
 
   it('does not mention another tab when the new sign-in is in this one', async () => {
     const { user } = await loggedOutElsewhere();
-    await user.click(await screen.findByRole('button', { name: 'Mentor' }));
+    await user.click(await screen.findByRole('button', { name: 'Sign in with Google' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose an account' });
+    await user.click(within(within(dialog).getByRole('list', { name: 'Demo accounts' })).getByText('Meera Iyer'));
     await waitFor(() => expect(currentPath()).toBe('/mentor'));
     expect(screen.queryByText(/You signed in as/)).toBeNull();
   });
