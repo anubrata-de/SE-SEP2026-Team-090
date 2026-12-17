@@ -23,6 +23,13 @@ python -m app                                            # http://localhost:8000
 
 Changes last until the backend restarts; see [Mock data](#mock-data). For real data, set up PostgreSQL as below.
 
+**Optional: the local text model.** Matching by meaning and the request coach's fit check use a small model that runs on this machine (bge-small-en-v1.5, about 35 MB). Nothing leaves the server. Without it, both fall back to tags and related fields.
+
+```bash
+python -m app.modules.discovery.embeddings download   # into models/ (gitignored), checked against SHA-256
+python scripts/compare_matching.py                    # how it ranks mentors against the tag-based cosine
+```
+
 **With PostgreSQL:**
 
 **1. Start PostgreSQL and create the databases (once).** On macOS with Homebrew:

@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     # PostgreSQL. Fill the folder with `npm run export:mock-data` in frontend/.
     use_mock_data: bool = False
     mock_data_dir: str = "mock_data"
+    # The local text model for matching by meaning (app/modules/discovery/embeddings.py). Missing: tags only.
+    embedding_model_dir: str = "models/bge-small-en-v1.5"
 
     @field_validator("database_url")
     @classmethod
