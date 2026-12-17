@@ -147,9 +147,9 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
             error={tagErrors.pathway}
           />
           <TagPicker legend="Interests" hint="Domains" tags={ofType('DOMAIN')} value={idsOfType('DOMAIN')} onChange={setType('DOMAIN')} error={tagErrors.domain} />
-          <AddTerm type="DOMAIN" onSelect={selectTerm} />
+          <AddTerm type="DOMAIN" selected={tagIds} onSelect={selectTerm} />
           <TagPicker legend="Skills" tags={ofType('SKILL')} value={idsOfType('SKILL')} onChange={setType('SKILL')} />
-          <AddTerm type="SKILL" onSelect={selectTerm} />
+          <AddTerm type="SKILL" selected={tagIds} onSelect={selectTerm} />
           <Button type="submit" size="lg" className="w-fit" disabled={save.isPending || addingTerm}>
             {save.isPending ? <Spinner /> : sending ? <Send /> : <Save />}
             {sending ? 'Save and send for verification' : 'Save profile'}

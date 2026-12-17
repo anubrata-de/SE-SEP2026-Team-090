@@ -918,3 +918,41 @@ describe('possible duplicate tags', () => {
     await expectApiError(api.dismissTagDuplicate([python.id, sql.id]), 403, 'FORBIDDEN');
   });
 });
+
+describe('matching a term a student types', () => {
+  const matches = async (q: string, type: 'DOMAIN' | 'SKILL' = 'SKILL') => {
+    const { term, can_add, suggestions } = await api.matchStudentTerm({ type, q });
+    return [term, can_add, suggestions.map((t) => t.name)];
+  };
+
+  it('ranks the same term, then names and words that start with the text, then lookalikes', async () => {
+    await as(AARAV);
+    expect(await matches('ml')).toEqual(['Machine learning', false, ['Machine learning']]);
+    expect(await matches('s')).toEqual([null, false, ['SQL', 'Statistics', 'System design']]);
+    expect(await matches('des')).toEqual(['Des', true, ['System design']]);
+    expect(await matches('Machne learning')).toEqual(['Machne learning', true, ['Machine learning']]);
+    expect(await matches('interview preparation')).toEqual(['Interview preparation', true, ['Interview prep']]);
+    expect(await matches('golang')).toEqual(['Golang', true, []]);
+    expect(await matches('   ')).toEqual([null, false, []]);
+    expect(await matches('python', 'DOMAIN')).toEqual(['Python', true, []]);
+  });
+
+  it('neither offers nor adds a retired term, and leads a merged one to the kept tag', async () => {
+    await as(AARAV);
+    expect(await matches('blockchain', 'DOMAIN')).toEqual(['Blockchain', false, []]);
+    await as(ADMIN);
+    const golang = await api.createTag({ type: 'SKILL', name: 'Golang' });
+    const go = await api.createTag({ type: 'SKILL', name: 'Go' });
+    await api.mergeTag(golang.id, go.id);
+    await as(AARAV);
+    expect(await matches('golang')).toEqual(['Golang', false, ['Go']]);
+  });
+
+  it('is for students, about interests and skills', async () => {
+    await as(AARAV);
+    await expectApiError(api.matchStudentTerm({ type: 'PATHWAY' as 'SKILL', q: 'job' }), 400, 'VALIDATION');
+    await expectApiError(api.matchStudentTerm({ type: 'SKILL', q: 'x'.repeat(161) }), 400, 'VALIDATION');
+    await as(MEERA);
+    await expectApiError(api.matchStudentTerm({ type: 'SKILL', q: 'py' }), 403, 'FORBIDDEN');
+  });
+});
