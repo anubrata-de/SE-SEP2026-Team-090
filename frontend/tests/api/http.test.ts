@@ -109,6 +109,9 @@ describe('every call goes to the backend route in the API contract', () => {
     ['listNotifications', [], 'GET', '/me/notifications'],
     ['markNotificationRead', [11], 'POST', '/me/notifications/11/read', {}],
     ['markAllNotificationsRead', [], 'POST', '/me/notifications/read-all', {}],
+    ['getAiStatus', [], 'GET', '/ai/status'],
+    ['runAi', ['polish', { text: 'hi', kind: 'MESSAGE' }], 'POST', '/ai/polish', { text: 'hi', kind: 'MESSAGE' }],
+    ['getAiUsage', [], 'GET', '/admin/ai/usage'],
   ];
 
   it('covers the whole contract', () => {
@@ -132,6 +135,11 @@ describe('building requests', () => {
   it('drops the question mark when every query value is empty', async () => {
     await httpApi.listUsers({ q: '' });
     expect(call().url).toBe(`${BASE}/admin/users`);
+  });
+
+  it('sends admin AI tasks under /admin/ai', async () => {
+    await httpApi.runAi('admin/briefing', { period: 'all' });
+    expect(call()).toMatchObject({ url: `${BASE}/admin/ai/briefing`, method: 'POST', body: { period: 'all' } });
   });
 
   it('sends JSON only when there is a body', async () => {

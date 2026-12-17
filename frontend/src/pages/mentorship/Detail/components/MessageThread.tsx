@@ -1,6 +1,7 @@
+import { AiButton, useAiEnabled, useAiTask } from '@/components/Ai';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Lock, MessageSquare, Send } from 'lucide-react';
+import { CircleAlert, Languages, Lock, MessageSquare, Send } from 'lucide-react';
 import { api } from '@/api';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadingBlock, QueryView, Spinner } from '@/components/QueryState';
@@ -72,6 +73,7 @@ export function MessageThread({ mentorship, viewerId }: { mentorship: Mentorship
                     >
                       {m.body}
                     </p>
+                    {!mine && <TranslateLink text={m.body} />}
                   </li>
                 );
               })}
@@ -99,6 +101,7 @@ export function MessageThread({ mentorship, viewerId }: { mentorship: Mentorship
               onKeyDown={onKeyDown}
               aria-describedby="message-hint"
             />
+            <MessageHelp mentorship={mentorship} viewerId={viewerId} empty={count === 0} body={body} setBody={setBody} />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span id="message-hint" className="text-sm text-muted-foreground">
                 Ctrl or Cmd + Enter to send
@@ -112,5 +115,111 @@ export function MessageThread({ mentorship, viewerId }: { mentorship: Mentorship
         )}
       </form>
     </Card>
+  );
+}
+
+/** AI help for the next message: replies to pick from, a welcome for a new mentorship, and a polish with a tone check. */
+function MessageHelp({
+  mentorship,
+  viewerId,
+  empty,
+  body,
+  setBody,
+}: {
+  mentorship: Mentorship;
+  viewerId: number;
+  empty: boolean;
+  body: string;
+  setBody: (text: string) => void;
+}) {
+  const [replies, setReplies] = useState<string[]>([]);
+  const [warning, setWarning] = useState<string | null>(null);
+  const isMentor = mentorship.mentor.id === viewerId;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {isMentor && empty ? (
+          <AiButton task="welcome-message" input={() => ({ mentorship_id: mentorship.id })} onResult={(out) => setBody(out.text)}>
+            Draft a welcome
+          </AiButton>
+        ) : (
+          <AiButton task="smart-replies" input={() => ({ mentorship_id: mentorship.id })} onResult={(out) => setReplies(out.replies)}>
+            Suggest replies
+          </AiButton>
+        )}
+        {body.trim() && (
+          <AiButton
+            task="polish"
+            input={() => ({ text: body, kind: 'MESSAGE' })}
+            onResult={(out) => {
+              setBody(out.text);
+              setWarning(out.warning);
+            }}
+          >
+            Polish my message
+          </AiButton>
+        )}
+      </div>
+      {warning && (
+        <p role="alert" className="flex items-center gap-1.5 rounded-md bg-warning-soft px-3 py-2 text-sm font-medium text-warning">
+          <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+          {warning}
+        </p>
+      )}
+      {replies.length > 0 && (
+        <div className="flex flex-wrap gap-2" aria-label="Suggested replies">
+          {replies.map((reply) => (
+            <button
+              key={reply}
+              type="button"
+              className="rounded-full border border-ai/40 bg-ai/5 px-3 py-1 text-left text-sm hover:bg-ai/10"
+              onClick={() => {
+                setBody(reply);
+                setReplies([]);
+              }}
+            >
+              {reply}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const LANGUAGES = ['English', 'Hindi', 'Tamil', 'Telugu', 'Bengali', 'Marathi', 'Kannada', 'Malayalam'];
+
+/** Shows someone else's message in another language, under it. */
+function TranslateLink({ text }: { text: string }) {
+  const enabled = useAiEnabled();
+  const [language, setLanguage] = useState('');
+  const [translated, setTranslated] = useState('');
+  const run = useAiTask('translate', (out) => setTranslated(out.text));
+  if (!enabled) return null;
+  return (
+    <div className="flex flex-col gap-1 text-xs">
+      <label className="flex items-center gap-1 text-muted-foreground">
+        <Languages className="size-3.5" aria-hidden="true" />
+        <span className="sr-only">Translate into</span>
+        <select
+          aria-label="Translate into"
+          className="rounded bg-transparent text-xs"
+          value={language}
+          disabled={run.isPending}
+          onChange={(e) => {
+            setLanguage(e.target.value);
+            if (e.target.value) run.mutate({ text, language: e.target.value });
+          }}
+        >
+          <option value="">Translate…</option>
+          {LANGUAGES.map((l) => (
+            <option key={l} value={l}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      {translated && <p className="whitespace-pre-wrap rounded-lg bg-ai/5 px-3 py-2 text-sm">{translated}</p>}
+    </div>
   );
 }

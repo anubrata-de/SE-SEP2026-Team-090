@@ -2486,6 +2486,54 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/ai/profile-tags:
+    post:
+      tags:
+      - ai
+      summary: Profile Tags
+      description: |-
+        Tags from the shared lists that fit your profile, each with a one-line reason drawn from what you wrote
+        (`text`, or your saved summary or experience). Tags you already have are left out.
+      operationId: profile_tags_api_v1_ai_profile_tags_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileTagsOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/ai/mentor-search:
     post:
       tags:
@@ -6716,6 +6764,17 @@ components:
       required:
       - body
       title: PostMessageIn
+    ProfileTagsOut:
+      properties:
+        suggestions:
+          items:
+            $ref: '#/components/schemas/TagSuggestion'
+          type: array
+          title: Suggestions
+      type: object
+      required:
+      - suggestions
+      title: ProfileTagsOut
     ProposeSessionIn:
       properties:
         scheduled_at:
@@ -7753,6 +7812,26 @@ components:
       - name
       - reason
       title: TagRetire
+    TagSuggestion:
+      properties:
+        tag_id:
+          type: integer
+          title: Tag Id
+        name:
+          type: string
+          title: Name
+        type:
+          $ref: '#/components/schemas/TagType'
+        why:
+          type: string
+          title: Why
+      type: object
+      required:
+      - tag_id
+      - name
+      - type
+      - why
+      title: TagSuggestion
     TagSuggestionsOut:
       properties:
         merge:

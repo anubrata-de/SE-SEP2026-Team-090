@@ -1,3 +1,4 @@
+import { AiPanel } from '@/components/Ai';
 import { useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronLeft, ChevronRight, Lock, ScrollText } from 'lucide-react';
@@ -81,6 +82,16 @@ export function AdminAuditLogPage() {
           </div>
         </form>
       </Card>
+      {entity !== ANY && entityId !== undefined && (
+        <AiPanel
+          key={`${entity}-${entityId}`}
+          task="admin/audit-explain"
+          input={() => ({ entity_type: entity as AuditEntityType, entity_id: entityId })}
+          label={`Explain what happened to ${ENTITY_LABEL[entity as AuditEntityType].toLowerCase()} #${entityId}`}
+          title="What happened"
+          render={(out) => <p className="whitespace-pre-wrap">{out.text}</p>}
+        />
+      )}
       <QueryView query={query}>
         {(data) =>
           data.items.length === 0 ? (

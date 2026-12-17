@@ -33,6 +33,9 @@ export type ErrorCode =
   | 'NO_EDIT_SINCE_REJECTION'
   | 'TAG_INACTIVE'
   | 'TAG_EXISTS'
+  | 'AI_OFF'
+  | 'AI_LIMIT'
+  | 'AI_UNAVAILABLE'
   | 'NETWORK';
 
 /** Every API failure is thrown as this, in mock mode and against the real backend. */

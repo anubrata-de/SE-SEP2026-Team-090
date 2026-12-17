@@ -22,6 +22,7 @@ from app.modules.discovery.constants import MentorSort
 from app.modules.insights.constants import InsightsPeriod
 from app.modules.profiles.constants import Mode
 from app.modules.requests.constants import ALREADY_TRIED_MAX, QUESTION_STORED_MAX, DeclineReason
+from app.modules.tags.constants import TagType
 
 
 class AiStatus(Model):
@@ -59,6 +60,18 @@ class DraftIn(Model):
     """Your own words so far, if any, for the AI to improve on."""
 
     text: str = Field(default="", max_length=POLISH_TEXT_MAX)
+
+
+class TagSuggestion(Model):
+    tag_id: int
+    name: str
+    type: TagType
+    # Why it fits, from what the person wrote: the tags section's justification.
+    why: str
+
+
+class ProfileTagsOut(Model):
+    suggestions: list[TagSuggestion]
 
 
 class MentorSearchIn(Model):

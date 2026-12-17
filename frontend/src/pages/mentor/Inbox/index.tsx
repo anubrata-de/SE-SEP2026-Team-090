@@ -1,3 +1,4 @@
+import { AiList, AiPanel } from '@/components/Ai';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -162,6 +163,20 @@ export function MentorInboxPage() {
                 <TabsTrigger value="closed">Closed · {closed.length}</TabsTrigger>
               </TabsList>
               <TabsContent value="waiting" className="flex flex-col gap-4">
+                {pending.length > 1 && (
+                  <AiPanel
+                    task="inbox-digest"
+                    input={() => ({})}
+                    label="Summarise my inbox"
+                    title="Your inbox at a glance"
+                    render={(digest) => (
+                      <>
+                        <p>{digest.overview}</p>
+                        <AiList items={digest.items.map((item) => item.summary)} />
+                      </>
+                    )}
+                  />
+                )}
                 {pending.length ? (
                   pending
                     .sort((a, b) => a.expires_at.localeCompare(b.expires_at))

@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, Lock, Send, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage, isApiError } from '@/api';
+import { AiButton, AiList, AiNote, AiPanel } from '@/components/Ai';
 import { Field } from '@/components/Field';
 import { BackLink } from '@/components/PageHeader';
 import { PersonAvatar } from '@/components/PersonAvatar';
@@ -23,6 +24,7 @@ import { MODES_OFFERED_LABEL, MODE_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { RULES } from '@/constants/rules';
 import { useTitle } from '@/hooks/useTitle';
+import { useMe } from '@/context/AuthProvider';
 import { cn } from '@/utils/cn';
 import { MODES, type MentorDetail, type Mode } from '@/types';
 
@@ -56,6 +58,9 @@ function RequestForm({ mentor }: { mentor: MentorDetail }) {
   const [question, setQuestion] = useState('');
   const [mode, setMode] = useState<Mode>(defaultMode);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [tips, setTips] = useState<string[]>([]);
+  // From "Ask again with AI help" on My requests: the declined or expired request to improve on.
+  const improving = Number(useSearchParams()[0].get('improve')) || null;
 
   useEffect(() => {
     if (!decision && pathways.data?.length) {
@@ -180,6 +185,34 @@ function RequestForm({ mentor }: { mentor: MentorDetail }) {
               {length} of {RULES.questionMax} characters · at least {RULES.questionMin}
             </p>
             {errors.question && <p className="text-sm font-medium text-destructive-text">{errors.question}</p>}
+            <div className="flex flex-col gap-2">
+              <div>
+                <AiButton
+                  task="request-coach"
+                  input={() => ({
+                    mentor_id: mentor.id,
+                    decision_tag_id: decision ? Number(decision) : null,
+                    already_tried: tried,
+                    question,
+                    previous_request_id: improving,
+                  })}
+                  onResult={(draft) => {
+                    setTried(draft.already_tried);
+                    setQuestion(draft.question);
+                    if (draft.decision_tag_id) setDecision(String(draft.decision_tag_id));
+                    setTips(draft.tips);
+                  }}
+                >
+                  {improving ? 'Improve my earlier request' : 'Improve my request'}
+                </AiButton>
+              </div>
+              {tips.length > 0 && (
+                <div className="rounded-lg border border-ai/30 bg-ai/5 p-3 text-sm">
+                  <AiNote>AI rewrote your request above. Check it, then add:</AiNote>
+                  <AiList items={tips} />
+                </div>
+              )}
+            </div>
           </div>
 
           <fieldset className="flex flex-col gap-2">
@@ -218,6 +251,7 @@ function RequestForm({ mentor }: { mentor: MentorDetail }) {
 
 export function MentorProfilePage() {
   const { id } = useParams();
+  const me = useMe();
   const query = useQuery({ queryKey: ['mentor', Number(id)], queryFn: () => api.getMentor(Number(id)) });
   useTitle(query.data?.name ?? 'Mentor');
 
@@ -287,6 +321,9 @@ export function MentorProfilePage() {
               <section className="flex flex-col gap-2">
                 <h2 className="text-lg font-bold">How {mentor.name.split(' ')[0]} can help</h2>
                 <p className="text-base leading-relaxed text-subtle">{mentor.experience}</p>
+                {me.role === 'STUDENT' && (
+                  <AiPanel task="why-mentor" input={() => ({ mentor_id: mentor.id })} label="How could they help me?" title="How this mentor could help you" render={(o) => o.text} />
+                )}
               </section>
               <section className="flex flex-col gap-4">
                 <h2 className="text-lg font-bold">Career path</h2>

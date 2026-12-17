@@ -1,6 +1,7 @@
+import { useAiEnabled } from '@/components/Ai';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Send } from 'lucide-react';
+import { ChevronDown, Send, Sparkles } from 'lucide-react';
 import { api } from '@/api';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { EmptyState } from '@/components/EmptyState';
@@ -79,6 +80,7 @@ function Outcome({ request }: { request: MentoringRequest }) {
             </>
           )}
           {request.can_request_again_at && <> You can ask {first} again from {formatDay(request.can_request_again_at)}.</>}
+          {request.referred_mentor && <ImproveLink mentorId={request.referred_mentor.id} requestId={request.id} name={request.referred_mentor.name} />}
         </p>
       );
     case 'EXPIRED':
@@ -187,6 +189,20 @@ export function MyRequestsPage() {
           </Tabs>
         )}
       </QueryView>
+    </>
+  );
+}
+
+/** Opens the suggested mentor's page with the AI ready to improve on this declined request. Hidden while AI is off. */
+function ImproveLink({ mentorId, requestId, name }: { mentorId: number; requestId: number; name: string }) {
+  if (!useAiEnabled()) return null;
+  return (
+    <>
+      {' '}
+      <Link to={`/mentors/${mentorId}?improve=${requestId}`} className="inline-flex items-center gap-1 font-semibold text-ai hover:underline">
+        <Sparkles className="size-3.5" aria-hidden="true" />
+        Ask {name.split(' ')[0]} with AI help
+      </Link>
     </>
   );
 }

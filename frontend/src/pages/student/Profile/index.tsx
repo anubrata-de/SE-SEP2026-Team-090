@@ -9,7 +9,8 @@ import { QueryView, Spinner } from '@/components/QueryState';
 import { CareerEditor } from '@/components/CareerEditor';
 import { ProfileLinkFields, linkValues } from '@/components/ProfileLinks';
 import { useMe } from '@/context/AuthProvider';
-import { TagPicker, TagsWhy } from '@/components/TagPicker';
+import { AiButton, TagAdvisor } from '@/components/Ai';
+import { TagPicker } from '@/components/TagPicker';
 import { AccountCard } from '@/components/AccountCard';
 import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button } from '@/components/ui/button';
@@ -131,6 +132,11 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
           <Field id="summary" label="Your situation" optional hint="A sentence or two. Mentors see this when you send a request.">
             <Textarea rows={3} maxLength={600} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="e.g. Final-year Degree student deciding between a master's and a data role." />
           </Field>
+          <div className="-mt-3">
+            <AiButton task="profile-summary" input={() => ({ text: summary })} onResult={(out) => setSummary(out.text)}>
+              {summary.trim() ? 'Improve with AI' : 'Write it with AI'}
+            </AiButton>
+          </div>
           <ProfileLinkFields value={links} onChange={setLinks} name={me.name} />
           <CareerEditor
             value={career}
@@ -138,7 +144,7 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
             legend="Experience"
             hint="Jobs, internships and study so far, newest first. Mentors see this when you send them a request."
           />
-          <TagsWhy who="STUDENT" />
+          <TagAdvisor who="STUDENT" text={() => summary} onAdd={(id) => setTagIds((current) => [...new Set([...current, id])])} />
           <TagPicker
             legend="Decisions you're facing"
             hint="Pathways"

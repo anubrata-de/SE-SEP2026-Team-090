@@ -98,6 +98,7 @@ Rules:
 - **A card that stands for one record** (request, mentorship, session) gets a 4px bar in its tone on its left side (`toneEdge()`).
 - **Stat cards get a tone only when the number is judged**: a limit reached, a reply due, or an admin metric against the thresholds in `src/utils/health.ts`. Plain counts stay uncoloured.
 - **Dots and edge bars use the `-mark` shades** (`success-mark`, `warning-mark`), which keep at least 3:1 contrast on the page colour (#E4E9F1). Text uses the darker `success` and `warning` tokens.
+- **AI help is purple** (`--ai`, the `ai` colour), and purple is never a status. Every AI button has the sparkles icon and an outline, so it never competes with a page's main action, and every AI answer is marked as coming from AI, for a person to check before using it. With AI switched off, these buttons don't appear at all.
 
 ## Soft UI
 

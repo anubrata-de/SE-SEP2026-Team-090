@@ -1,3 +1,4 @@
+import { aiStatus, aiUsage, runMockAi } from '@/mocks/ai';
 import { IDEAL_MENTEE, idealMentee } from '@/mocks/ideal';
 import { cosineScores, mentorDocument, queryTerms } from '@/mocks/relevance';
 import type { Api, GoogleSignInResult } from '@/api/contract';
@@ -1840,6 +1841,10 @@ export const mockApi: Api = {
       const n = d.notifications.find((x) => x.id === notificationId && x.user_id === user.id) ?? notFound('That notification');
       n.read_at ??= clock.nowIso();
     }),
+
+  getAiStatus: () => handle((d) => aiStatus(d)),
+  runAi: (task, input) => handle((d) => runMockAi(d, task, input)),
+  getAiUsage: () => handle((d) => aiUsage(d)),
 
   markAllNotificationsRead: () =>
     handle((d) => {

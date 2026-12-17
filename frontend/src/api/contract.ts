@@ -1,4 +1,9 @@
 import type {
+  AiInput,
+  AiOutput,
+  AiStatus,
+  AiTask,
+  AiUsage,
   AdminAction,
   AdminMentorshipView,
   AdminUserRow,
@@ -193,4 +198,9 @@ export interface Api {
   listNotifications(): Promise<Notification[]>;
   markNotificationRead(notificationId: number): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
+
+  // AI writing help: drafts the person edits before using (types/ai.ts)
+  getAiStatus(): Promise<AiStatus>;
+  runAi<K extends AiTask>(task: K, input: AiInput<K>): Promise<AiOutput<K>>;
+  getAiUsage(): Promise<AiUsage>;
 }

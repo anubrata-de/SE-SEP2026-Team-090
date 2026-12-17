@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { RotateCcw, Save } from 'lucide-react';
 import { api, isApiError } from '@/api';
 import { PageHeader } from '@/components/PageHeader';
+import { AiUsageCard, RulesAdvice } from '@/pages/admin/Settings/AiCards';
 import { QueryView, Spinner } from '@/components/QueryState';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -74,6 +75,8 @@ const GROUPS: { title: string; fields: SettingField[] }[] = [
     ],
   },
 ];
+
+const LABELS: Record<string, string> = Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, f.label])));
 
 function asText(settings: Settings): Record<string, string> {
   return Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)]));
@@ -185,6 +188,8 @@ export function AdminSettingsPage() {
         description="Every number in the mentoring rules, and whether new students are verified automatically. Changes apply straight away and are recorded in the audit log. The badges show the decision each value comes from."
       />
       <QueryView query={query}>{(s) => <SettingsForm settings={s} />}</QueryView>
+      <RulesAdvice labels={LABELS} />
+      <AiUsageCard />
     </>
   );
 }

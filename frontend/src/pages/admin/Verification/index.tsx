@@ -1,3 +1,4 @@
+import { AiButton } from '@/components/Ai';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, CircleCheck, CircleX, RotateCcw, ShieldCheck, X } from 'lucide-react';
@@ -21,7 +22,7 @@ import { timeAgo } from '@/utils/format';
 import { ROLE_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { useTitle } from '@/hooks/useTitle';
-import type { VerificationQueueItem } from '@/types';
+import type { Checklist, VerificationQueueItem } from '@/types';
 
 const REASONS = {
   STUDENT: ["The email isn't an IITM BS student address", "The level or graduation year doesn't match our records", 'Other'],
@@ -194,6 +195,7 @@ export function AdminVerificationPage() {
                           {item.details.join(' · ')}
                         </span>
                         {item.user.role === 'MENTOR' && <span className="mt-1 block text-[13px] text-muted-foreground">Check against alumni records.</span>}
+                        <AiCheck userId={item.user.id} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-sm">{timeAgo(item.submitted_at).replace(' ago', '')}</TableCell>
                       <TableCell>
@@ -219,5 +221,31 @@ export function AdminVerificationPage() {
       </QueryView>
       {rejecting && <RejectDialog item={rejecting} onClose={() => setRejecting(null)} />}
     </>
+  );
+}
+
+/** An AI read of a profile waiting for verification: what looks complete and what to double-check. */
+function AiCheck({ userId }: { userId: number }) {
+  const [checklist, setChecklist] = useState<Checklist | null>(null);
+  return (
+    <span className="mt-2 flex flex-col gap-1">
+      <span>
+        <AiButton task="admin/verification-check" input={() => ({ user_id: userId })} onResult={setChecklist} className="h-7 px-2 text-xs">
+          Check with AI
+        </AiButton>
+      </span>
+      {checklist && (
+        <span className="rounded-md bg-ai/5 p-2 text-[13px] text-foreground">
+          {checklist.summary}
+          {checklist.checks.length > 0 && (
+            <ul className="mt-1 list-disc pl-4">
+              {checklist.checks.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          )}
+        </span>
+      )}
+    </span>
   );
 }

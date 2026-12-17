@@ -146,6 +146,18 @@ def test_profile_drafts_are_cut_to_the_field(world: World, ai: FakeAi) -> None:
     assert "Data Analyst at Acme Analytics" in ai.prompt
 
 
+def test_profile_tags_suggest_listed_tags_with_a_reason(world: World, ai: FakeAi) -> None:
+    student, _, mentor, _ = _pair(world)
+    ai.say({"suggestions": [{"name": "python", "why": "You mention Python."}, {"name": "Job", "why": "Already have"}, {"name": "Astrology"}, "junk"]})
+    assert student.post(f"{AI}/profile-tags", json={"text": "I code in Python"}).json() == {
+        "suggestions": [{"tag_id": world.tags["Python"], "name": "Python", "type": "SKILL", "why": "You mention Python."}]
+    }
+    assert "I code in Python" in ai.prompt and "Astrology" not in ai.prompt
+    ai.say({"suggestions": [{"name": "SQL", "why": "Dashboards use SQL."}]})
+    assert mentor.post(f"{AI}/profile-tags", json={}).json()["suggestions"][0]["name"] == "SQL"
+    assert "Two years building dashboards" in ai.prompt  # Their saved experience.
+
+
 def test_mentor_search_uses_only_tags_that_exist(world: World, ai: FakeAi) -> None:
     student, *_ = _pair(world)
     ai.say({"q": "analyst", "pathway": "JOB", "domain": "Astrology", "skill": "python", "mode": "ongoing", "sort": "free", "explanation": "Data jobs."})

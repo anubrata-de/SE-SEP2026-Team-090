@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
+import { AiButton, AiList } from '@/components/Ai';
 import { Spinner } from '@/components/QueryState';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { DECLINE_REASON_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { RULES } from '@/constants/rules';
-import { DECLINE_REASONS, type DeclineReason, type MentoringRequest } from '@/types';
+import { DECLINE_REASONS, type DeclineReason, type MentoringRequest, type Referral } from '@/types';
 
 const NONE = 'none';
 
@@ -38,6 +39,7 @@ export function DeclineDialog({
   const [note, setNote] = useState('');
   const [referred, setReferred] = useState(NONE);
   const [error, setError] = useState<string | null>(null);
+  const [picks, setPicks] = useState<Referral[] | null>(null);
   // The dialog stays mounted while closed, so start each opening afresh. Otherwise "Refer"
   // keeps the reason from the first render ("No time right now"), and a mentor picked in a
   // cancelled referral would be sent with a later plain decline.
@@ -47,6 +49,7 @@ export function DeclineDialog({
     setNote('');
     setReferred(NONE);
     setError(null);
+    setPicks(null);
   }, [open, refer]);
   const mentors = useQuery({
     queryKey: ['mentors', { referral: request.decision.id }],
@@ -118,6 +121,27 @@ export function DeclineDialog({
             <span className="text-sm text-muted-foreground">
               Mentors on the {request.decision.name} pathway with a free place.
             </span>
+            <div>
+              <AiButton
+                task="referral"
+                input={() => ({ request_id: request.id })}
+                onResult={(out) => {
+                  setPicks(out.suggestions);
+                  if (out.suggestions[0]) setReferred(String(out.suggestions[0].mentor_id));
+                }}
+              >
+                Who fits best?
+              </AiButton>
+            </div>
+            {picks && (
+              <div className="rounded-lg border border-ai/30 bg-ai/5 p-2 text-sm">
+                {picks.length ? (
+                  <AiList items={picks.map((p) => `${p.name}: ${p.reason}`)} />
+                ) : (
+                  <p className="text-muted-foreground">No mentor on this pathway has a free place right now.</p>
+                )}
+              </div>
+            )}
             {error && <span className="text-sm font-medium text-destructive-text">{error}</span>}
           </div>
           <div className="flex flex-col gap-2">
@@ -125,6 +149,15 @@ export function DeclineDialog({
               A short note <span className="font-normal text-muted-foreground">(optional)</span>
             </Label>
             <Textarea id="decline-note" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+            <div>
+              <AiButton
+                task="decline-note"
+                input={() => ({ request_id: request.id, reason, referred_mentor_id: referred === NONE ? null : Number(referred) })}
+                onResult={(out) => setNote(out.text)}
+              >
+                Write a kind note
+              </AiButton>
+            </div>
           </div>
         </div>
         <DialogFooter>

@@ -23,6 +23,7 @@ from app.modules.ai.schemas import (
     MentorshipIdIn,
     PolishIn,
     PolishOut,
+    ProfileTagsOut,
     QuestionsOut,
     ReferralOut,
     RepliesOut,
@@ -54,6 +55,13 @@ def request_coach(body: RequestCoachIn, user: StudentUser, db: DbDep, settings: 
 def profile_summary(body: DraftIn, user: StudentUser, db: DbDep, settings: SettingsDep, ai: AiDep) -> TextOut:
     """Drafts your profile summary (at most 600 characters) from your profile, improving on `text` if given."""
     return ai_service.profile_summary(db, settings, ai, user, body)
+
+
+@router.post("/profile-tags")
+def profile_tags(body: DraftIn, user: StudentOrMentor, db: DbDep, settings: SettingsDep, ai: AiDep) -> ProfileTagsOut:
+    """Tags from the shared lists that fit your profile, each with a one-line reason drawn from what you wrote
+    (`text`, or your saved summary or experience). Tags you already have are left out."""
+    return ai_service.profile_tags(db, settings, ai, user, body)
 
 
 @router.post("/mentor-search")

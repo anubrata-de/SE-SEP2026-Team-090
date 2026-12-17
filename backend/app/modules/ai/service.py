@@ -66,6 +66,7 @@ from app.modules.ai.schemas import (
     PingOut,
     PolishIn,
     PolishOut,
+    ProfileTagsOut,
     ProviderInfo,
     QuestionsOut,
     Referral,
@@ -78,6 +79,7 @@ from app.modules.ai.schemas import (
     RulesAdviceOut,
     TagMerge,
     TagRetire,
+    TagSuggestion,
     TagSuggestionsOut,
     TextOut,
     TranslateIn,
@@ -333,6 +335,35 @@ def profile_summary(db: Session, settings: Settings, ai: AiClient, student: User
     )
     answer = _ask(db, settings, ai, student, AiFeature.PROFILE_SUMMARY, task, max_tokens=700)
     return TextOut(text=_cut(answer, STUDENT_SUMMARY_MAX))
+
+
+def profile_tags(db: Session, settings: Settings, ai: AiClient, user: User, body: DraftIn) -> ProfileTagsOut:
+    """Tags from the shared lists that fit what the person wrote, each with a one-line reason (D-18's lists)."""
+    profile = profiles.student_profile(db, user) if user.role == Role.STUDENT else profiles.mentor_profile(db, user)
+    about = body.text or (profile.summary if user.role == Role.STUDENT else profile.experience)
+    career = "; ".join(f"{step.title} at {step.organisation}" for step in profile.career) or "none"
+    have = {tag.id for tag in (*profile.pathways, *profile.domains, *profile.skills)}
+    active = [tag for tag in tags.list_active(db) if tag.id not in have]
+    if not active:
+        return ProfileTagsOut(suggestions=[])
+    by_type = {kind: [tag for tag in active if tag.type == kind] for kind in TagType}
+    who = "a student choosing a career path" if user.role == Role.STUDENT else "an alumni mentor"
+    task = (
+        f"Suggest tags for the profile of {who}, from these lists only.\n"
+        f"Pathways (decisions): {_names(by_type[TagType.PATHWAY])}.\nInterests: {_names(by_type[TagType.DOMAIN])}.\n"
+        f"Skills: {_names(by_type[TagType.SKILL])}.\nThey already have: {_tags(profile)}.\n"
+        f"What they wrote: {_data(about or 'nothing yet')}\nCareer: {_data(career)}\n"
+        f"Return 'suggestions': up to {SUGGESTIONS_MAX} objects with 'name' (exactly as listed) and 'why' (one short "
+        "sentence pointing to what they wrote). Suggest only tags their own words support."
+    )
+    answer = _ask_json(db, settings, ai, user, AiFeature.PROFILE_TAGS, task)
+    by_name = {tag.name.lower(): tag for tag in active}
+    picked: dict[int, TagSuggestion] = {}
+    for item in answer.get("suggestions") if isinstance(answer.get("suggestions"), list) else []:
+        tag = by_name.get(str(item.get("name", "")).strip().lower()) if isinstance(item, dict) else None
+        if tag is not None and tag.id not in picked:
+            picked[tag.id] = TagSuggestion(tag_id=tag.id, name=tag.name, type=tag.type, why=_cut(item.get("why"), TIP_MAX))
+    return ProfileTagsOut(suggestions=list(picked.values())[:SUGGESTIONS_MAX])
 
 
 def mentor_search(db: Session, settings: Settings, ai: AiClient, user: User, query: str) -> MentorSearchOut:

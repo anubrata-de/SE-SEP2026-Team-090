@@ -38,6 +38,7 @@ class AiFeature(StrEnum):
     VERIFICATION_CHECK = "verification-check"
     REPORT_TRIAGE = "report-triage"
     AUDIT_EXPLAIN = "audit-explain"
+    PROFILE_TAGS = "profile-tags"
 
 
 class PolishKind(StrEnum):

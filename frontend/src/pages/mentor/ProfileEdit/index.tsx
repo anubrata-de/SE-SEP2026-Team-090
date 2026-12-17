@@ -7,7 +7,8 @@ import { useMe } from '@/context/AuthProvider';
 import { Field } from '@/components/Field';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryView, Spinner } from '@/components/QueryState';
-import { TagPicker, TagsWhy } from '@/components/TagPicker';
+import { AiButton, TagAdvisor } from '@/components/Ai';
+import { TagPicker } from '@/components/TagPicker';
 import { CapacityPanel } from '@/pages/mentor/components/CapacityPanel';
 import { CareerEditor } from '@/components/CareerEditor';
 import { ProfileLinkFields, linkValues } from '@/components/ProfileLinks';
@@ -120,6 +121,11 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
           <Field id="experience" label="How you can help" error={errors.experience} hint="Shown on your profile.">
             <Textarea rows={4} maxLength={1000} value={experience} onChange={(e) => setExperience(e.target.value)} />
           </Field>
+          <div className="-mt-3">
+            <AiButton task="mentor-profile" input={() => ({ text: experience })} onResult={(out) => setExperience(out.text)}>
+              {experience.trim() ? 'Improve with AI' : 'Write it with AI'}
+            </AiButton>
+          </div>
           <ProfileLinkFields value={links} onChange={setLinks} name={me.name} />
           <CareerEditor value={career} onChange={setCareer} />
           <fieldset className="flex flex-col gap-2">
@@ -133,7 +139,7 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
               ))}
             </RadioGroup>
           </fieldset>
-          <TagsWhy who="MENTOR" />
+          <TagAdvisor who="MENTOR" text={() => experience} onAdd={(id) => setTagIds((current) => [...new Set([...current, id])])} />
           <TagPicker
             legend="Pathways you can speak to"
             tags={ofType('PATHWAY')}

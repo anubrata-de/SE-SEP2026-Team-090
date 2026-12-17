@@ -1,3 +1,4 @@
+import { AiButton, AiList, AiPanel } from '@/components/Ai';
 import { useState } from 'react';
 import { Check, ExternalLink, NotebookPen, Star, X } from 'lucide-react';
 import { api } from '@/api';
@@ -17,6 +18,7 @@ import type { Mentorship, Session } from '@/types';
 function FeedbackForm({ session }: { session: Session }) {
   const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState('');
+  const [warning, setWarning] = useState<string | null>(null);
   const give = useAction(() => api.giveFeedback(session.id, { rating: rating ?? 0, comment }), { success: 'Thanks for the feedback' });
   return (
     <form
@@ -55,6 +57,21 @@ function FeedbackForm({ session }: { session: Session }) {
           Comment <span className="font-normal text-muted-foreground">(optional)</span>
         </Label>
         <Textarea id={`fb-${session.id}`} rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
+        {comment.trim() && (
+          <div>
+            <AiButton
+              task="polish"
+              input={() => ({ text: comment, kind: 'FEEDBACK' })}
+              onResult={(out) => {
+                setComment(out.text);
+                setWarning(out.warning);
+              }}
+            >
+              Make it clearer
+            </AiButton>
+          </div>
+        )}
+        {warning && <p className="text-sm font-medium text-warning">{warning}</p>}
       </div>
       <Button type="submit" className="w-fit" disabled={!rating || give.isPending}>
         {give.isPending && <Spinner />}
@@ -81,10 +98,22 @@ function SharedNotes({ session, editable }: { session: Session; editable: boolea
         {editable ? (
           <>
             <Textarea rows={3} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} aria-label="Shared notes" />
-            <Button size="sm" variant="outline" className="w-fit" onClick={() => save.mutate()} disabled={save.isPending || notes === session.shared_notes}>
-              {save.isPending && <Spinner />}
-              Save notes
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="w-fit" onClick={() => save.mutate()} disabled={save.isPending || notes === session.shared_notes}>
+                {save.isPending && <Spinner />}
+                Save notes
+              </Button>
+              {notes.trim() && (
+                <AiButton task="polish" input={() => ({ text: notes, kind: 'NOTES' })} onResult={(out) => setNotes(out.text)}>
+                  Tidy notes
+                </AiButton>
+              )}
+              {session.shared_notes.trim() && (
+                <AiButton task="session-notes" input={() => ({ session_id: session.id })} onResult={(out) => setNotes(`${notes.trim()}\n\n${out.text}`)}>
+                  Add key points and next steps
+                </AiButton>
+              )}
+            </div>
           </>
         ) : (
           <p className="whitespace-pre-wrap text-[15px] text-subtle">{session.shared_notes}</p>
@@ -207,6 +236,15 @@ export function SessionItem({ session, mentorship, viewerId }: { session: Sessio
             </Button>
           </div>
         </div>
+      )}
+      {(session.status === 'SCHEDULED' || session.status === 'PROPOSED') && !past && (
+        <AiPanel
+          task="session-prep"
+          input={() => ({ session_id: session.id })}
+          label="Help me prepare"
+          title="Points to prepare"
+          render={(out) => <AiList items={out.questions} />}
+        />
       )}
       {(session.status === 'SCHEDULED' || session.status === 'COMPLETED') && <SharedNotes session={session} editable={open} />}
       {session.status === 'COMPLETED' &&

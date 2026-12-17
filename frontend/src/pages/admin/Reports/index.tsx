@@ -1,3 +1,4 @@
+import { AiPanel } from '@/components/Ai';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Flag, HeartHandshake, Lock } from 'lucide-react';
@@ -19,7 +20,7 @@ import { formatDate, timeAgo } from '@/utils/format';
 import { ADMIN_ACTION_LABEL, ROLE_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { useTitle } from '@/hooks/useTitle';
-import { ADMIN_ACTIONS, type AdminAction, type Report } from '@/types';
+import { ADMIN_ACTIONS, type AdminAction, type Report, type Urgency } from '@/types';
 
 /** The admin allowlist for a mentorship: status and agreed-session count only (R9, D-12). */
 function MentorshipControls({ mentorshipId, open }: { mentorshipId: number; open: boolean }) {
@@ -79,6 +80,9 @@ function MentorshipControls({ mentorshipId, open }: { mentorshipId: number; open
   );
 }
 
+const URGENCY_LABEL: Record<Urgency, string> = { HIGH: 'High urgency', MEDIUM: 'Medium urgency', LOW: 'Low urgency' };
+const URGENCY_BADGE = { HIGH: 'destructive', MEDIUM: 'warning', LOW: 'neutral' } as const;
+
 function ReportCard({ report }: { report: Report }) {
   const [action, setAction] = useState<AdminAction>('WARNING');
   const resolve = useAction(() => api.resolveReport(report.id, { action }), {
@@ -102,6 +106,23 @@ function ReportCard({ report }: { report: Report }) {
         </span>
       </div>
       <blockquote className="border-l-2 border-primary-border pl-4 text-base leading-relaxed">{report.reason}</blockquote>
+      {open && (
+        <AiPanel
+          task="admin/report-triage"
+          input={() => ({ report_id: report.id })}
+          label="How urgent is this?"
+          title="Triage"
+          render={(out) => (
+            <span className="flex flex-col gap-1">
+              <span>
+                <Badge variant={URGENCY_BADGE[out.urgency]}>{URGENCY_LABEL[out.urgency]}</Badge>
+              </span>
+              <span>{out.summary}</span>
+              <span className="text-subtle">{out.reason}</span>
+            </span>
+          )}
+        />
+      )}
       {report.mentorship_id && <MentorshipControls mentorshipId={report.mentorship_id} open={open} />}
       {open ? (
         <div className="flex flex-wrap items-end gap-3 border-t pt-4">

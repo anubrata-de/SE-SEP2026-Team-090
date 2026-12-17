@@ -95,6 +95,9 @@ export const {
   listNotifications,
   markNotificationRead,
   markAllNotificationsRead,
+  getAiStatus,
+  runAi,
+  getAiUsage,
 } = api;
 
 export type {

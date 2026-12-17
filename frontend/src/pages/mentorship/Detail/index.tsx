@@ -7,6 +7,7 @@ import { useMe } from '@/context/AuthProvider';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { EmptyState } from '@/components/EmptyState';
 import { Field } from '@/components/Field';
+import { AiPanel } from '@/components/Ai';
 import { BackLink } from '@/components/PageHeader';
 import { LoadingBlock, QueryView, Spinner } from '@/components/QueryState';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -165,6 +166,15 @@ function SessionsPanel({ m, viewerId, otherName }: { m: Mentorship; viewerId: nu
           )
         }
       </QueryView>
+      {Boolean(sessions.data?.length) && (
+        <AiPanel
+          task="progress-recap"
+          input={() => ({ mentorship_id: m.id })}
+          label="Recap our progress"
+          title="Progress so far"
+          render={(out) => <p className="whitespace-pre-wrap">{out.text}</p>}
+        />
+      )}
       <p className="text-sm text-muted-foreground">
         {m.agreed_session_count} agreed session{m.agreed_session_count === 1 ? '' : 's'} so far. Admins see only this count.
       </p>

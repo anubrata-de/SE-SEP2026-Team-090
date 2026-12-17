@@ -29,6 +29,8 @@
     --muted-foreground: 211 10.9% 37.8%;
     --accent: 217 24% 87%;
     --accent-foreground: 214 28.6% 11%;
+    /* AI help: a violet next to the indigo primary, so AI actions read as their own kind. */
+    --ai: 268 56% 46%;
     --destructive: 4 76.5% 40%;
     --destructive-foreground: 0 0% 100%;
     --destructive-soft: 6 82.6% 95.5%;

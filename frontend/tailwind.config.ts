@@ -28,6 +28,7 @@ const config: Config = {
       },
       colors: {
         border: 'hsl(var(--border))',
+        ai: 'hsl(var(--ai) / <alpha-value>)',
         input: 'hsl(var(--input))',
         'button-edge': 'hsl(var(--button-edge))',
         ring: 'hsl(var(--ring))',

@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/utils/cn';
 import { frameContainer, useContainerClass } from './useWidePage';
+import { AssistantPanel } from '@/components/Ai';
 import { DemoFooter } from '@/components/layout/DemoFooter';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { UserMenu } from '@/components/layout/UserMenu';
@@ -128,6 +129,7 @@ export function Shell() {
         <Outlet />
       </main>
       <DemoFooter container={frameContainer} />
+      <AssistantPanel />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { Api } from '@/api/contract';
 import { ApiError, type ErrorCode } from '@/api/errors';
+import { aiPath } from '@/types/ai';
 
 // In `npm run dev` the backend runs on its own port; Vite has no proxy, so a relative path would reach Vite.
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1');
@@ -141,4 +142,8 @@ export const httpApi: Api = {
   listNotifications: () => get('/me/notifications'),
   markNotificationRead: (id) => post(`/me/notifications/${id}/read`),
   markAllNotificationsRead: () => post('/me/notifications/read-all'),
+
+  getAiStatus: () => get('/ai/status'),
+  runAi: (task, input) => post(aiPath(task), input),
+  getAiUsage: () => get('/admin/ai/usage'),
 };

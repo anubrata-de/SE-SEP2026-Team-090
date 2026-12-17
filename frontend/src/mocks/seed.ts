@@ -193,6 +193,7 @@ export function createSeed(): Db {
     notifications: [],
     audit: [],
     sign_ins: [],
+    ai_usage: [],
     settings: { ...DEFAULT_SETTINGS },
   };
 

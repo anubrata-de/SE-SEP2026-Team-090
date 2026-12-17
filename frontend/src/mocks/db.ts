@@ -183,6 +183,14 @@ export interface SignInRow {
   signed_in_at: string;
 }
 
+/** One AI answer someone received (backend ai_usage): for the daily limit and the admin's usage chart. */
+export interface AiUsageRow {
+  id: number;
+  user_id: number;
+  feature: string;
+  created_at: string;
+}
+
 export interface Db {
   version: number;
   seq: Partial<Record<Table, number>>;
@@ -201,11 +209,12 @@ export interface Db {
   notifications: NotificationRow[];
   audit: AuditRow[];
   sign_ins: SignInRow[];
+  ai_usage: AiUsageRow[];
   settings: Settings;
 }
 
 // Bump when the shape changes, so a copy saved by an older build is discarded.
-export const DB_VERSION = 8;
+export const DB_VERSION = 9;
 const STORAGE_KEY = 'mentor-connect.mock-db';
 
 function storage(): Storage | null {
@@ -275,7 +284,8 @@ export type Table =
   | 'reports'
   | 'notifications'
   | 'audit'
-  | 'sign_ins';
+  | 'sign_ins'
+  | 'ai_usage';
 
 /** Next id for a table, like a database sequence. */
 export function nextId(db: Db, table: Table): number {

@@ -1,3 +1,4 @@
+import { AiButton, AiNote, useAiEnabled } from '@/components/Ai';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -168,6 +169,7 @@ export function FindMentorsPage() {
             </Button>
           )}
         </div>
+        <AiSearch onSearch={(patch) => update(patch)} />
       </Card>
 
       {!active && (
@@ -289,6 +291,50 @@ export function FindMentorsPage() {
           </QueryView>
         </Panel>
       </div>
+    </div>
+  );
+}
+
+/** "Describe who you need": the AI turns it into the filters above, using only tags that exist. */
+function AiSearch({ onSearch }: { onSearch: (patch: Filters) => void }) {
+  const enabled = useAiEnabled();
+  const [describe, setDescribe] = useState('');
+  const [explanation, setExplanation] = useState('');
+  if (!enabled) return null;
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-button-edge/40 pt-3">
+      <Label htmlFor="ai-describe" className="text-xs">
+        Or describe who you need, in your own words
+      </Label>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          id="ai-describe"
+          placeholder="e.g. someone who moved from analytics into product at a startup"
+          value={describe}
+          maxLength={200}
+          onChange={(e) => setDescribe(e.target.value)}
+          className="h-10 min-w-0 flex-1"
+        />
+        <AiButton
+          task="mentor-search"
+          className="h-10"
+          input={() => ({ query: describe.trim() })}
+          onResult={(found) => {
+            setExplanation(found.explanation);
+            onSearch({
+              q: found.q ?? undefined,
+              pathway: found.pathway ?? undefined,
+              domain: found.domain ?? undefined,
+              skill: found.skill ?? undefined,
+              mode: found.mode ?? undefined,
+              sort: found.sort,
+            });
+          }}
+        >
+          Find with AI
+        </AiButton>
+      </div>
+      {explanation && <AiNote>{explanation}</AiNote>}
     </div>
   );
 }

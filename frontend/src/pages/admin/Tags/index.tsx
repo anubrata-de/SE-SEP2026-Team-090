@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Pencil, Plus, X } from 'lucide-react';
 import { api } from '@/api';
+import { AiList, AiPanel } from '@/components/Ai';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryView, Spinner } from '@/components/QueryState';
 import { Button } from '@/components/ui/button';
@@ -91,6 +92,24 @@ export function AdminTagsPage() {
       <PageHeader
         title="Tags"
         description="The fixed lists students and mentors pick from, so “ML” and “Machine learning” never become different skills. A switched-off tag stays on existing profiles but can't be picked again."
+      />
+      <AiPanel
+        task="admin/tag-suggestions"
+        input={() => ({})}
+        label="Find duplicate or unused tags"
+        title="Tag clean-up ideas"
+        render={(out) => (
+          <div className="flex flex-col gap-2">
+            <AiList
+              items={[
+                ...out.merge.map((m) => `Merge ${m.names.join(' + ')}: ${m.reason}`),
+                ...out.retire.map((r) => `Switch off ${r.name}: ${r.reason}`),
+                ...out.related.map((r) => `${r.a} and ${r.b} are related: ${r.reason}`),
+              ]}
+              empty="The tag lists look tidy."
+            />
+          </div>
+        )}
       />
       <QueryView query={query}>
         {(tags) => (

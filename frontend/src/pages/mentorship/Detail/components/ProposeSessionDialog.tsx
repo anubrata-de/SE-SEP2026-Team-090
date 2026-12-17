@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AiButton } from '@/components/Ai';
 import { CalendarPlus } from 'lucide-react';
 import { api, isApiError } from '@/api';
 import { Field } from '@/components/Field';
@@ -106,6 +107,15 @@ export function ProposeSessionDialog({ mentorship, otherName, disabledReason }: 
           <Field id="session-agenda" label="Agenda" error={errors.agenda}>
             <Textarea rows={3} maxLength={500} value={agenda} onChange={(e) => setAgenda(e.target.value)} placeholder="e.g. Funding options and application timeline" />
           </Field>
+          <div className="-mt-2">
+            <AiButton
+              task="session-agenda"
+              input={() => ({ mentorship_id: mentorship.id, duration_min: Number(duration) })}
+              onResult={(out) => setAgenda(out.text.slice(0, 500))}
+            >
+              Suggest an agenda
+            </AiButton>
+          </div>
           <Field id="session-link" label="Meeting link" optional error={errors.link} hint="A Google Meet link. You can add it later.">
             <Input type="url" inputMode="url" placeholder="https://meet.google.com/…" value={link} onChange={(e) => setLink(e.target.value)} />
           </Field>

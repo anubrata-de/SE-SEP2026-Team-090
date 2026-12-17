@@ -4,6 +4,7 @@ import { Clock, Download, Percent, Send, Star, TriangleAlert, Users } from 'luci
 import { toast } from 'sonner';
 import { api, errorMessage, USE_MOCKS } from '@/api';
 import { BarList } from '@/pages/admin/Insights/components/BarList';
+import { AiPanel } from '@/components/Ai';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingBlock, QueryView, Spinner } from '@/components/QueryState';
 import { StatCard } from '@/components/StatCard';
@@ -19,6 +20,7 @@ import { useTitle } from '@/hooks/useTitle';
 import { REQUEST_STATUSES, type InsightsPeriod } from '@/types';
 import { ActivityCard } from '@/pages/admin/Insights/components/ActivityCard';
 import { MentorLoadCard } from '@/pages/admin/Insights/components/MentorLoadCard';
+import { AiBriefing } from '@/pages/admin/Insights/components/AiBriefing';
 import { PerformancePanel } from '@/pages/admin/Insights/components/PerformancePanel';
 
 const PERIODS: { value: InsightsPeriod; label: string }[] = [
@@ -130,6 +132,8 @@ export function AdminInsightsPage() {
           {...health(feedback.data?.average != null ? higherIsBetter(feedback.data.average, HEALTH.rating) : undefined)}
         />
       </div>
+
+      <AiBriefing period={period} />
 
       <Card>
         <CardHeader>
@@ -243,21 +247,30 @@ export function AdminInsightsPage() {
               <QueryView query={demand} loading={<LoadingBlock rows={1} />}>
                 {(rows) =>
                   rows.length ? (
-                    <ul className="flex flex-col divide-y rounded-2xl shadow-neu-inset-sm">
-                      {rows.map((r) => (
-                        <li key={r.tag.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                          <span className="flex items-center gap-2 font-medium">
-                            <Users className="size-4 text-muted-foreground" aria-hidden="true" />
-                            {r.tag.name}
-                            <Badge variant="tag">{r.tag.type === 'PATHWAY' ? 'Pathway' : 'Domain'}</Badge>
-                          </span>
-                          <span className="text-sm font-semibold">
-                            {r.students} student{r.students === 1 ? '' : 's'} ·{' '}
-                            {r.mentors_total === 0 ? 'no mentors' : `${r.mentors_total} mentor${r.mentors_total === 1 ? '' : 's'}, all full`}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="flex flex-col gap-3">
+                      <ul className="flex flex-col divide-y rounded-2xl shadow-neu-inset-sm">
+                        {rows.map((r) => (
+                          <li key={r.tag.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                            <span className="flex items-center gap-2 font-medium">
+                              <Users className="size-4 text-muted-foreground" aria-hidden="true" />
+                              {r.tag.name}
+                              <Badge variant="tag">{r.tag.type === 'PATHWAY' ? 'Pathway' : 'Domain'}</Badge>
+                            </span>
+                            <span className="text-sm font-semibold">
+                              {r.students} student{r.students === 1 ? '' : 's'} ·{' '}
+                              {r.mentors_total === 0 ? 'no mentors' : `${r.mentors_total} mentor${r.mentors_total === 1 ? '' : 's'}, all full`}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <AiPanel
+                        task="admin/recruiting-note"
+                        input={() => ({})}
+                        label="Draft an invite to alumni"
+                        title="Invite to alumni"
+                        render={(out) => <p className="whitespace-pre-wrap">{out.text}</p>}
+                      />
+                    </div>
                   ) : (
                     <p className="text-[15px] text-muted-foreground">Every topic students list has at least one mentor with room.</p>
                   )
