@@ -64,6 +64,28 @@ export interface Tag {
   active: boolean;
 }
 
+/** Why two tags are listed as possible duplicates (backend app/modules/tags/duplicates.py). */
+export type DuplicateSignal = 'SAME_TERM' | 'INITIALS' | 'SHORTENED' | 'SPELLING' | 'MEANING';
+
+export interface TagUsage extends Tag {
+  /** Profiles with the tag. */
+  uses: number;
+}
+
+/** Two active tags of one type that may name the same thing. The more used one comes first. */
+export interface PossibleDuplicate {
+  tags: [TagUsage, TagUsage];
+  signal: DuplicateSignal;
+  score: number;
+}
+
+export interface TagMergeResult {
+  kept: Tag;
+  /** Now switched off. */
+  merged: Tag;
+  profiles_moved: number;
+}
+
 export interface TagGroups {
   pathways: Tag[];
   domains: Tag[];

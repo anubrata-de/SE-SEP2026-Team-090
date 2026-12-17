@@ -23,12 +23,15 @@ import {
   type Paginated,
   type PerformanceBand,
   type PerformanceInsight,
+  type PossibleDuplicate,
   type RatingSummary,
   type Report,
   type RequestStatus,
   type Settings,
   type StudentPerformanceRow,
+  type Tag,
   type TagGroups,
+  type TagUsage,
   type VerificationQueueItem,
 } from '@/types';
 import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/utils/career';
@@ -42,6 +45,7 @@ import { coach } from '@/mocks/coach';
 const SUGGESTION_LIMIT = 10;
 const STRONG_MATCH_LIMIT = 6;
 const STRONG_MATCH_MIN_COSINE = 0.5;
+import { likeness } from '@/mocks/tagDuplicates';
 import { termName } from '@/mocks/terms';
 import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
 import { DEFAULT_SETTINGS, MOCK_ADMIN_EMAILS } from '@/mocks/seed';
@@ -732,6 +736,20 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
 
 // ---- The mock API -----------------------------------------------------------------
 
+
+// The most possible duplicate tags the admin list shows (backend DUPLICATES_LIMIT).
+const DUPLICATES_LIMIT = 50;
+
+/** Two tags of one type, or 400 for one tag twice or different types, and 404 for a missing one. */
+function twoTags(d: Db, firstId: number, secondId: number, field: string): [Tag, Tag] {
+  if (firstId === secondId) invalid('Choose two different tags.', { [field]: 'invalid' });
+  const first = d.tags.find((t) => t.id === firstId);
+  const second = d.tags.find((t) => t.id === secondId);
+  if (!first || !second) notFound('That tag');
+  if (first.type !== second.type) invalid('Tags must be in the same list.', { [field]: 'invalid' });
+  return [first, second];
+}
+
 export const mockApi: Api = {
   // Accounts and roles ----------------------------------------------------------
   signInWithGoogle: (input) =>
@@ -989,6 +1007,10 @@ export const mockApi: Api = {
       const matches = d.tags.filter((tag) => tag.type === input.type && termName(tag.name) === name);
       const active = matches.find((tag) => tag.active);
       if (active) return active;
+      // A merged term leads to the tag it was merged into.
+      const merge = matches.map((tag) => d.tag_merges.find((m) => m.tag_id === tag.id)).find(Boolean);
+      const kept = merge ? d.tags.find((tag) => tag.id === merge.into_tag_id) : undefined;
+      if (kept?.active) return kept;
       if (matches.length) conflict('TAG_INACTIVE', 'This term has been retired.');
       const tag = { id: nextId(d, 'tags'), type: input.type, name, active: true };
       d.tags.push(tag);
@@ -1727,8 +1749,71 @@ export const mockApi: Api = {
       if (input.active !== undefined && input.active !== tag.active) {
         audit(d, admin.id, 'TAG', tag.id, input.active ? 'ACTIVATE' : 'DEACTIVATE', tag.active ? 'ACTIVE' : 'INACTIVE', input.active ? 'ACTIVE' : 'INACTIVE');
         tag.active = input.active;
+        // Switched back on, a merged tag is its own term again.
+        if (input.active) d.tag_merges = d.tag_merges.filter((m) => m.tag_id !== tag.id);
       }
       return tag;
+    }),
+
+  listTagDuplicates: () =>
+    handle((d) => {
+      requireRole(d, 'ADMIN');
+      const uses = new Map<number, number>();
+      for (const profile of [...d.student_profiles, ...d.mentor_profiles]) {
+        for (const id of profile.tag_ids) uses.set(id, (uses.get(id) ?? 0) + 1);
+      }
+      const usage = (tag: Tag): TagUsage => ({ ...tag, uses: uses.get(tag.id) ?? 0 });
+      const dismissed = new Set(d.tag_dismissals.map((x) => `${x.tag_id}:${x.other_tag_id}`));
+      const found: PossibleDuplicate[] = [];
+      for (const type of TAG_TYPES) {
+        const active = d.tags
+          .filter((t) => t.active && t.type === type)
+          .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id - b.id);
+        active.forEach((a, i) => {
+          for (const b of active.slice(i + 1)) {
+            if (dismissed.has(`${Math.min(a.id, b.id)}:${Math.max(a.id, b.id)}`)) continue;
+            const pair = likeness(a.name, b.name);
+            if (!pair) continue;
+            const [first, second] = [a, b].sort((x, y) => (uses.get(y.id) ?? 0) - (uses.get(x.id) ?? 0) || x.id - y.id);
+            found.push({ tags: [usage(first!), usage(second!)], signal: pair.signal, score: Math.round(pair.score * 100) / 100 });
+          }
+        });
+      }
+      const byName = (x: PossibleDuplicate, i: 0 | 1) => x.tags[i].name.toLowerCase();
+      found.sort((x, y) => y.score - x.score || byName(x, 0).localeCompare(byName(y, 0)) || byName(x, 1).localeCompare(byName(y, 1)));
+      return found.slice(0, DUPLICATES_LIMIT);
+    }),
+
+  dismissTagDuplicate: (tagIds) =>
+    handle((d) => {
+      const admin = requireRole(d, 'ADMIN');
+      const [low, high] = twoTags(d, tagIds[0], tagIds[1], 'tag_ids')
+        .map((t) => t.id)
+        .sort((a, b) => a - b) as [number, number];
+      if (!d.tag_dismissals.some((x) => x.tag_id === low && x.other_tag_id === high)) {
+        d.tag_dismissals.push({ tag_id: low, other_tag_id: high, dismissed_by: admin.id, dismissed_at: clock.nowIso() });
+      }
+    }),
+
+  mergeTag: (tagId, intoId) =>
+    handle((d) => {
+      const admin = requireRole(d, 'ADMIN');
+      const [merged, kept] = twoTags(d, tagId, intoId, 'into_id');
+      if (!kept.active) conflict('TAG_INACTIVE', `Switch on “${kept.name}” before merging into it.`);
+      let moved = 0;
+      for (const profile of [...d.student_profiles, ...d.mentor_profiles]) {
+        if (!profile.tag_ids.includes(merged.id)) continue;
+        if (!profile.tag_ids.includes(kept.id)) moved += 1;
+        profile.tag_ids = [...new Set(profile.tag_ids.map((id) => (id === merged.id ? kept.id : id)))];
+      }
+      for (const r of d.requests) if (r.decision_tag_id === merged.id) r.decision_tag_id = kept.id;
+      // Tags merged into this one now lead to the kept tag, so a merge is always one step.
+      for (const m of d.tag_merges) if (m.into_tag_id === merged.id) m.into_tag_id = kept.id;
+      d.tag_merges = d.tag_merges.filter((m) => m.tag_id !== merged.id);
+      d.tag_merges.push({ tag_id: merged.id, into_tag_id: kept.id, merged_by: admin.id, merged_at: clock.nowIso() });
+      audit(d, admin.id, 'TAG', merged.id, 'MERGE', merged.name, kept.name, `Merged into tag ${kept.id}; ${moved} profiles moved.`);
+      merged.active = false;
+      return { kept, merged, profiles_moved: moved };
     }),
 
   getSettings: () =>

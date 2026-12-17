@@ -57,12 +57,9 @@ Every change is written to the audit log: who did it, when, and the before and a
 
 ## Possible duplicates and merging
 
-> **Status:** the server side is built and tested on the branch `feature/tag-duplicates`. The admin panel for it
-> is being built next.
-
 Tidying catches spellings we already know about, but students will keep finding new ways to say the same thing:
 "Golang" and "Go", "Sys design" and "System design", "University applications" and "College applications". So
-the admin's tag page gets a **Possible duplicates** list.
+the admin's tag page has a **Possible duplicates** panel above the three lists.
 
 ### How pairs are found
 
@@ -86,7 +83,7 @@ Nothing is merged automatically. Short names are hard, even for the model. "Java
 shortened form but are different languages. "Product management" and "Project management" are spelled almost
 the same. So the list only suggests, and for each pair the admin chooses:
 
-- **Merge**, picking which tag to keep.
+- **Keep X** (merge the other into X). A dialog says what will happen and asks to confirm.
 - **Not the same**, which removes the pair from the list for good.
 
 ### What a merge does
@@ -123,6 +120,7 @@ or "C#" and "C sharp", are best added to the aliases list.
 - Admin endpoints: `GET/POST /admin/tags`, `PATCH /admin/tags/{id}`, `GET /admin/tags/duplicates`,
   `POST /admin/tags/duplicates/dismissals` and `POST /admin/tags/{id}/merge`.
 - Students' own terms: `POST /tags`.
-- Admin page: `frontend/src/pages/admin/Tags/index.tsx`. Student term box:
+- Admin page: `frontend/src/pages/admin/Tags/index.tsx` and `PossibleDuplicates.tsx`. Demo-mode copy of the
+  signals: `frontend/src/mocks/tagDuplicates.ts`. Student term box:
   `frontend/src/pages/student/Profile/AddTerm.tsx`.
 - Tests: `backend/tests/tags/` and `frontend/tests/pages/admin/Tags.test.tsx`.

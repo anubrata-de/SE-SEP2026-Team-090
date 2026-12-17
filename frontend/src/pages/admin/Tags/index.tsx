@@ -13,6 +13,7 @@ import { useAction } from '@/cachingClient/query';
 import { useTitle } from '@/hooks/useTitle';
 import { cn } from '@/utils/cn';
 import { TAG_TYPES, type Tag, type TagType } from '@/types';
+import { PossibleDuplicates } from './PossibleDuplicates';
 
 function TagRow({ tag }: { tag: Tag }) {
   const [editing, setEditing] = useState(false);
@@ -94,10 +95,13 @@ export function AdminTagsPage() {
       />
       <QueryView query={query}>
         {(tags) => (
-          <div className="grid items-start gap-6 lg:grid-cols-3">
-            {TAG_TYPES.map((type) => (
-              <TagColumn key={type} type={type} tags={tags.filter((t) => t.type === type)} />
-            ))}
+          <div className="flex flex-col gap-6">
+            <PossibleDuplicates />
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+              {TAG_TYPES.map((type) => (
+                <TagColumn key={type} type={type} tags={tags.filter((t) => t.type === type)} />
+              ))}
+            </div>
           </div>
         )}
       </QueryView>

@@ -30,6 +30,7 @@ import type {
   Notification,
   Paginated,
   PerformanceInsight,
+  PossibleDuplicate,
   ActivityInsight,
   ProposeSessionInput,
   RatingSummary,
@@ -45,6 +46,7 @@ import type {
   StudentProfileInput,
   StudentView,
   Tag,
+  TagMergeResult,
   TagType,
   UnmetDemandRow,
   UpdateSessionInput,
@@ -180,6 +182,9 @@ export interface Api {
   addStudentTerm(input: { type: 'DOMAIN' | 'SKILL'; name: string }): Promise<Tag>;
   createTag(input: { type: TagType; name: string }): Promise<Tag>;
   updateTag(tagId: number, input: { name?: string; active?: boolean }): Promise<Tag>;
+  listTagDuplicates(): Promise<PossibleDuplicate[]>;
+  dismissTagDuplicate(tagIds: [number, number]): Promise<void>;
+  mergeTag(tagId: number, intoId: number): Promise<TagMergeResult>;
   getSettings(): Promise<Settings>;
   updateSettings(input: Partial<Settings>): Promise<Settings>;
   getFunnel(params?: { period?: InsightsPeriod }): Promise<FunnelInsight>;

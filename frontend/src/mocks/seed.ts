@@ -183,6 +183,8 @@ export function createSeed(): Db {
     student_profiles: [],
     mentor_profiles: [],
     tags: [],
+    tag_merges: [],
+    tag_dismissals: [],
     requests: [],
     mentorships: [],
     messages: [],
