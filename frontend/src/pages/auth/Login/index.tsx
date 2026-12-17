@@ -14,7 +14,7 @@ export function LoginPage() {
 
   // In mock mode and with the dev sign-in, "Sign in with Google" opens the account chooser, which lists the demo people.
   return (
-    <AuthLayout>
+    <AuthLayout align="top">
       <Card className="flex w-full max-w-[440px] flex-col gap-6 rounded-[32px] shadow-neu-xl p-6 sm:p-10">
         <div className="flex flex-col gap-1.5">
           <h2 className="text-[28px] font-bold">Log in</h2>

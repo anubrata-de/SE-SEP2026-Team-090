@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Check } from 'lucide-react';
 import { LogoMark } from '@/components/Logo';
 import { DemoFooter } from '@/components/layout/DemoFooter';
+import { cn } from '@/utils/cn';
 
 const PROMISES = [
   'Every mentor is a verified graduate',
@@ -10,8 +11,11 @@ const PROMISES = [
   'Sessions happen only when both of you agree a time',
 ];
 
-/** The canvas's log-in layout: the pitch on the left, the raised form card on the right, on one soft-UI surface. */
-export function AuthLayout({ children }: { children: ReactNode }) {
+/**
+ * The canvas's log-in layout: the pitch on the left, the raised form card on the right, on one soft-UI surface.
+ * `top` pins a short card level with the headline instead of centring it beside the pitch.
+ */
+export function AuthLayout({ children, align = 'center' }: { children: ReactNode; align?: 'center' | 'top' }) {
   return (
     <div className="flex min-h-screen flex-col">
       <div className="container flex flex-1 flex-col py-10 lg:py-14">
@@ -46,7 +50,15 @@ export function AuthLayout({ children }: { children: ReactNode }) {
               </ul>
             </div>
           </section>
-          <section className="flex min-w-0 flex-[0_1_560px] justify-center">{children}</section>
+          <section
+            className={cn(
+              'flex min-w-0 flex-[0_1_560px] justify-center',
+              // Level with the headline: below the 52px logo and the 32px gap under it.
+              align === 'top' && 'self-start lg:mt-[84px]',
+            )}
+          >
+            {children}
+          </section>
         </div>
         <p className="mt-10 hidden text-sm text-muted-foreground sm:block">Team 090 · Software Engineering project · Sep 2026</p>
       </div>
