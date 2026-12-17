@@ -11,6 +11,7 @@ import type {
   Role,
   SessionStatus,
   StudentLevel,
+  SuggestionTier,
   TagType,
   VerificationStatus,
 } from '@/types';
@@ -71,6 +72,12 @@ export const AVAILABILITY: Record<Availability, Display> = {
   OPEN: { label: 'Open', tone: 'success' },
   FULL: { label: 'Full', tone: 'warning' },
   NOT_ACCEPTING: { label: 'Not accepting', tone: 'neutral' },
+};
+
+/** Suggestion tiers: green for a strong match, blue for a related field. The label always says which. */
+export const SUGGESTION_TIER: Record<SuggestionTier, Display & { hint: string }> = {
+  STRONG: { label: 'Strong match', tone: 'success', hint: 'Shares your pathway and most of your interests' },
+  RELATED: { label: 'Related field', tone: 'default', hint: 'Shares some of your interests, or works in a related field' },
 };
 
 export const MODE_LABEL: Record<Mode, string> = {

@@ -25,6 +25,15 @@ describe('student dashboard', () => {
     expect(screen.getByRole('link', { name: /Find a mentor/ }).getAttribute('href')).toBe('/mentors');
   });
 
+  it('colours suggested mentors by tier and says which in words', async () => {
+    await open();
+    const panel = await screen.findByRole('region', { name: 'Suggested mentors' });
+    const rows = await within(panel).findAllByRole('link', { name: /, (strong match|related field)$/ });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThanOrEqual(3);
+    for (const row of rows) expect(within(row).getByText(/^(Strong match|Related field)$/)).toBeTruthy();
+  });
+
   it('counts pending requests and mentorships against the limits', async () => {
     await open();
     await waitFor(() => expect(within(statLabel('Pending requests')).getByText('Waiting for replies')).toBeTruthy());

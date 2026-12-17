@@ -168,9 +168,14 @@ export interface MentorCard extends TagGroups {
   relationship: MentorRelationship | null;
 }
 
+/** STRONG: shares the student's pathway, with close tags. RELATED: something in common, shared or related. */
+export type SuggestionTier = 'STRONG' | 'RELATED';
+
 export interface MentorSuggestion extends MentorCard {
   score: number;
   reasons: string[];
+  /** Strong matches come first, then related fields. */
+  tier: SuggestionTier;
 }
 
 export interface RatingSummary {

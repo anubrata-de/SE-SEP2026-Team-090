@@ -472,9 +472,12 @@ describe('mentor suggestions (US-10)', () => {
     }
 
     const suggestions = await api.getMentorSuggestions();
-    expect(suggestions.map(({ name, score }) => [name, score])).toEqual([
-      ['Imran Qureshi', 6], ['Sana Kapoor', 6], ['Ananya Pillai', 6],
+    expect(suggestions.slice(0, 3).map(({ name, score, tier }) => [name, score, tier])).toEqual([
+      ['Imran Qureshi', 6, 'STRONG'], ['Sana Kapoor', 6, 'STRONG'], ['Ananya Pillai', 6, 'STRONG'],
     ]);
+    // The other open mentors share no tag; some come in through their job title, as related fields.
+    expect(suggestions.length).toBeLessThanOrEqual(10);
+    expect(new Set(suggestions.slice(3).map((s) => s.tier))).toEqual(new Set(['RELATED']));
     const directory = await api.listMentors({ sort: 'best' });
     expect(directory.items.slice(0, 3).map(({ name }) => name)).toEqual(['Ananya Pillai', 'Imran Qureshi', 'Sana Kapoor']);
   });
