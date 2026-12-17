@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.modules.discovery import links
 from app.modules.discovery.links import StudentLinks
 from app.modules.profiles import service as profiles_service
-from tests.helpers import AVATAR, OTHER_STUDENT_EMAIL, expect_error
+from tests.helpers import AVATAR, OTHER_STUDENT_EMAIL, create_tag, expect_error
 from tests.world import MENTOR_DETAILS, World
 
 MENTORS = "/api/v1/mentors"
@@ -248,23 +248,73 @@ def test_admins_open_any_mentor_and_students_only_discoverable_ones(world: World
 def test_suggestions_are_the_best_three_open_matches_with_reasons(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     _, meera = world.mentor("Meera Iyer", tags=["Job", "Data science", "Python"])  # 3 + 2 + 1
     _, ravi = world.mentor("Ravi Kumar", tags=["Job", "Python", "SQL"])  # 3 + 1 + 1
-    world.mentor("Vikram Rao", tags=["Data science"])  # 2
-    world.mentor("Sana Kapoor", tags=["SQL"])  # 1
-    world.mentor("Aarav Mehta", tags=["Finance"])  # No shared tag.
+    _, vikram = world.mentor("Vikram Rao", tags=["Data science"])  # 2
+    _, sana = world.mentor("Sana Kapoor", tags=["SQL"])  # 1
+    world.mentor("Aarav Mehta", tags=["Finance"], current_role="Accountant")  # Nothing shared or related.
     world.mentor("Nina Shah", tags=["Job", "Data science", "Python", "SQL"], accepting=False)
+    _, full = world.mentor("Rohan Das", tags=["Job", "Data science", "Python", "SQL"], capacity=1)
+    _, hidden = world.mentor("Ananya Pillai", tags=["Job", "Data science", "Python", "SQL"])
+    world.hide(hidden)
+    world.mentor("Kabir Shah", tags=["Job", "Data science", "Python", "SQL"], verify=False)
+    _places(monkeypatch, {full: 1})
     student, _ = world.student(tags=["Job", "Data science", "Python", "SQL"])
 
     suggestions = student.get(f"{MENTORS}/suggestions").json()
     assert [(s["name"], s["score"], s["reasons"]) for s in suggestions] == [
         ("Meera Iyer", 6, ["Same pathway: Job", "Same domain: Data science", "1 of your skills match"]),
-        ("Ravi Kumar", 5, ["Same pathway: Job", "2 of your skills match"]),
+        ("Ravi Kumar", 5, ["Same pathway: Job", "2 of your skills match", "Related: Data science and Data Analyst"]),
         ("Vikram Rao", 2, ["Same domain: Data science"]),
     ]
     assert suggestions[0]["availability"] == "OPEN"
 
-    # A pending request, mentorship, cooldown or block with a mentor leaves them out, as does being full.
     _links(monkeypatch, StudentLinks(pending_requests={meera: 1}, blocked=frozenset({ravi})))
     assert [s["name"] for s in student.get(f"{MENTORS}/suggestions").json()] == ["Vikram Rao", "Sana Kapoor"]
+    _links(monkeypatch, StudentLinks(mentorships={vikram: 1}, cooldowns={sana: datetime(2027, 1, 1, tzinfo=UTC)}))
+    assert [s["name"] for s in student.get(f"{MENTORS}/suggestions").json()] == ["Meera Iyer", "Ravi Kumar"]
+
+
+def test_suggestions_normalise_for_mentor_tags_without_changing_directory_sort(world: World) -> None:
+    matches = ["Job", "Data science", "Python"]
+    world.mentor("Ananya Pillai", tags=[*matches, "Finance"])
+    world.mentor("Sana Kapoor", tags=matches)
+    world.mentor("Imran Qureshi", tags=matches)
+    student, _ = world.student(tags=matches)
+
+    response = student.get(f"{MENTORS}/suggestions")
+    assert response.status_code == 200, response.text
+    assert [(item["name"], item["score"]) for item in response.json()] == [
+        ("Imran Qureshi", 6), ("Sana Kapoor", 6), ("Ananya Pillai", 6),
+    ]
+    assert _names(student.get(MENTORS)) == ["Ananya Pillai", "Imran Qureshi", "Sana Kapoor"]
+
+
+def test_equal_cosine_scores_favour_greater_weighted_overlap(world: World) -> None:
+    world.mentor("Ananya Pillai", tags=["Python"])
+    world.mentor("Zoya Khan", tags=["Job", "Research", "Finance", "SQL"])
+    student, _ = world.student(tags=["Job", "Python"])
+
+    # Both cosines are 0.5. The broader mentor shares a pathway, which carries more weight.
+    assert [(item["name"], item["score"]) for item in student.get(f"{MENTORS}/suggestions").json()] == [
+        ("Zoya Khan", 3), ("Ananya Pillai", 1),
+    ]
+
+
+def test_suggestions_use_current_database_tags(world: World) -> None:
+    tag = create_tag(world.admin, "DOMAIN", "Applied computing")
+    world.tags[tag["name"]] = tag["id"]
+    _, mentor = world.mentor("Ananya Pillai", tags=["Finance", tag["name"]])
+    student, _ = world.student(tags=["Job", tag["name"]])
+    suggestions = f"{MENTORS}/suggestions"
+    admin_tag = f"/api/v1/admin/tags/{tag['id']}"
+
+    [item] = student.get(suggestions).json()
+    assert (item["id"], item["score"], item["reasons"]) == (mentor, 2, ["Same domain: Applied computing"])
+
+    assert world.admin.patch(admin_tag, json={"name": "Computing"}).status_code == 200
+    assert student.get(suggestions).json()[0]["reasons"] == ["Same domain: Computing"]
+
+    assert world.admin.patch(admin_tag, json={"active": False}).status_code == 200
+    assert student.get(suggestions).json() == []
 
 
 def test_no_tags_means_no_suggestions_and_only_students_get_them(world: World) -> None:

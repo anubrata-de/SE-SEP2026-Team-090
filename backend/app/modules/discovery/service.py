@@ -15,7 +15,7 @@ from app.common.pagination import Page, paginate
 from app.errors import ApiError, not_found
 from app.modules.accounts.constants import AccountStatus, Role, VerificationStatus
 from app.modules.accounts.models import User
-from app.modules.discovery import links
+from app.modules.discovery import links, semantics
 from app.modules.discovery.constants import (
     AVAILABILITY_ORDER,
     MATCH_WEIGHTS,
@@ -26,6 +26,7 @@ from app.modules.discovery.constants import (
 )
 from app.modules.discovery.links import StudentLinks
 from app.modules.discovery.schemas import Eligibility, MentorCard, MentorDetail, MentorSuggestion
+from app.modules.discovery.semantics import Similarity
 from app.modules.profiles import service as profiles
 from app.modules.profiles.constants import Mode, ModesOffered
 from app.modules.profiles.models import CareerStep, MentorProfile, ProfileTag
@@ -298,28 +299,32 @@ def mentor_detail(db: Session, viewer: User, mentor_id: int) -> MentorDetail:
 
 
 def suggestions(db: Session, student: User) -> list[MentorSuggestion]:
-    """Up to 3 open mentors who share at least one tag with the student, best match first.
+    """Up to 3 open mentors ranked by weighted cosine similarity, counting related terms as well as shared tags.
 
     Mentors the student already has a pending request, mentorship, cooldown or block with are left out.
     """
-    mine = profiles.tags_by_user(db, [student.id])[student.id]
+    mine = [tag for tag in profiles.tags_by_user(db, [student.id])[student.id] if tag.active]
     if not mine:
         return []
     rows = discoverable_mentors(db)
     facts = _facts(db, student, [user.id for user, _ in rows])
     assert facts.student_links is not None
 
-    found: list[tuple[int, tuple[str, int], MentorSuggestion]] = []
+    found: list[tuple[Similarity, int, list[str], User, MentorProfile]] = []
     for user, profile in rows:
         if availability(profile, facts.places[user.id]) != Availability.OPEN:
             continue
         if facts.student_links.relationship(user.id) is not None or user.id in facts.student_links.blocked:
             continue
-        score, reasons = match(mine, {tag.id for tag in facts.tags[user.id]})
-        if score > 0:
-            suggestion = MentorSuggestion(
-                **_card_fields(user, profile, facts), score=score, reasons=reasons[:SUGGESTION_REASONS_LIMIT]
-            )
-            found.append((score, _name_key(user), suggestion))
-    found.sort(key=lambda item: (-item[0], item[1]))
-    return [suggestion for _, _, suggestion in found[:SUGGESTION_LIMIT]]
+        theirs = [tag for tag in facts.tags[user.id] if tag.active]
+        similar = semantics.similarity(mine, theirs, profile.current_role)
+        if not similar.rank:
+            continue
+        overlap, reasons = match(mine, {tag.id for tag in theirs})
+        found.append((similar, overlap, reasons + [semantics.reason(pair) for pair in similar.related], user, profile))
+
+    found.sort(key=lambda row: (-row[0].rank, -row[1], *_name_key(row[3])))
+    return [
+        MentorSuggestion(**_card_fields(user, profile, facts), score=overlap, reasons=reasons[:SUGGESTION_REASONS_LIMIT])
+        for _, overlap, reasons, user, profile in found[:SUGGESTION_LIMIT]
+    ]

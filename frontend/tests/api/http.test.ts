@@ -49,6 +49,7 @@ describe('every call goes to the backend route in the API contract', () => {
     ['updateMentorProfile', [{ capacity: 3 }], 'PUT', '/me/mentor-profile', { capacity: 3 }],
     ['updateAvailability', [{ accepting_requests: false }], 'PATCH', '/me/mentor-profile/availability', { accepting_requests: false }],
     ['getStudent', [7], 'GET', '/students/7'],
+    ['addStudentTerm', [{ type: 'SKILL', name: 'Networks' }], 'POST', '/tags', { type: 'SKILL', name: 'Networks' }],
     ['listTags', [{ type: 'SKILL' }], 'GET', '/tags?type=SKILL'],
     ['listMentors', [{ q: 'data', page: 2 }], 'GET', '/mentors?q=data&page=2'],
     ['getMentor', [5], 'GET', '/mentors/5'],

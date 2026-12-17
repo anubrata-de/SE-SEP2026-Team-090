@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -21,6 +21,11 @@ class TagGroups(Model):
     pathways: list[TagOut]
     domains: list[TagOut]
     skills: list[TagOut]
+
+
+class StudentTermIn(Model):
+    type: Literal[TagType.DOMAIN, TagType.SKILL]
+    name: Annotated[str, Field(min_length=1, max_length=160)]
 
 
 class CreateTagIn(Model):

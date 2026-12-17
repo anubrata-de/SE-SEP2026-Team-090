@@ -80,6 +80,8 @@ mocks/
 ├── core.ts               The store, handle(), the scheduled-job sweep, auth checks, the view builders
 ├── db.ts                 Row types for each table, local-storage saving, id sequences
 ├── seed.ts               Sample data and demo accounts, generated from a fixed random seed
+├── semantics.ts          How close two terms are, for suggestions; relatedFields.json is a copy of the backend's table
+├── terms.ts              One spelling for the terms students add; terms.json is a copy of the backend's word lists
 ├── clock.ts              The mock's "now", which tests move forward
 └── google.ts             A pretend Google sign-in: builds a credential from an email
 ```
@@ -172,7 +174,7 @@ components/
 ├── QueryState/           Loading, error and data states for one query; spinners
 ├── StatusBadge/          A status shown in the colour key
 ├── StatCard/  SessionSummary/  MentorshipRow/  SessionCalendar/  CareerTimeline/
-├── TagPicker/            Toggle chips for admin-managed tags
+├── TagPicker/            Toggle chips for picking tags
 ├── AccountCard/          Name, email, deactivate.   VerificationBanner/   Resubmit after a rejection
 └── Field/  PageHeader/  EmptyState/  ConfirmButton/  PersonAvatar/  Logo/
 ```

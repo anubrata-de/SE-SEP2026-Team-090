@@ -40,7 +40,7 @@ class RelationshipKind(StrEnum):
 MENTORS_PAGE_SIZE = 9
 SEARCH_TEXT_MAX = 200
 
-# US-10: a weighted tag overlap, worked out from the current profiles on every call.
+# US-10: tag weights for directory overlap and cosine similarity in suggestions.
 MATCH_WEIGHTS: Mapping[TagType, int] = {TagType.PATHWAY: 3, TagType.DOMAIN: 2, TagType.SKILL: 1}
 SUGGESTION_LIMIT = 3
 SUGGESTION_REASONS_LIMIT = 4

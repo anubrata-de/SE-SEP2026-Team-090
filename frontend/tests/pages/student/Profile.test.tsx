@@ -66,6 +66,41 @@ describe("the student's profile", () => {
   });
 });
 
+describe('adding an interest or skill (D-18)', () => {
+  const skills = () => within(screen.getByRole('group', { name: 'Skills' }));
+
+  it('tidies the term, selects it, and saves it with the profile', async () => {
+    const { user } = await open();
+    const add = screen.getByRole('button', { name: 'Add skill' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    await user.type(screen.getByRole('textbox', { name: 'New skill' }), 'neural networks');
+    await user.click(add);
+    expect(await screen.findByText('Neural network selected')).toBeTruthy();
+    expect(skills().getByRole('button', { name: 'Neural network' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByRole('textbox', { name: 'New skill' }) as HTMLInputElement).value).toBe('');
+
+    await user.click(screen.getByRole('button', { name: /Save profile/ }));
+    expect(await screen.findByText('Profile saved')).toBeTruthy();
+    expect(profileOf('Aarav Sen').tag_ids).toContain(getDb().tags.find((t) => t.name === 'Neural network')!.id);
+  });
+
+  it('picks the existing tag on Enter, without saving the profile', async () => {
+    const { user } = await open();
+    const before = getDb().tags.length;
+    await user.type(screen.getByRole('textbox', { name: 'New skill' }), 'sql{Enter}');
+    expect(await screen.findByText('SQL selected')).toBeTruthy();
+    expect(skills().getAllByRole('button', { name: 'SQL' })).toHaveLength(1);
+    expect(getDb().tags).toHaveLength(before);
+    expect(screen.queryByText('Profile saved')).toBeNull();
+  });
+
+  it('says why a term was refused', async () => {
+    const { user } = await open();
+    await user.type(screen.getByRole('textbox', { name: 'New interest' }), 'blockchain{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toBe('This term has been retired.');
+  });
+});
+
 describe('the account card', () => {
   it('saves a new name, and refuses one that is too short', async () => {
     const { user } = await open();

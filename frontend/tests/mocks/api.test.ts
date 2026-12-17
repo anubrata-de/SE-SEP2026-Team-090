@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
 import { mockApi as api } from '@/mocks/api';
 import { clock } from '@/mocks/clock';
-import { SIGN_IN_KEEP_DAYS, getDb, resetDb } from '@/mocks/core';
+import { SIGN_IN_KEEP_DAYS, getDb, placesUsed, resetDb } from '@/mocks/core';
 import { mockGoogleCredential, type MockGoogleAccount } from '@/mocks/google';
 import { DEMO_ACCOUNTS } from '@/mocks/seed';
 
@@ -451,6 +451,57 @@ describe('mentors looking up mentors (D-15)', () => {
       await asName(name);
       await expectApiError(api.listMentors(), 403, 'NOT_VERIFIED');
     }
+  });
+});
+
+describe('mentor suggestions (US-10)', () => {
+  it('uses cosine similarity to order equal overlaps and keeps directory ordering', async () => {
+    const student = await as(AARAV);
+    const db = getDb();
+    const tagId = (name: string) => db.tags.find((tag) => tag.name === name)!.id;
+    const matches = ['Job', 'Data science', 'Python'].map(tagId);
+    const tagsByMentor = new Map([
+      [idByName('Ananya Pillai'), [...matches, tagId('Finance')]],
+      [idByName('Sana Kapoor'), matches],
+      [idByName('Imran Qureshi'), matches],
+    ]);
+    db.student_profiles.find((profile) => profile.user_id === student.id)!.tag_ids = matches;
+    for (const profile of db.mentor_profiles) {
+      profile.tag_ids = tagsByMentor.get(profile.user_id) ?? [];
+      if (tagsByMentor.has(profile.user_id)) profile.capacity = placesUsed(db, profile.user_id) + 1;
+    }
+
+    const suggestions = await api.getMentorSuggestions();
+    expect(suggestions.map(({ name, score }) => [name, score])).toEqual([
+      ['Imran Qureshi', 6], ['Sana Kapoor', 6], ['Ananya Pillai', 6],
+    ]);
+    const directory = await api.listMentors({ sort: 'best' });
+    expect(directory.items.slice(0, 3).map(({ name }) => name)).toEqual(['Ananya Pillai', 'Imran Qureshi', 'Sana Kapoor']);
+  });
+
+  it('uses newly added tags and drops a suggestion when its only shared tag is retired', async () => {
+    await as(ADMIN);
+    const tag = await api.createTag({ type: 'DOMAIN', name: 'Applied computing' });
+    await asName('Imran Qureshi');
+    const mentor = await api.getMentorProfile();
+    await api.updateMentorProfile({ ...mentor, tag_ids: [tag.id] });
+    await as(AARAV);
+    const student = await api.getStudentProfile();
+    await api.updateStudentProfile({ ...student, tag_ids: [tag.id] });
+
+    expect(await api.getMentorSuggestions()).toMatchObject([
+      { name: 'Imran Qureshi', score: 2, reasons: ['Same domain: Applied computing'] },
+    ]);
+
+    await as(ADMIN);
+    await api.updateTag(tag.id, { name: 'Computing' });
+    await as(AARAV);
+    expect((await api.getMentorSuggestions())[0]?.reasons).toEqual(['Same domain: Computing']);
+
+    await as(ADMIN);
+    await api.updateTag(tag.id, { active: false });
+    await as(AARAV);
+    expect(await api.getMentorSuggestions()).toEqual([]);
   });
 });
 

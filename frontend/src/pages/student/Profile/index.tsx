@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { Save, Send } from 'lucide-react';
 import { api } from '@/api';
@@ -23,6 +23,8 @@ import { useAction } from '@/cachingClient/query';
 import { useTitle } from '@/hooks/useTitle';
 import { needsProfile } from '@/routes/guards';
 import { STUDENT_LEVELS, type Me, type StudentLevel, type StudentProfile, type Tag } from '@/types';
+
+import { AddTerm, addTermKey } from './AddTerm';
 
 const YEARS = Array.from({ length: 6 }, (_, i) => String(new Date().getFullYear() - 1 + i));
 
@@ -64,10 +66,20 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
   const ofType = (type: Tag['type']) => tags.filter((t) => t.type === type);
   const idsOfType = (type: Tag['type']) => tagIds.filter((id) => tags.find((t) => t.id === id)?.type === type);
   const setType = (type: Tag['type']) => (ids: number[]) => setTagIds([...tagIds.filter((id) => tags.find((t) => t.id === id)?.type !== type), ...ids]);
+  const addingTerm = useIsMutating({ mutationKey: addTermKey }) > 0;
+  const selectTerm = (tag: Tag) => {
+    client.setQueryData<Tag[]>(['tags'], (current = []) =>
+      [...current.filter((item) => item.id !== tag.id), tag].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+    setTagIds((current) => [...new Set([...current, tag.id])]);
+    if (tag.type === 'DOMAIN') setTagErrors((current) => ({ ...current, domain: undefined }));
+    void client.invalidateQueries({ queryKey: ['admin-tags'] });
+  };
   const years = YEARS.includes(graduation) ? YEARS : [graduation, ...YEARS];
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (addingTerm) return;
     // Until it's verified, an account stays in the admin's queue only with a pathway and a domain.
     if (me.verification_status !== 'VERIFIED') {
       const next = {
@@ -84,7 +96,7 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
     <Card>
       <CardHeader>
         <CardTitle>Mentoring needs</CardTitle>
-        <CardDescription>Suggested mentors are matched on these. Pick from the lists so “ML” and “Machine learning” count as the same thing.</CardDescription>
+        <CardDescription>Choose or add interests and skills to help us suggest mentors.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="flex flex-col gap-6">
@@ -135,8 +147,10 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
             error={tagErrors.pathway}
           />
           <TagPicker legend="Interests" hint="Domains" tags={ofType('DOMAIN')} value={idsOfType('DOMAIN')} onChange={setType('DOMAIN')} error={tagErrors.domain} />
+          <AddTerm type="DOMAIN" onSelect={selectTerm} />
           <TagPicker legend="Skills" tags={ofType('SKILL')} value={idsOfType('SKILL')} onChange={setType('SKILL')} />
-          <Button type="submit" size="lg" className="w-fit" disabled={save.isPending}>
+          <AddTerm type="SKILL" onSelect={selectTerm} />
+          <Button type="submit" size="lg" className="w-fit" disabled={save.isPending || addingTerm}>
             {save.isPending ? <Spinner /> : sending ? <Send /> : <Save />}
             {sending ? 'Save and send for verification' : 'Save profile'}
           </Button>

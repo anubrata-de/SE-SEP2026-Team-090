@@ -1,0 +1,32 @@
+{
+  "keep_final_s": [
+    "ansys", "bias", "canvas", "dbms", "ethics", "jenkins", "keras", "kubernetes", "news", "operations",
+    "pandas", "paas", "iaas", "saas", "postgres", "rails", "rdbms", "redis", "sales", "series", "windows"
+  ],
+  "aliases": {
+    "ai": "artificial intelligence",
+    "ai/ml": "machine learning",
+    "cv": "computer vision",
+    "data viz": "data visualization",
+    "data visualisation": "data visualization",
+    "dl": "deep learning",
+    "gen ai": "generative ai",
+    "genai": "generative ai",
+    "js": "javascript",
+    "k8s": "kubernetes",
+    "ml": "machine learning",
+    "natural language processing": "nlp",
+    "postgres": "postgresql",
+    "swe": "software engineering",
+    "ts": "typescript"
+  },
+  "casing": {
+    ".net": ".NET", "ai": "AI", "api": "API", "aws": "AWS", "bi": "BI", "c#": "C#", "c++": "C++", "css": "CSS",
+    "dbms": "DBMS", "devops": "DevOps", "etl": "ETL", "gcp": "GCP", "gis": "GIS", "gpu": "GPU", "gre": "GRE",
+    "hr": "HR", "html": "HTML", "ielts": "IELTS", "ios": "iOS", "iot": "IoT", "javascript": "JavaScript",
+    "llm": "LLM", "mba": "MBA", "ml": "ML", "mlops": "MLOps", "nlp": "NLP", "nosql": "NoSQL", "numpy": "NumPy",
+    "paas": "PaaS", "phd": "PhD", "postgresql": "PostgreSQL", "pytorch": "PyTorch", "saas": "SaaS", "iaas": "IaaS",
+    "sas": "SAS", "seo": "SEO", "sql": "SQL", "tensorflow": "TensorFlow", "typescript": "TypeScript",
+    "ui": "UI", "ui/ux": "UI/UX", "ux": "UX"
+  }
+}

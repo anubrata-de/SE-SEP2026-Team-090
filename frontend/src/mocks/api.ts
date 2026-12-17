@@ -27,12 +27,15 @@ import {
   type RequestStatus,
   type Settings,
   type StudentPerformanceRow,
+  type TagGroups,
   type VerificationQueueItem,
 } from '@/types';
 import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/utils/career';
 import { HEALTH } from '@/utils/health';
 import { addDays, clock, daysBetween } from '@/mocks/clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
+import { MATCH_WEIGHTS, relatedReason, similarity } from '@/mocks/semantics';
+import { termName } from '@/mocks/terms';
 import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
 import { DEFAULT_SETTINGS, MOCK_ADMIN_EMAILS } from '@/mocks/seed';
 import {
@@ -277,27 +280,29 @@ function eligibility(d: Db, student: UserRow, mentorId: number): Eligibility {
   return ok;
 }
 
-// ---- Matching (US-10): weighted tag overlap, worked out at search time --------
+// ---- Matching (US-10) ------------------------------------------------------------
 
 function matchScore(d: Db, studentId: number, mentorId: number): { score: number; reasons: string[] } {
   const sp = d.student_profiles.find((p) => p.user_id === studentId);
   const mp = mentorProfileRow(d, mentorId);
   if (!sp) return { score: 0, reasons: [] };
-  const mine = groupTags(d, sp.tag_ids);
-  const theirs = new Set(mp.tag_ids);
+  return matchTags(groupTags(d, sp.tag_ids), new Set(mp.tag_ids));
+}
+
+function matchTags(mine: TagGroups, theirs: ReadonlySet<number>): { score: number; reasons: string[] } {
   const reasons: string[] = [];
   let score = 0;
   for (const t of mine.pathways.filter((x) => theirs.has(x.id))) {
-    score += 3;
+    score += MATCH_WEIGHTS.PATHWAY;
     reasons.push(`Same pathway: ${t.name}`);
   }
   for (const t of mine.domains.filter((x) => theirs.has(x.id))) {
-    score += 2;
+    score += MATCH_WEIGHTS.DOMAIN;
     reasons.push(`Same domain: ${t.name}`);
   }
   const skills = mine.skills.filter((x) => theirs.has(x.id)).length;
   if (skills) {
-    score += skills;
+    score += skills * MATCH_WEIGHTS.SKILL;
     reasons.push(`${skills} of your skills match`);
   }
   return { score, reasons };
@@ -965,6 +970,25 @@ export const mockApi: Api = {
       };
     }),
 
+  addStudentTerm: (input) =>
+    handle((d) => {
+      const student = requireRole(d, 'STUDENT');
+      if (!['DOMAIN', 'SKILL'].includes(input.type)) invalid('Choose an interest or skill.', { type: 'invalid' });
+      const raw = requireText(input.name, 'name', 'Term', 1, 160);
+      const name = termName(raw);
+      if ([...name].length < 2 || [...name].length > 40 || !/[\p{L}\p{N}]/u.test(name) || /\p{C}/u.test(name)) {
+        invalid('Enter a term with a letter or number and 2 to 40 characters after normalization.', { name: 'invalid' });
+      }
+      const matches = d.tags.filter((tag) => tag.type === input.type && termName(tag.name) === name);
+      const active = matches.find((tag) => tag.active);
+      if (active) return active;
+      if (matches.length) conflict('TAG_INACTIVE', 'This term has been retired.');
+      const tag = { id: nextId(d, 'tags'), type: input.type, name, active: true };
+      d.tags.push(tag);
+      audit(d, student.id, 'TAG', tag.id, 'CREATE', null, 'ACTIVE');
+      return tag;
+    }),
+
   listTags: (params) =>
     handle((d) => {
       currentUser(d);
@@ -1048,16 +1072,28 @@ export const mockApi: Api = {
   getMentorSuggestions: () =>
     handle((d) => {
       const student = requireRole(d, 'STUDENT');
+      const activeTags = (ids: number[] = []) => d.tags.filter((tag) => tag.active && ids.includes(tag.id));
+      const mine = activeTags(d.student_profiles.find((profile) => profile.user_id === student.id)?.tag_ids);
+      const myGroups = groupTags(d, mine.map((tag) => tag.id));
+
       return d.users
         .filter(isDiscoverableMentor)
-        .filter((u) => availability(d, mentorProfileRow(d, u.id)) === 'OPEN' && !relationship(d, student.id, u.id) && !isBlockedPair(d, student.id, u.id))
-        .map((u): MentorSuggestion => {
-          const { score, reasons } = matchScore(d, student.id, u.id);
-          return { ...mentorCard(d, u.id, student), score, reasons: reasons.slice(0, 4) };
+        .flatMap((user) => {
+          const profile = mentorProfileRow(d, user.id);
+          if (availability(d, profile) !== 'OPEN' || relationship(d, student.id, user.id) || isBlockedPair(d, student.id, user.id)) return [];
+
+          const { rank, related } = similarity(mine, activeTags(profile.tag_ids), profile.current_role);
+          if (!rank) return [];
+          const { score, reasons } = matchTags(myGroups, new Set(profile.tag_ids));
+          return [{ user, name: user.name.toLowerCase(), rank, score, reasons: [...reasons, ...related.map(relatedReason)] }];
         })
-        .filter((s) => s.score > 0)
-        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-        .slice(0, 3);
+        .sort((a, b) => {
+          const byScore = b.rank - a.rank || b.score - a.score;
+          if (byScore) return byScore;
+          return a.name === b.name ? a.user.id - b.user.id : a.name < b.name ? -1 : 1;
+        })
+        .slice(0, 3)
+        .map(({ user, score, reasons }): MentorSuggestion => ({ ...mentorCard(d, user.id, student), score, reasons: reasons.slice(0, 4) }));
     }),
 
   // Mentoring requests -------------------------------------------------------------
