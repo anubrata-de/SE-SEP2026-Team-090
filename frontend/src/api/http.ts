@@ -2,7 +2,7 @@ import type { Api } from '@/api/contract';
 import { ApiError, type ErrorCode } from '@/api/errors';
 
 // In `npm run dev` the backend runs on its own port; Vite has no proxy, so a relative path would reach Vite.
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1');
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1');
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 
