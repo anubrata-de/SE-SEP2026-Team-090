@@ -828,3 +828,93 @@ describe('profile links', () => {
     expect([seen.linkedin_url, seen.github_url]).toEqual(['https://www.linkedin.com/in/aarav-sen', null]);
   });
 });
+
+describe('possible duplicate tags', () => {
+  const tagNamed = (name: string) => getDb().tags.find((t) => t.name === name)!;
+  const uses = (id: number) =>
+    [...getDb().student_profiles, ...getDb().mentor_profiles].filter((p) => p.tag_ids.includes(id)).length;
+
+  it('lists pairs by type with their uses, the more used first', async () => {
+    await as(ADMIN);
+    expect(await api.listTagDuplicates()).toEqual([]); // The demo tags have none.
+    const python = tagNamed('Python');
+    const pythons = await api.createTag({ type: 'SKILL', name: 'Pythons' });
+    await api.createTag({ type: 'DOMAIN', name: 'Pythons' }); // Another type: never paired with the skill.
+    const sqls = await api.createTag({ type: 'SKILL', name: 'SQLs' });
+    await api.updateTag(sqls.id, { active: false }); // Inactive tags aren't listed.
+    expect(await api.listTagDuplicates()).toEqual([
+      {
+        tags: [{ ...python, uses: uses(python.id) }, { ...pythons, uses: 0 }],
+        signal: 'SAME_TERM',
+        score: 1,
+      },
+    ]);
+  });
+
+  it('leaves out a pair marked as not the same', async () => {
+    await as(ADMIN);
+    const java = await api.createTag({ type: 'SKILL', name: 'Java' });
+    const javascript = await api.createTag({ type: 'SKILL', name: 'JavaScript' });
+    expect((await api.listTagDuplicates()).map((d) => d.signal)).toEqual(['SHORTENED']);
+    await api.dismissTagDuplicate([javascript.id, java.id]);
+    await api.dismissTagDuplicate([java.id, javascript.id]); // Saying it twice is fine.
+    expect(getDb().tag_dismissals).toHaveLength(1);
+    expect(await api.listTagDuplicates()).toEqual([]);
+    await expectApiError(api.dismissTagDuplicate([java.id, java.id]), 400, 'VALIDATION');
+    await expectApiError(api.dismissTagDuplicate([java.id, tagNamed('Job').id]), 400, 'VALIDATION');
+    await expectApiError(api.dismissTagDuplicate([java.id, 9999]), 404, 'NOT_FOUND');
+  });
+
+  it('merges a tag: profiles and requests move, and the merged tag is switched off and audited', async () => {
+    await as(ADMIN);
+    const job = tagNamed('Job');
+    const jobs = await api.createTag({ type: 'PATHWAY', name: 'Jobs' });
+    const aarav = getDb().student_profiles.find((p) => p.user_id === idOf(AARAV))!;
+    const meera = getDb().mentor_profiles.find((p) => p.user_id === idOf(MEERA))!;
+    aarav.tag_ids = [...aarav.tag_ids.filter((id) => id !== job.id), jobs.id];
+    meera.tag_ids = [...new Set([...meera.tag_ids, job.id, jobs.id])];
+    const request = getDb().requests[0]!;
+    request.decision_tag_id = jobs.id;
+
+    const result = await api.mergeTag(jobs.id, job.id);
+    expect(result).toEqual({ kept: job, merged: { ...jobs, active: false }, profiles_moved: 1 });
+    expect(aarav.tag_ids.filter((id) => id === job.id || id === jobs.id)).toEqual([job.id]);
+    expect(meera.tag_ids.filter((id) => id === job.id || id === jobs.id)).toEqual([job.id]);
+    expect(request.decision_tag_id).toBe(job.id);
+    expect(getDb().audit.at(-1)).toMatchObject({
+      entity_id: jobs.id, action: 'MERGE', from_status: 'Jobs', to_status: 'Job', reason: `Merged into tag ${job.id}; 1 profiles moved.`,
+    });
+  });
+
+  it('leads a student who types a merged term to the kept tag, until the merged tag is switched back on', async () => {
+    await as(ADMIN);
+    const golang = await api.createTag({ type: 'SKILL', name: 'Golang' });
+    const go = await api.createTag({ type: 'SKILL', name: 'Go' });
+    await api.mergeTag(golang.id, go.id);
+    // Merging Go on into a third tag carries Golang with it.
+    const goLanguage = await api.createTag({ type: 'SKILL', name: 'Go language' });
+    await api.mergeTag(go.id, goLanguage.id);
+    await as(AARAV);
+    expect((await api.addStudentTerm({ type: 'SKILL', name: 'golang' })).id).toBe(goLanguage.id);
+
+    await as(ADMIN);
+    await api.updateTag(golang.id, { active: true });
+    await as(AARAV);
+    expect((await api.addStudentTerm({ type: 'SKILL', name: 'golang' })).id).toBe(golang.id);
+  });
+
+  it('merges only two tags of one type into an active one, and only for admins', async () => {
+    await as(ADMIN);
+    const python = tagNamed('Python');
+    const sql = tagNamed('SQL');
+    await expectApiError(api.mergeTag(python.id, python.id), 400, 'VALIDATION');
+    await expectApiError(api.mergeTag(python.id, tagNamed('Job').id), 400, 'VALIDATION');
+    await expectApiError(api.mergeTag(python.id, 9999), 404, 'NOT_FOUND');
+    await api.updateTag(sql.id, { active: false });
+    await expectApiError(api.mergeTag(python.id, sql.id), 409, 'TAG_INACTIVE');
+    await as(AARAV);
+    await expectApiError(api.listTagDuplicates(), 403, 'FORBIDDEN');
+    await expectApiError(api.mergeTag(python.id, sql.id), 403, 'FORBIDDEN');
+    await expectApiError(api.dismissTagDuplicate([python.id, sql.id]), 403, 'FORBIDDEN');
+  });
+});

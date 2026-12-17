@@ -28,6 +28,7 @@ Changes last until the backend restarts; see [Mock data](#mock-data). For real d
 ```bash
 python -m app.modules.discovery.embeddings download   # into models/ (gitignored), checked against SHA-256
 python scripts/compare_matching.py                    # how it ranks mentors against the tag-based cosine
+python scripts/calibrate_tag_duplicates.py            # how well the duplicate-tag signals do on known pairs
 ```
 
 **With PostgreSQL:**
@@ -199,7 +200,10 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/admin/mentorships/{id}/reinstate` | Admin | SUSPENDED → ACTIVE. 409 `MENTOR_FULL` without a free place (R3), or `ONGOING_LIMIT` (R4). Notifies both |
 | POST | `/api/v1/admin/mentorships/{id}/end` | Admin | SUSPENDED → ENDED, with a reason of 5 to 300 that both participants see. Notifies both |
 | GET, POST | `/api/v1/admin/tags` | Admin | Every tag, inactive ones included; or create one (name 2 to 40, unique in its type ignoring case: 409 `TAG_EXISTS`) |
-| PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
+| PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked. Switching a merged tag back on makes it its own term again |
+| GET | `/api/v1/admin/tags/duplicates` | Admin | Up to 50 pairs of active tags of one type that may name the same thing, strongest first: each with its `signal` (`SAME_TERM`, `INITIALS`, `SHORTENED`, `SPELLING`, or `MEANING` from the local model when it's there), a `score` and each tag's `uses`, the more used first. Pairs marked as not the same are left out ([docs/TAGS.md](../docs/TAGS.md)) |
+| POST | `/api/v1/admin/tags/duplicates/dismissals` | Admin | `tag_ids`: two tags of one type that are not the same, left out of the list from now on. 204, also when said twice |
+| POST | `/api/v1/admin/tags/{id}/merge` | Admin | Merge the tag into `into_id` of the same type: profiles and request decisions move to the kept tag, the merged one is switched off and audited (`MERGE`), and a student who types its name later gets the kept tag. 409 `TAG_INACTIVE` when the tag to keep is off |
 | GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order, except `auto_verify_students`, which is `true` or `false` (D-17) |
 | GET | `/api/v1/admin/insights/funnel` | Admin | Of the requests sent in the period: how many were accepted, led to a first agreed session and to a second, and how many are in each status |
 | GET | `/api/v1/admin/insights/mentor-load` | Admin | Each mentor students can find, with places used, capacity and availability, fullest first; and the number of open mentorships with no activity for `stale_flag_days`. Always the current state |

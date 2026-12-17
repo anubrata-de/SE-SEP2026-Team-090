@@ -3,6 +3,7 @@ import type {
   AdminAction,
   Availability,
   DeclineReason,
+  DuplicateSignal,
   Mode,
   ModesOffered,
   MentorshipStatus,
@@ -125,4 +126,13 @@ export const TAG_TYPE_LABEL: Record<TagType, string> = {
   PATHWAY: 'Pathways',
   DOMAIN: 'Domains',
   SKILL: 'Skills',
+};
+
+/** Why two tags are listed as possible duplicates (docs/TAGS.md). */
+export const DUPLICATE_SIGNAL_LABEL: Record<DuplicateSignal, string> = {
+  SAME_TERM: 'Same term',
+  INITIALS: 'Initials',
+  SHORTENED: 'Shortened form',
+  SPELLING: 'Similar spelling',
+  MEANING: 'Similar meaning',
 };

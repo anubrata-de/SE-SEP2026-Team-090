@@ -50,7 +50,7 @@ AI design tools produce screens, not a working app with routing and mock data, s
 | P2 | `/notifications` | Notification list | Any logged-in user |
 | P2 | `/admin/users` | Users: hide, suspend, reinstate | Admin |
 | P2 | `/admin/reports` | Safety reports: resolve with an action | Admin |
-| P2 | `/admin/tags` | Manage pathway, domain and skill tags | Admin |
+| P2 | `/admin/tags` | Manage pathway, domain and skill tags, and merge possible duplicates | Admin |
 | P2 | `/admin/settings` | Rule values (D-09) | Admin |
 | P2 | `/admin/audit-log` | Read-only status history | Admin |
 

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,9 +11,21 @@ from app.errors import ApiError, conflict, not_found
 from app.modules.accounts.models import User
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
-from app.modules.tags.constants import ACTIVE, INACTIVE, TAG_NAME_MAX, TAG_NAME_MIN, TagAuditAction, TagType
-from app.modules.tags.models import Tag
-from app.modules.tags.schemas import TagGroups, TagOut
+from app.modules.discovery import embeddings
+from app.modules.profiles.models import ProfileTag
+from app.modules.requests.models import MentoringRequest
+from app.modules.tags import duplicates
+from app.modules.tags.constants import (
+    ACTIVE,
+    DUPLICATES_LIMIT,
+    INACTIVE,
+    TAG_NAME_MAX,
+    TAG_NAME_MIN,
+    TagAuditAction,
+    TagType,
+)
+from app.modules.tags.models import Tag, TagMerge, TagPairDismissal
+from app.modules.tags.schemas import MergeTagOut, PossibleDuplicateOut, TagGroups, TagOut, TagUsageOut
 from app.modules.tags.terms import term_name
 
 _BY_NAME = (func.lower(Tag.name), Tag.id)
@@ -75,9 +87,13 @@ def student_term(db: Session, student: User, kind: TagType, raw: str) -> Tag:
     candidates = select(Tag).where(Tag.type == kind).order_by(Tag.active.desc(), Tag.id)
     for tag in db.scalars(candidates):
         if term_name(tag.name) == name:
-            if not tag.active:
+            if tag.active:
+                return tag
+            merge = db.get(TagMerge, tag.id)  # A merged term leads to the tag it was merged into.
+            kept = db.get(Tag, merge.into_tag_id) if merge is not None else None
+            if kept is None or not kept.active:
                 raise conflict("TAG_INACTIVE", "This term has been retired.")
-            return tag
+            return kept
     try:
         return create(db, student, kind, name)
     except ApiError as exc:
@@ -120,10 +136,112 @@ def update(db: Session, admin: User, tag_id: int, name: str | None, active: bool
             to_status=ACTIVE if active else INACTIVE,
         )
         tag.active = active
+        if active:  # Switched back on, a merged tag is its own term again.
+            db.execute(delete(TagMerge).where(TagMerge.tag_id == tag.id))
 
     _flush_unique(db, tag.name)
     db.commit()
     return tag
+
+
+def _uses(db: Session) -> dict[int, int]:
+    counts = db.execute(select(ProfileTag.tag_id, func.count()).group_by(ProfileTag.tag_id))
+    return {tag_id: count for tag_id, count in counts.tuples()}
+
+
+def possible_duplicates(db: Session, model_dir: str) -> list[PossibleDuplicateOut]:
+    """Pairs of active tags of one type that may name the same thing, strongest first, leaving out pairs an
+    admin said are different. Without the text model, only the spelling signals count."""
+    active = list_active(db)
+    uses = _uses(db)
+    dismissed = set(db.execute(select(TagPairDismissal.tag_id, TagPairDismissal.other_tag_id)).tuples())
+    model = embeddings.load(model_dir)
+    found: list[PossibleDuplicateOut] = []
+    for kind in TagType:
+        of_kind = [tag for tag in active if tag.type == kind]
+        for i, j, likeness in duplicates.find([tag.name for tag in of_kind], model):
+            pair = sorted((of_kind[i], of_kind[j]), key=lambda tag: (-uses.get(tag.id, 0), tag.id))
+            if (min(tag.id for tag in pair), max(tag.id for tag in pair)) in dismissed:
+                continue
+            found.append(
+                PossibleDuplicateOut(
+                    tags=[TagUsageOut(**TagOut.model_validate(tag).model_dump(), uses=uses.get(tag.id, 0)) for tag in pair],
+                    signal=likeness.signal,
+                    score=round(likeness.score, 2),
+                )
+            )
+    found.sort(key=lambda duplicate: (-duplicate.score, duplicate.tags[0].name.lower(), duplicate.tags[1].name.lower()))
+    return found[:DUPLICATES_LIMIT]
+
+
+def _two_tags(db: Session, first_id: int, second_id: int, field: str) -> tuple[Tag, Tag]:
+    """Both tags, locked in id order, or 400 for one tag twice and 404 for a missing one."""
+    if first_id == second_id:
+        message = "Choose two different tags."
+        raise ApiError(400, "VALIDATION", message, {field: message})
+    locked = {ident: get_for_update(db, Tag, ident) for ident in sorted((first_id, second_id))}
+    first, second = locked[first_id], locked[second_id]
+    if first is None or second is None:
+        raise not_found("That tag")
+    if first.type != second.type:
+        message = "Tags must be in the same list."
+        raise ApiError(400, "VALIDATION", message, {field: message})
+    return first, second
+
+
+def merge(db: Session, admin: User, tag_id: int, into_id: int) -> MergeTagOut:
+    """Merges one tag into another of its type: profiles with it get the kept tag instead, requests that named
+    it as their decision name the kept tag, and it is switched off. A student who types its name later gets
+    the kept tag. Refused (409 TAG_INACTIVE) when the tag to keep is switched off."""
+    merged, kept = _two_tags(db, tag_id, into_id, "into_id")
+    if not kept.active:
+        raise conflict("TAG_INACTIVE", f"Switch on “{kept.name}” before merging into it.")
+
+    has_kept = select(ProfileTag.user_id).where(ProfileTag.tag_id == kept.id)
+    moved = db.execute(
+        sql_update(ProfileTag)
+        .where(ProfileTag.tag_id == merged.id, ProfileTag.user_id.not_in(has_kept))
+        .values(tag_id=kept.id)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.execute(delete(ProfileTag).where(ProfileTag.tag_id == merged.id).execution_options(synchronize_session=False))
+    db.execute(
+        sql_update(MentoringRequest)
+        .where(MentoringRequest.decision_tag_id == merged.id)
+        .values(decision_tag_id=kept.id)
+        .execution_options(synchronize_session=False)
+    )
+    # Tags merged into this one now lead to the kept tag, so a merge is always one step.
+    db.execute(sql_update(TagMerge).where(TagMerge.into_tag_id == merged.id).values(into_tag_id=kept.id))
+    db.execute(delete(TagMerge).where(TagMerge.tag_id == merged.id))
+    db.add(TagMerge(tag_id=merged.id, into_tag_id=kept.id, merged_by=admin.id))
+    audit.record(
+        db,
+        actor_id=admin.id,
+        entity=AuditEntity.TAG,
+        entity_id=merged.id,
+        action=TagAuditAction.MERGE,
+        from_status=merged.name,
+        to_status=kept.name,
+        reason=f"Merged into tag {kept.id}; {moved} profiles moved.",
+    )
+    merged.active = False
+    try:
+        db.flush()
+    except IntegrityError as exc:  # A profile gained the kept tag while the merge ran.
+        db.rollback()
+        raise conflict("TAG_BUSY", "Profiles changed during the merge. Try again.") from exc
+    db.commit()
+    return MergeTagOut(kept=TagOut.model_validate(kept), merged=TagOut.model_validate(merged), profiles_moved=moved)
+
+
+def dismiss_duplicate(db: Session, admin: User, tag_ids: list[int]) -> None:
+    """Marks two tags as not the same, so they leave the possible-duplicates list. Saying it twice is fine."""
+    first, second = _two_tags(db, tag_ids[0], tag_ids[1], "tag_ids")
+    low, high = sorted((first.id, second.id))
+    if db.get(TagPairDismissal, (low, high)) is None:
+        db.add(TagPairDismissal(tag_id=low, other_tag_id=high, dismissed_by=admin.id))
+    db.commit()
 
 
 def resolve_for_profile(db: Session, tag_ids: Iterable[int]) -> list[Tag]:
