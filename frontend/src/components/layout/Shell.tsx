@@ -15,7 +15,8 @@ import { frameContainer, useContainerClass } from './useWidePage';
 import { DemoFooter } from '@/components/layout/DemoFooter';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { UserMenu } from '@/components/layout/UserMenu';
-import { navFor, type NavItem } from '@/components/layout/nav';
+import { BADGE_TONE, navFor, type NavItem } from '@/components/layout/nav';
+import { COUNT_TONE } from '@/constants/tone';
 import { useNavBadges } from '@/components/layout/useNavBadges';
 
 function SkipLink() {
@@ -46,7 +47,7 @@ function MobileNav({ items, badges }: { items: NavItem[]; badges: Record<string,
               <NavLink to={item.to} end={item.end}>
                 <item.icon aria-hidden="true" />
                 <span className="flex-1">{item.label}</span>
-                {count ? <Badge variant="solid">{count}</Badge> : null}
+                {count ? <Badge className={cn('px-2 py-1 shadow-none', COUNT_TONE[BADGE_TONE[item.badgeKey!]])}>{count}</Badge> : null}
               </NavLink>
             </DropdownMenuItem>
           );
@@ -81,7 +82,7 @@ function DesktopNav({ items, badges }: { items: NavItem[]; badges: Record<string
               {item.label}
             </span>
             {count ? (
-              <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
+              <span className={cn('flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold', COUNT_TONE[BADGE_TONE[item.badgeKey!]])}>
                 {count}
               </span>
             ) : null}
