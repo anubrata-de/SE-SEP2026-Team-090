@@ -195,7 +195,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 |---|---|---|---|
 | `listMentors(params)` | `GET /mentors` | Student, admin, mentor | See below |
 | `getMentor(id)` | `GET /mentors/{id}` | Student, admin | The card plus `experience`, `career`, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
-| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 3 mentors who are accepting requests, have a free place and share at least one active tag with the student or are in a related field (D-18). Weighted cosine similarity sets the order. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a weighted overlap `score` and up to 4 `reasons` |
+| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 10 mentors, each with a `tier` (`STRONG`: shares the student's pathway with a cosine of at least 0.5; `RELATED`: anything else), strong matches first, keeping 6 places while related fields can fill the rest. They are mentors who are accepting requests, have a free place and share at least one active tag with the student or are in a related field (D-18). Weighted cosine similarity sets the order. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a weighted overlap `score` and up to 4 `reasons` |
 
 `listMentors` details:
 

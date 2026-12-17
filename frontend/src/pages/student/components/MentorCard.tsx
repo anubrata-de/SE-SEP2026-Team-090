@@ -6,6 +6,7 @@ import { statusTone } from '@/components/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { SUGGESTION_TIER } from '@/constants/labels';
 import { toneEdge } from '@/constants/tone';
 import { formatDay } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -48,7 +49,9 @@ export function MentorCard({ mentor, suggestion }: { mentor: MentorCardData | Me
   const reasons = 'reasons' in mentor ? mentor.reasons : [];
   const first = mentor.name.split(' ')[0];
   const canAsk = mentor.availability === 'OPEN' && !mentor.relationship;
-  const tone = statusTone({ kind: 'availability', status: mentor.availability });
+  // A suggestion's edge shows its tier (every suggested mentor is open); other cards show availability.
+  const tier = suggestion && 'tier' in mentor ? SUGGESTION_TIER[mentor.tier] : null;
+  const tone = tier ? tier.tone : statusTone({ kind: 'availability', status: mentor.availability });
   return (
     <Card className={cn('flex h-full flex-col gap-3 rounded-2xl border border-button-edge/40 py-3.5 pl-5 pr-4 shadow-neu-sm', toneEdge(tone))}>
       <div className="flex items-center gap-3">
@@ -68,6 +71,11 @@ export function MentorCard({ mentor, suggestion }: { mentor: MentorCardData | Me
           </span>
         </div>
       </div>
+      {tier && (
+        <Badge variant={tier.tone} className="w-fit px-2 py-1 text-xs" title={tier.hint}>
+          {tier.label}
+        </Badge>
+      )}
       {suggestion && reasons.length > 0 ? (
         <div className="text-[13px] leading-snug text-subtle">
           <span className="flex items-center gap-1.5 font-semibold text-primary-hover">

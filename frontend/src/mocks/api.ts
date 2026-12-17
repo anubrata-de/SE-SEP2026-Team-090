@@ -19,6 +19,7 @@ import {
   type MentorDetail,
   type MentorPerformanceRow,
   type MentorSuggestion,
+  type SuggestionTier,
   type Paginated,
   type PerformanceBand,
   type PerformanceInsight,
@@ -35,6 +36,11 @@ import { HEALTH } from '@/utils/health';
 import { addDays, clock, daysBetween } from '@/mocks/clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
 import { MATCH_WEIGHTS, relatedReason, similarity } from '@/mocks/semantics';
+
+// Suggestion tiers, as in the backend's discovery/constants.py.
+const SUGGESTION_LIMIT = 10;
+const STRONG_MATCH_LIMIT = 6;
+const STRONG_MATCH_MIN_COSINE = 0.5;
 import { termName } from '@/mocks/terms';
 import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
 import { DEFAULT_SETTINGS, MOCK_ADMIN_EMAILS } from '@/mocks/seed';
@@ -1076,7 +1082,7 @@ export const mockApi: Api = {
       const mine = activeTags(d.student_profiles.find((profile) => profile.user_id === student.id)?.tag_ids);
       const myGroups = groupTags(d, mine.map((tag) => tag.id));
 
-      return d.users
+      const found = d.users
         .filter(isDiscoverableMentor)
         .flatMap((user) => {
           const profile = mentorProfileRow(d, user.id);
@@ -1085,15 +1091,23 @@ export const mockApi: Api = {
           const { rank, related } = similarity(mine, activeTags(profile.tag_ids), profile.current_role);
           if (!rank) return [];
           const { score, reasons } = matchTags(myGroups, new Set(profile.tag_ids));
-          return [{ user, name: user.name.toLowerCase(), rank, score, reasons: [...reasons, ...related.map(relatedReason)] }];
+          const sharesPathway = myGroups.pathways.some((tag) => profile.tag_ids.includes(tag.id));
+          const tier: SuggestionTier = sharesPathway && Math.sqrt(rank) >= STRONG_MATCH_MIN_COSINE ? 'STRONG' : 'RELATED';
+          return [{ user, name: user.name.toLowerCase(), rank, score, tier, reasons: [...reasons, ...related.map(relatedReason)] }];
         })
         .sort((a, b) => {
           const byScore = b.rank - a.rank || b.score - a.score;
           if (byScore) return byScore;
           return a.name === b.name ? a.user.id - b.user.id : a.name < b.name ? -1 : 1;
-        })
-        .slice(0, 3)
-        .map(({ user, score, reasons }): MentorSuggestion => ({ ...mentorCard(d, user.id, student), score, reasons: reasons.slice(0, 4) }));
+        });
+      // Strong matches first, then related fields, up to SUGGESTION_LIMIT. Strong matches keep at least
+      // STRONG_MATCH_LIMIT places and take any that related fields can't fill.
+      const allRelated = found.filter((m) => m.tier === 'RELATED');
+      const strong = found.filter((m) => m.tier === 'STRONG').slice(0, Math.max(STRONG_MATCH_LIMIT, SUGGESTION_LIMIT - allRelated.length));
+      const related = allRelated.slice(0, SUGGESTION_LIMIT - strong.length);
+      return [...strong, ...related].map(
+        ({ user, score, reasons, tier }): MentorSuggestion => ({ ...mentorCard(d, user.id, student), score, reasons: reasons.slice(0, 4), tier }),
+      );
     }),
 
   // Mentoring requests -------------------------------------------------------------
