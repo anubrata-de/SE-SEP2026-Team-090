@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from app.common.schemas import Model
-from app.modules.tags.constants import TAG_NAME_MAX, TAG_NAME_MIN, TagType
+from app.modules.tags.constants import TAG_NAME_MAX, TAG_NAME_MIN, DuplicateSignal, TagType
 
 TagName = Annotated[str, Field(min_length=TAG_NAME_MIN, max_length=TAG_NAME_MAX)]
 
@@ -36,3 +36,29 @@ class CreateTagIn(Model):
 class UpdateTagIn(Model):
     name: TagName | None = None
     active: bool | None = None
+
+
+class TagUsageOut(TagOut):
+    uses: int  # Profiles with the tag.
+
+
+class PossibleDuplicateOut(Model):
+    """Two active tags of one type that may name the same thing. The more used one comes first."""
+
+    tags: Annotated[list[TagUsageOut], Field(min_length=2, max_length=2)]
+    signal: DuplicateSignal  # The strongest reason they're listed.
+    score: float  # 0 to 1.
+
+
+class MergeTagIn(Model):
+    into_id: int  # The tag to keep.
+
+
+class MergeTagOut(Model):
+    kept: TagOut
+    merged: TagOut  # Now switched off.
+    profiles_moved: int  # Profiles that had only the merged tag and now have the kept one.
+
+
+class DismissDuplicateIn(Model):
+    tag_ids: Annotated[list[int], Field(min_length=2, max_length=2)]

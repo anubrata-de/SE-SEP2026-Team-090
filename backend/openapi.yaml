@@ -3257,6 +3257,147 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/admin/tags/duplicates:
+    get:
+      tags:
+      - admin
+      summary: Possible Duplicate Tags
+      description: |-
+        Up to 50 pairs of active tags of one type that may name the same thing, strongest first, with the reason
+        and how many profiles have each (the more used first). Leaves out pairs marked as not the same. Uses the
+        local text model for meaning when it has been downloaded, and spelling alone otherwise.
+      operationId: possible_duplicate_tags_api_v1_admin_tags_duplicates_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PossibleDuplicateOut'
+                type: array
+                title: Response Possible Duplicate Tags Api V1 Admin Tags Duplicates Get
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/tags/duplicates/dismissals:
+    post:
+      tags:
+      - admin
+      summary: Dismiss Duplicate Tags
+      description: |-
+        Two tags are not the same: they leave the possible-duplicates list for good. 400 for one tag twice or
+        tags of different types, 404 for a missing tag.
+      operationId: dismiss_duplicate_tags_api_v1_admin_tags_duplicates_dismissals_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DismissDuplicateIn'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/tags/{tag_id}/merge:
+    post:
+      tags:
+      - admin
+      summary: Merge Tag
+      description: |-
+        Merge a tag into another of its type, which is kept. Profiles with the merged tag get the kept one,
+        requests that named it as their decision name the kept one, and the merged tag is switched off and
+        audited. A student who types its name later gets the kept tag. 400 for the same tag or tags of different
+        types, 404 for a missing tag, 409 TAG_INACTIVE when the tag to keep is switched off.
+      operationId: merge_tag_api_v1_admin_tags__tag_id__merge_post
+      parameters:
+      - name: tag_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Tag Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeTagIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeTagOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/admin/settings:
     get:
       tags:
@@ -4162,6 +4303,29 @@ components:
       required:
       - reason
       title: DeclineRequestIn
+    DismissDuplicateIn:
+      properties:
+        tag_ids:
+          items:
+            type: integer
+          type: array
+          maxItems: 2
+          minItems: 2
+          title: Tag Ids
+      type: object
+      required:
+      - tag_ids
+      title: DismissDuplicateIn
+    DuplicateSignal:
+      type: string
+      enum:
+      - SAME_TERM
+      - INITIALS
+      - SHORTENED
+      - SPELLING
+      - MEANING
+      title: DuplicateSignal
+      description: Why two tags are listed as possible duplicates (app/modules/tags/duplicates.py).
     Eligibility:
       properties:
         allowed:
@@ -5089,6 +5253,30 @@ components:
       - ENDED
       - SUSPENDED
       title: MentorshipStatus
+    MergeTagIn:
+      properties:
+        into_id:
+          type: integer
+          title: Into Id
+      type: object
+      required:
+      - into_id
+      title: MergeTagIn
+    MergeTagOut:
+      properties:
+        kept:
+          $ref: '#/components/schemas/TagOut'
+        merged:
+          $ref: '#/components/schemas/TagOut'
+        profiles_moved:
+          type: integer
+          title: Profiles Moved
+      type: object
+      required:
+      - kept
+      - merged
+      - profiles_moved
+      title: MergeTagOut
     MessageOut:
       properties:
         id:
@@ -5320,6 +5508,27 @@ components:
       - avatar_url
       title: PersonSummary
       description: 'Another user as everyone else sees them: never contact details (R7).'
+    PossibleDuplicateOut:
+      properties:
+        tags:
+          items:
+            $ref: '#/components/schemas/TagUsageOut'
+          type: array
+          maxItems: 2
+          minItems: 2
+          title: Tags
+        signal:
+          $ref: '#/components/schemas/DuplicateSignal'
+        score:
+          type: number
+          title: Score
+      type: object
+      required:
+      - tags
+      - signal
+      - score
+      title: PossibleDuplicateOut
+      description: Two active tags of one type that may name the same thing. The more used one comes first.
     PostMessageIn:
       properties:
         body:
@@ -6139,6 +6348,30 @@ components:
       - DOMAIN
       - SKILL
       title: TagType
+    TagUsageOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        type:
+          $ref: '#/components/schemas/TagType'
+        name:
+          type: string
+          title: Name
+        active:
+          type: boolean
+          title: Active
+        uses:
+          type: integer
+          title: Uses
+      type: object
+      required:
+      - id
+      - type
+      - name
+      - active
+      - uses
+      title: TagUsageOut
     UnmetDemandRow:
       properties:
         tag:
