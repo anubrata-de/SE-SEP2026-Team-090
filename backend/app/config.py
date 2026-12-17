@@ -63,6 +63,22 @@ class Settings(BaseSettings):
     use_mock_data: bool = False
     mock_data_dir: str = "mock_data"
 
+    # AI writing help (app/modules/ai). Any OpenAI-compatible chat API: Groq, Gemini, Cloudflare Workers AI,
+    # AI Pipe. The fallback is tried when the main one is out of free quota or down. With neither set, AI is off
+    # and the frontend hides its buttons.
+    ai_base_url: str = ""
+    ai_api_key: str = ""
+    ai_model: str = ""
+    # Sent as reasoning_effort when set ("low" suits gpt-oss and Gemini); some providers refuse it.
+    ai_reasoning_effort: str = ""
+    ai_fallback_base_url: str = ""
+    ai_fallback_api_key: str = ""
+    ai_fallback_model: str = ""
+    ai_fallback_reasoning_effort: str = ""
+    # AI calls each person may make per day (UTC), so one person can't use up the shared free quota.
+    ai_daily_limit: int = 30
+    ai_timeout_seconds: float = 25
+
     @field_validator("database_url")
     @classmethod
     def _postgres_with_psycopg(cls, url: str) -> str:

@@ -18,6 +18,7 @@ from app.config import Settings, get_settings
 from app.db import make_engine, mock_data
 from app.db.registry import metadata
 from app.errors import install_error_handlers
+from app.modules.ai.client import build_ai_client
 from app.modules.auth.google import build_google_verifier
 from app.modules.notifications.live import LiveUpdates
 
@@ -71,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = sessionmaker(bind=engine, expire_on_commit=False)
     app.state.live = LiveUpdates(engine)
     app.state.google_verifier = build_google_verifier(settings)
+    app.state.ai = build_ai_client(settings)
 
     # The middleware added last runs first. CORS goes outermost so error responses carry CORS headers too.
     app.add_middleware(

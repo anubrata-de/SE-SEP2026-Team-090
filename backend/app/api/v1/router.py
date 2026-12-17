@@ -9,6 +9,8 @@ from fastapi import APIRouter
 from app.api.v1 import health
 from app.modules.accounts import admin_router as accounts_admin
 from app.modules.accounts import router as accounts
+from app.modules.ai import admin_router as ai_admin
+from app.modules.ai import router as ai
 from app.modules.audit import admin_router as audit_admin
 from app.modules.auth import router as auth
 from app.modules.discovery import router as discovery
@@ -37,6 +39,7 @@ admin_router.include_router(tags_admin.router)
 admin_router.include_router(rules_admin.router)
 admin_router.include_router(insights_admin.router)
 admin_router.include_router(audit_admin.router)
+admin_router.include_router(ai_admin.router)
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -51,4 +54,5 @@ api_router.include_router(mentorships.router)
 api_router.include_router(sessions.router)
 api_router.include_router(safety.router)
 api_router.include_router(tags.router)
+api_router.include_router(ai.router)
 api_router.include_router(admin_router)

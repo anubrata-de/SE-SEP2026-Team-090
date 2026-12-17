@@ -51,6 +51,19 @@ CREATE TABLE sign_ins (
 
 CREATE INDEX ix_sign_ins_signed_in_at ON sign_ins (signed_in_at);
 
+CREATE TABLE ai_usage (
+	id SERIAL NOT NULL,
+	user_id INTEGER NOT NULL,
+	feature VARCHAR(40) NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	CONSTRAINT pk_ai_usage PRIMARY KEY (id),
+	CONSTRAINT fk_ai_usage_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_ai_usage_created_at ON ai_usage (created_at);
+
+CREATE INDEX ix_ai_usage_user_id_created_at ON ai_usage (user_id, created_at);
+
 CREATE TABLE audit_log (
 	id SERIAL NOT NULL,
 	actor_id INTEGER,
