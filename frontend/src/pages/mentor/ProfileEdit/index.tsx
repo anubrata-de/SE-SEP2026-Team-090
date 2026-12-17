@@ -7,7 +7,7 @@ import { useMe } from '@/context/AuthProvider';
 import { Field } from '@/components/Field';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryView, Spinner } from '@/components/QueryState';
-import { TagPicker } from '@/components/TagPicker';
+import { TagPicker, TagsWhy } from '@/components/TagPicker';
 import { CapacityPanel } from '@/pages/mentor/components/CapacityPanel';
 import { CareerEditor } from '@/components/CareerEditor';
 import { ProfileLinkFields, linkValues } from '@/components/ProfileLinks';
@@ -133,6 +133,7 @@ function ProfileForm({ profile, tags }: { profile: MentorProfile; tags: Tag[] })
               ))}
             </RadioGroup>
           </fieldset>
+          <TagsWhy who="MENTOR" />
           <TagPicker
             legend="Pathways you can speak to"
             tags={ofType('PATHWAY')}

@@ -4,6 +4,7 @@ Insights have no tables of their own."""
 from collections.abc import Mapping
 from datetime import timedelta, timezone
 from enum import StrEnum
+from types import MappingProxyType
 from typing import NamedTuple
 
 from app.modules.tags.constants import TagType
@@ -67,3 +68,18 @@ SIGN_IN_DAYS = 30
 ACTIVITY_WEEKS = 12
 # Days and weeks start at midnight India time, where IITM's students and alumni are. India has no daylight saving.
 ACTIVITY_TIMEZONE = timezone(timedelta(hours=5, minutes=30), "IST")
+
+
+# The ideal mentee (TA feedback, Dec 2026): attends every agreed session, rates every completed one, is rated 5/5 by
+# mentors, and keeps going for at least IDEAL_SESSIONS sessions. A mentee's ideal score is how close they are, from
+# 0 to 100: each measure's share of its ideal, weighted, over the measures that have happened yet.
+IDEAL_SESSIONS = 3
+IDEAL_RATING = 5
+IDEAL_WEIGHTS: Mapping[str, int] = MappingProxyType({"attendance": 40, "rating": 30, "feedback": 20, "sessions": 10})
+IDEAL_MENTEE = (
+    "Attends every agreed session (100% attendance)",
+    f"Mentors rate their sessions {IDEAL_RATING} out of {IDEAL_RATING}",
+    "Gives feedback on every completed session",
+    f"Keeps going for at least {IDEAL_SESSIONS} completed sessions",
+)
+IDEAL_GAPS_MAX = 2

@@ -120,9 +120,24 @@ describe('Find a mentor', () => {
     expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Germany');
   });
 
+  it('ranks a keyword search by cosine similarity and shows the match on each card (D-19)', async () => {
+    const { user } = await open();
+    await user.type(screen.getByRole('searchbox'), 'machine learning health{Enter}');
+    await screen.findByText(/matches?$/);
+    const cards = await within(allMentors()).findAllByText(/% keyword match$/);
+    const percents = cards.map((c) => Number(c.textContent!.replace('% keyword match', '')));
+    expect(percents.length).toBeGreaterThan(1);
+    expect([...percents].sort((a, b) => b - a)).toEqual(percents);
+    expect(within(allMentors()).getAllByRole('link', { name: /^View profile of/ })[0]!.getAttribute('aria-label')).toBe('View profile of Meera Iyer');
+    await user.clear(screen.getByRole('searchbox'));
+    await user.type(screen.getByRole('searchbox'), '{Enter}');
+    await screen.findByText(/24 matches/);
+    expect(screen.queryByText(/% keyword match$/)).toBeNull();
+  });
+
   it('says when nothing matches, with a way back', async () => {
     const { user } = await open();
-    await user.type(screen.getByRole('searchbox'), 'zzzz no such mentor{Enter}');
+    await user.type(screen.getByRole('searchbox'), 'zzzzqx{Enter}');
     expect(await screen.findByText('No mentors match')).toBeTruthy();
     expect(screen.getByText(/0 matches/)).toBeTruthy();
     const clearButtons = screen.getAllByRole('button', { name: /Clear filters/ });

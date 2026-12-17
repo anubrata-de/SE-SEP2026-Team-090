@@ -94,6 +94,11 @@ class StudentPerformanceRow(Model):
     rating: RatingSummary
     # Completed sessions this student has rated.
     feedback_given: int
+    # How close they are to the ideal mentee (PerformanceInsight.student_ideal), 0-100; null before any agreed
+    # session was due.
+    ideal_score: int | None
+    # Where they're furthest from the ideal, biggest gap first, in plain words.
+    ideal_gaps: list[str]
 
 
 class PerformanceInsight(Model):
@@ -101,6 +106,8 @@ class PerformanceInsight(Model):
     students: list[StudentPerformanceRow]
     # Verified students left out because they have no mentorship yet.
     students_without_mentorship: int
+    # What the ideal mentee does, which each student's ideal_score measures against.
+    student_ideal: list[str]
 
 
 class DayCount(Model):

@@ -1,3 +1,5 @@
+import { IDEAL_MENTEE, idealMentee } from '@/mocks/ideal';
+import { cosineScores, mentorDocument, queryTerms } from '@/mocks/relevance';
 import type { Api, GoogleSignInResult } from '@/api/contract';
 import type { ErrorCode } from '@/api/errors';
 import { ADMIN_EMAIL, MENTOR_EMAIL, STUDENT_EMAIL, isIitmDomain } from '@/constants/iitmEmail';
@@ -702,6 +704,7 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
       const completed = sessions.filter((s) => s.status === 'COMPLETED');
       const missed = sessions.length - completed.length;
       const rating = ratingOf(ratingsOf(u.id, 'student_id'), min);
+      const given = completed.filter((s) => d.feedback.some((f) => f.session_id === s.id && f.given_by === u.id)).length;
       return {
         student: person(d, u.id),
         ...studentBand(rating, completed.length, missed),
@@ -709,7 +712,8 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
         sessions_missed: missed,
         attendance: sessions.length ? completed.length / sessions.length : null,
         rating,
-        feedback_given: completed.filter((s) => d.feedback.some((f) => f.session_id === s.id && f.given_by === u.id)).length,
+        feedback_given: given,
+        ...idealMentee(completed.length, missed, rating.average, given),
       };
     })
     .sort(
@@ -720,7 +724,12 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
         a.student.name.localeCompare(b.student.name),
     );
 
-  return { mentors, students, students_without_mentorship: verifiedStudents.length - withMentorship.length };
+  return {
+    mentors,
+    students,
+    students_without_mentorship: verifiedStudents.length - withMentorship.length,
+    student_ideal: IDEAL_MENTEE,
+  };
 }
 
 // ---- The mock API -----------------------------------------------------------------
@@ -1004,7 +1013,18 @@ export const mockApi: Api = {
       const viewer = requireRole(d, 'STUDENT', 'ADMIN', 'MENTOR');
       if (viewer.role === 'MENTOR' && viewer.verification_status !== 'VERIFIED')
         fail(403, 'NOT_VERIFIED', 'Only verified mentors can look up other mentors.');
-      const words = (params.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const terms = queryTerms(params.q ?? '');
+      const documentOf = (u: UserRow) => {
+        const p = mentorProfileRow(d, u.id);
+        return mentorDocument({
+          name: u.name,
+          role: p.current_role,
+          organisation: p.organisation,
+          experience: p.experience,
+          career: p.career.map((c) => `${c.title} ${c.organisation}`),
+          tags: p.tag_ids.map((id) => d.tags.find((t) => t.id === id)?.name ?? ''),
+        });
+      };
       let mentors = d.users.filter(isDiscoverableMentor).filter((u) => {
         if (u.id === viewer.id) return false;
         const p = mentorProfileRow(d, u.id);
@@ -1012,14 +1032,16 @@ export const mockApi: Api = {
         if (params.domain && !p.tag_ids.includes(params.domain)) return false;
         if (params.skill && !p.tag_ids.includes(params.skill)) return false;
         if (params.mode && p.modes_offered !== 'BOTH' && p.modes_offered !== params.mode) return false;
-        if (words.length) {
+        if (terms.length) {
+          // Any searched word; the cosine score below ranks those sharing more, and rarer, words first.
           const tagNames = p.tag_ids.map((id) => d.tags.find((t) => t.id === id)?.name ?? '');
           const career = p.career.flatMap((c) => [c.title, c.organisation]);
           const haystack = [u.name, p.current_role, p.organisation, p.experience, ...career, ...tagNames].join(' ').toLowerCase();
-          if (!words.every((w) => haystack.includes(w))) return false;
+          if (!terms.some((w) => haystack.includes(w))) return false;
         }
         return true;
       });
+      const scores = terms.length ? cosineScores(params.q ?? '', new Map(mentors.map((u) => [u.id, documentOf(u)]))) : null;
       const rank = { OPEN: 0, FULL: 1, NOT_ACCEPTING: 2 } as const;
       const free = (u: UserRow) => {
         const p = mentorProfileRow(d, u.id);
@@ -1029,6 +1051,13 @@ export const mockApi: Api = {
         mentors = mentors.sort((a, b) => free(b) - free(a) || a.name.localeCompare(b.name));
       } else if (params.sort === 'recent') {
         mentors = mentors.sort((a, b) => mentorProfileRow(d, b.id).graduation_year - mentorProfileRow(d, a.id).graduation_year || a.name.localeCompare(b.name));
+      } else if (scores) {
+        mentors = mentors.sort(
+          (a, b) =>
+            scores.get(b.id)! - scores.get(a.id)! ||
+            rank[availability(d, mentorProfileRow(d, a.id))] - rank[availability(d, mentorProfileRow(d, b.id))] ||
+            a.name.localeCompare(b.name),
+        );
       } else {
         const score = (u: UserRow) => (viewer.role === 'STUDENT' ? matchScore(d, viewer.id, u.id).score : 0);
         mentors = mentors.sort(
@@ -1039,7 +1068,7 @@ export const mockApi: Api = {
         );
       }
       return paginate(
-        mentors.map((u) => mentorCard(d, u.id, viewer)),
+        mentors.map((u) => ({ ...mentorCard(d, u.id, viewer), keyword_match: scores ? Math.round(scores.get(u.id)! * 100) : null })),
         params.page,
         params.page_size ?? 9,
       );

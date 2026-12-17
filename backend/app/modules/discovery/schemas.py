@@ -58,6 +58,9 @@ class MentorCard(TagGroups):
     availability: Availability
     # Only for the calling student; null for mentors, admins, or when there's no link.
     relationship: MentorRelationship | None
+    # With a keyword search (`q`): the cosine similarity of the search and this profile, as 0-100 (relevance.py).
+    # Null without one.
+    keyword_match: int | None = None
 
 
 class MentorSuggestion(MentorCard):

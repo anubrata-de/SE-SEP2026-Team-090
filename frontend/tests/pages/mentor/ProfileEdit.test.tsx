@@ -14,6 +14,11 @@ async function open(as: Parameters<typeof renderApp>[1] = 'mentor') {
 const tagId = (name: string) => getDb().tags.find((t) => t.name === name)!.id;
 
 describe("the mentor's profile", () => {
+  it('says what tags are for, with the matching weights (D-21)', async () => {
+    await open();
+    expect(screen.getByText(/Tags decide which students find you and how high you're suggested/)).toBeTruthy();
+  });
+
   it('saves what students see', async () => {
     const { user } = await open();
     await choose(user, 'BS graduation year', '2022');

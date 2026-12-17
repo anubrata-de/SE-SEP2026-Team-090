@@ -9,7 +9,7 @@ import { QueryView, Spinner } from '@/components/QueryState';
 import { CareerEditor } from '@/components/CareerEditor';
 import { ProfileLinkFields, linkValues } from '@/components/ProfileLinks';
 import { useMe } from '@/context/AuthProvider';
-import { TagPicker } from '@/components/TagPicker';
+import { TagPicker, TagsWhy } from '@/components/TagPicker';
 import { AccountCard } from '@/components/AccountCard';
 import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button } from '@/components/ui/button';
@@ -138,6 +138,7 @@ function NeedsForm({ profile, tags }: { profile: StudentProfile; tags: Tag[] }) 
             legend="Experience"
             hint="Jobs, internships and study so far, newest first. Mentors see this when you send them a request."
           />
+          <TagsWhy who="STUDENT" />
           <TagPicker
             legend="Decisions you're facing"
             hint="Pathways"

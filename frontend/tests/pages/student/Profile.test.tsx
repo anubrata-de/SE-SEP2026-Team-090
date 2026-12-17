@@ -13,6 +13,11 @@ async function open(as: Parameters<typeof renderApp>[1] = 'student') {
 }
 
 describe("the student's profile", () => {
+  it('says what tags are for, with the matching weights (D-21)', async () => {
+    await open();
+    expect(screen.getByText(/Tags decide which mentors we suggest\. A shared pathway counts 3 points, an interest 2 and a skill 1/)).toBeTruthy();
+  });
+
   it('saves the level, graduation, summary, links and tags', async () => {
     const { user } = await open();
     await user.click(screen.getByLabelText('Diploma'));
