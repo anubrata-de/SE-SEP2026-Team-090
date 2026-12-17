@@ -59,6 +59,8 @@ api/
 ├── contract.ts           The Api interface: one typed function per backend capability
 ├── http.ts               The real client (fetch with cookies). Holds the method and path of every function
 ├── errors.ts             ApiError and the list of error codes, shared with the backend
+├── live.ts               watchServer(): the notification stream (server-sent events), connected only while the tab
+│                         is visible. watchMock(): a 30-second timer instead, in mock mode
 └── index.ts              Picks mockApi or httpApi by VITE_USE_MOCKS and re-exports every function
 ```
 
@@ -186,6 +188,7 @@ Each shared component is a folder holding `<Name>.tsx` and an `index.ts` that re
 ```
 hooks/
 ├── useUpcomingSessions.ts   Every session across a user's mentorships, for dashboards and the calendar
+├── useLiveNotifications.ts  Refreshes notifications and open message threads when the server says something is new
 └── useTitle.ts           Sets the browser tab title per page
 
 utils/

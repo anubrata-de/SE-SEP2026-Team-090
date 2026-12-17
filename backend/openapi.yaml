@@ -312,6 +312,36 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/me/notifications/stream:
+    get:
+      tags:
+      - notifications
+      summary: Stream Notifications
+      description: |-
+        Stays open and sends a `change` event whenever you have something new (server-sent events). Fetch
+        the list when one arrives: the event says only that something changed.
+      operationId: stream_notifications_api_v1_me_notifications_stream_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/me/notifications/read-all:
     post:
       tags:

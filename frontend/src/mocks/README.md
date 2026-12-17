@@ -330,6 +330,7 @@ Every mock sign-in and sign-up saves a row in `sign_ins`, user and time only, as
 | Function | HTTP | What the mock does |
 |---|---|---|
 | `listNotifications()` | `GET /me/notifications` | Your notifications, newest first: `id`, `type`, `title`, `body`, `link`, `created_at`, `read_at` |
+| `watchNotifications(onChange)` | `GET /me/notifications/stream` | Looks again every 30 seconds. The real backend sends an event when something is new. It's in `src/api/live.ts`, apart from the contract, because it's a stream and not a request |
 | `markNotificationRead(id)` | `POST /me/notifications/{id}/read` | Your own notifications only (404 otherwise) |
 | `markAllNotificationsRead()` | `POST /me/notifications/read-all` | Not in the API list yet (gap 2 in [frontend/README.md](../../README.md#notes-for-the-backend)) |
 

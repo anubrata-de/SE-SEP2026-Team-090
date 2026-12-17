@@ -2,13 +2,12 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { api } from '@/api';
+import { useMe } from '@/context/AuthProvider';
+import { useLiveNotifications } from '@/hooks/useLiveNotifications';
 
 export function NotificationBell() {
-  const notifications = useQuery({
-    queryKey: ['notifications'],
-    queryFn: () => api.listNotifications(),
-    refetchInterval: 30_000,
-  });
+  useLiveNotifications(useMe().id);
+  const notifications = useQuery({ queryKey: ['notifications'], queryFn: () => api.listNotifications() });
   const unread = notifications.data?.filter((n) => !n.read_at).length ?? 0;
   return (
     <Link

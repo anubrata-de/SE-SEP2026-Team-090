@@ -148,6 +148,7 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/me/resubmit-verification` | Student or mentor | REJECTED → PENDING after a profile edit saved since the rejection; clears the reason and returns the account to the admin queue. 409 `INVALID_TRANSITION` if not REJECTED, 409 `NO_EDIT_SINCE_REJECTION` if nothing was saved since |
 | POST | `/api/v1/me/deactivate` | Student or mentor | ACTIVE → DEACTIVATED, then logs out. The account can't sign in again (`ACCOUNT_DEACTIVATED`) |
 | GET | `/api/v1/me/notifications` | Logged in | Your notifications, newest first |
+| GET | `/api/v1/me/notifications/stream` | Logged in | Server-sent events: stays open and sends `change` on connecting and whenever you have something new. Then fetch the list: the event carries no details |
 | POST | `/api/v1/me/notifications/{id}/read` | Logged in | Mark one of yours read (404 for anyone else's) |
 | POST | `/api/v1/me/notifications/read-all` | Logged in | Mark all of yours read |
 | GET, PUT | `/api/v1/me/student-profile` | Student | Level, expected graduation, summary (cut to 600) and active tags, grouped into `pathways`, `domains` and `skills` |

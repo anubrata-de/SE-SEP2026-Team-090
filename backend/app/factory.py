@@ -1,8 +1,11 @@
 """Builds the FastAPI app. Tests call create_app() with their own Settings."""
 
 import asyncio
-from collections.abc import AsyncIterator
+import signal
+import threading
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
+from types import FrameType
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,8 +19,29 @@ from app.db import make_engine, mock_data
 from app.db.registry import metadata
 from app.errors import install_error_handlers
 from app.modules.auth.google import build_google_verifier
+from app.modules.notifications.live import LiveUpdates
 
 API_PREFIX = "/api/v1"
+
+
+def _when_told_to_stop(action: Callable[[], None]) -> None:
+    """Runs `action` as soon as a stop signal arrives. The lifespan's own shutdown is too late for open
+    streams: the server runs it only after every response has finished."""
+    if threading.current_thread() is not threading.main_thread():  # Tests: only the main thread gets signals.
+        return
+    loop = asyncio.get_running_loop()
+    for number in (signal.SIGINT, signal.SIGTERM):
+        server_handler = signal.getsignal(number)
+        if not callable(server_handler):
+            continue
+
+        def handle(
+            received: int, frame: FrameType | None, then: Callable[[int, FrameType | None], object] = server_handler
+        ) -> None:
+            loop.call_soon_threadsafe(action)
+            then(received, frame)
+
+        signal.signal(number, handle)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,17 +56,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         loop = None
         if settings.job_interval_seconds > 0:
             loop = asyncio.create_task(jobs.run_forever(app.state.session_factory, settings.job_interval_seconds))
+        _when_told_to_stop(app.state.live.end_streams)
         yield
         if loop is not None:
             loop.cancel()
             with suppress(asyncio.CancelledError):
                 await loop
+        app.state.live.stop()
         engine.dispose()
 
     app = FastAPI(title="Mentor Connect API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = sessionmaker(bind=engine, expire_on_commit=False)
+    app.state.live = LiveUpdates(engine)
     app.state.google_verifier = build_google_verifier(settings)
 
     # The middleware added last runs first. CORS goes outermost so error responses carry CORS headers too.

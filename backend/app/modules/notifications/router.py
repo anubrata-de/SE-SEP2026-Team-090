@@ -1,6 +1,7 @@
 """The logged-in user's notifications."""
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
+from fastapi.responses import StreamingResponse
 
 from app.deps import DbDep, DueJobs
 from app.middlewares.auth import CurrentUser
@@ -14,6 +15,23 @@ router = APIRouter(prefix="/me/notifications", tags=["notifications"], dependenc
 def list_notifications(user: CurrentUser, db: DbDep) -> list[NotificationOut]:
     """Your notifications, newest first."""
     return [NotificationOut.model_validate(row) for row in notifications.list_for(db, user.id)]
+
+
+@router.get(
+    "/stream",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}}},
+)
+def stream_notifications(request: Request, user: CurrentUser, db: DbDep) -> StreamingResponse:
+    """Stays open and sends a `change` event whenever you have something new (server-sent events). Fetch
+    the list when one arrives: the event says only that something changed."""
+    user_id = user.id
+    db.close()  # The stream can stay open for hours: give its database connection back first.
+    return StreamingResponse(
+        request.app.state.live.stream(user_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/read-all", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
