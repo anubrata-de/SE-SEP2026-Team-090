@@ -127,10 +127,19 @@ function RequestForm({ mentor }: { mentor: MentorDetail }) {
     },
   );
 
+  // The coach's result belongs to the draft it checked: after an edit it's out of date, even if it arrives later.
+  const draft = { decision, tried: tried.trim(), question: question.trim() };
   const check = useMutation({
-    mutationFn: () =>
-      api.coachRequest({ mentor_id: mentor.id, decision_tag_id: decision ? Number(decision) : null, already_tried: tried, question }),
+    mutationFn: (checked: typeof draft) =>
+      api.coachRequest({
+        mentor_id: mentor.id,
+        decision_tag_id: checked.decision ? Number(checked.decision) : null,
+        already_tried: checked.tried,
+        question: checked.question,
+      }),
   });
+  const checkedThisDraft =
+    check.variables?.decision === draft.decision && check.variables.tried === draft.tried && check.variables.question === draft.question;
 
   const length = question.trim().length;
   const lengthOk = length >= RULES.questionMin && length <= RULES.questionMax;
@@ -257,15 +266,20 @@ function RequestForm({ mentor }: { mentor: MentorDetail }) {
           </fieldset>
         </fieldset>
 
-        {check.data && <CoachPanel result={check.data} />}
-        {check.isError && <p className="text-sm text-muted-foreground">Couldn't check your request just now. You can still send it.</p>}
+        {check.data && checkedThisDraft && <CoachPanel result={check.data} />}
+        {check.data && !checkedThisDraft && (
+          <p role="status" className="text-sm text-muted-foreground">You've changed your request since it was checked. Check it again for new tips.</p>
+        )}
+        {check.isError && checkedThisDraft && (
+          <p className="text-sm text-muted-foreground">Couldn't check your request just now. You can still send it.</p>
+        )}
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <Button
             type="button"
             variant="outline"
             size="lg"
-            onClick={() => check.mutate()}
+            onClick={() => check.mutate(draft)}
             disabled={!eligibility.allowed || check.isPending || !question.trim()}
             className="sm:flex-1"
           >
