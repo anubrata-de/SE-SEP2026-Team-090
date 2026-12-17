@@ -5,7 +5,7 @@ import { api } from '@/api';
 import { useMe } from '@/context/AuthProvider';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import {
-  ColourKey,
+  FoldingColourKey,
   FeedbackList,
   MentorshipList,
   Panel,
@@ -116,7 +116,7 @@ export function StudentDashboard() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <ColourKey className="hidden rounded-full border border-button-edge/40 bg-card px-4 py-2 shadow-neu-xs sm:flex" />
+          <FoldingColourKey className="hidden sm:flex" />
           <Button asChild>
             <Link to="/mentors">
               <Search /> Find a mentor
