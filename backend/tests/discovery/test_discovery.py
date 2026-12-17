@@ -60,6 +60,7 @@ def test_search_lists_only_verified_active_visible_mentors(world: World) -> None
             "pathways": [],
             "domains": [],
             "skills": [],
+            "keyword_match": None,
         }
     ]
 
@@ -82,10 +83,25 @@ def test_filters_by_tag_mode_and_every_word(world: World) -> None:
     assert search(mode="ONGOING") == ["Meera Iyer", "Sana Kapoor"]
     assert search(q="CAPITAL") == ["Vikram Rao"]  # Organisation, any case.
     assert search(q="iit madras") == ["Meera Iyer"]  # Career path.
-    assert search(q="finance contoso") == ["Sana Kapoor"]  # A tag name and the organisation.
-    assert search(q="python capital") == []  # Every word must appear.
+    assert search(q="finance contoso") == ["Sana Kapoor", "Vikram Rao"]  # Any word; sharing both ranks first.
+    assert search(q="python capital") == ["Vikram Rao", "Meera Iyer"]  # The rarer word, in a shorter profile, weighs more.
     assert search(q="100%") == []
-    assert search(q="data_") == []  # % and _ are plain characters, not wildcards.
+    assert search(q="data_") == ["Meera Iyer"]  # Punctuation isn't part of a word, and never a wildcard.
+    assert search(q="the and") == ["Meera Iyer", "Sana Kapoor", "Vikram Rao"]  # Only common words: no keyword filter.
+
+
+def test_keyword_search_ranks_by_cosine_similarity(world: World) -> None:
+    world.mentor("Meera Iyer", tags=["Job", "Data science", "Python"], current_role="Data analyst", experience="I analyse data with Python and SQL every day.")
+    world.mentor("Lata Nair", tags=["Research", "Data science"], current_role="Research scientist", experience="Machine learning research, mostly in Python notebooks.")
+    world.mentor("Sana Kapoor", tags=["Job", "Finance"], current_role="Product manager", experience="I run product launches for a payments team.")
+    student, _ = world.student()
+
+    page = student.get(MENTORS, params={"q": "data analyst python"}).json()["items"]
+    assert [(card["name"], card["keyword_match"]) for card in page] == [("Meera Iyer", 66), ("Lata Nair", 19)]
+    # An explicit sort keeps its order; the score is still shown.
+    page = student.get(MENTORS, params={"q": "python", "sort": "recent"}).json()["items"]
+    assert all(isinstance(card["keyword_match"], int) and 0 < card["keyword_match"] <= 100 for card in page)
+    assert all(card["keyword_match"] is None for card in student.get(MENTORS).json()["items"])
 
 
 def test_sorting(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

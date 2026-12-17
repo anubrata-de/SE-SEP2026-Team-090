@@ -310,6 +310,32 @@ describe("who's doing well, and who needs support", () => {
     expect(screen.getByText("27 verified students without a mentorship yet aren't listed.")).toBeTruthy();
   });
 
+  it("scores each student against the ideal mentee and names what's missing (D-20)", async () => {
+    await signIn('admin');
+    const base = await real.getPerformance({ period: 'all' });
+    const s = base.students[0]!;
+    vi.spyOn(mockApi, 'getPerformance').mockResolvedValue({
+      ...base,
+      students: [
+        { ...s, student: { ...s.student, name: 'Student Ideal' }, ideal_score: 100, ideal_gaps: [] },
+        { ...s, student: { ...s.student, id: -2, name: 'Student Close' }, ideal_score: 62, ideal_gaps: ['Gave feedback on 0 of 1 completed sessions'] },
+        { ...s, student: { ...s.student, id: -3, name: 'Student Far' }, ideal_score: 33, ideal_gaps: ['Attended 1 of 2 agreed sessions'] },
+        { ...s, student: { ...s.student, id: -4, name: 'Student New' }, ideal_score: null, ideal_gaps: [] },
+      ],
+    });
+    await open();
+    const cell = (name: string) => (screen.getByText(name).closest('tr') as HTMLElement).lastElementChild as HTMLElement;
+    expect(await screen.findByRole('columnheader', { name: 'Ideal mentee' })).toBeTruthy();
+    expect(within(cell('Student Ideal')).getByText('100/100').className).toContain('text-success');
+    expect(within(cell('Student Close')).getByText('62/100').className).toContain('text-warning');
+    expect(cell('Student Close').textContent).toContain('Gave feedback on 0 of 1 completed sessions');
+    expect(within(cell('Student Far')).getByText('33/100').className).toContain('text-destructive-text');
+    expect(cell('Student New').textContent).toBe('Not yet');
+    expect(screen.getByText('The ideal mentee, scored out of 100')).toBeTruthy();
+    expect(screen.getByText(/attendance 40, mentor rating 30, feedback given 20, sessions kept up 10/)).toBeTruthy();
+    for (const line of base.student_ideal) expect(screen.getByText(line)).toBeTruthy();
+  });
+
   it('shows each measure, or says there is none yet', async () => {
     await signIn('admin');
     const base = await real.getPerformance({ period: 'all' });
@@ -326,6 +352,7 @@ describe("who's doing well, and who needs support", () => {
         { ...s, student: { ...s.student, id: -2, name: 'Student Some' }, band: 'STEADY', attendance: 0.75, sessions_completed: 3, sessions_missed: 1, feedback_given: 2 },
       ],
       students_without_mentorship: 1,
+      student_ideal: base.student_ideal,
     };
     vi.spyOn(mockApi, 'getPerformance').mockResolvedValue(crafted);
     const { user } = await open();

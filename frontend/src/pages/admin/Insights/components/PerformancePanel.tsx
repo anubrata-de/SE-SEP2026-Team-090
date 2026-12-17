@@ -200,6 +200,25 @@ function MentorRow(r: MentorPerformanceRow) {
   );
 }
 
+/** How close a student is to the ideal mentee, out of 100, and the one or two things keeping them from it. */
+function IdealCell({ score, gaps }: { score: number | null; gaps: string[] }) {
+  if (score === null) return <span className="text-sm text-muted-foreground">Not yet</span>;
+  const tone = score >= IDEAL_GOOD ? 'text-success' : score < IDEAL_LOW ? 'text-destructive-text' : 'text-warning';
+  return (
+    <span className="flex flex-col">
+      <span className={cn('font-semibold tabular-nums', tone)}>{score}/100</span>
+      {gaps.map((gap) => (
+        <span key={gap} className="text-xs text-muted-foreground">
+          {gap}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const IDEAL_GOOD = 80;
+const IDEAL_LOW = 50;
+
 function StudentRow(r: StudentPerformanceRow) {
   const held = r.sessions_completed + r.sessions_missed;
   return (
@@ -216,6 +235,9 @@ function StudentRow(r: StudentPerformanceRow) {
       </TableCell>
       <TableCell className="tabular-nums">
         {r.sessions_completed ? `${r.feedback_given} of ${r.sessions_completed}` : <span className="text-sm text-muted-foreground">–</span>}
+      </TableCell>
+      <TableCell>
+        <IdealCell score={r.ideal_score} gaps={r.ideal_gaps} />
       </TableCell>
     </TableRow>
   );
@@ -270,16 +292,28 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
                       <TableHead scope="col">Attendance</TableHead>
                       <TableHead scope="col">Mentor rating</TableHead>
                       <TableHead scope="col">Feedback given</TableHead>
+                      <TableHead scope="col">Ideal mentee</TableHead>
                     </TableRow>
                   }
                   row={StudentRow}
                   footer={
-                    data.students_without_mentorship > 0 && (
-                      <p className="text-sm text-muted-foreground">
-                        {data.students_without_mentorship} verified student{data.students_without_mentorship === 1 ? '' : 's'} without a mentorship yet
-                        {data.students_without_mentorship === 1 ? " isn't" : " aren't"} listed.
-                      </p>
-                    )
+                    <>
+                      <div className="rounded-2xl px-4 py-3 text-sm shadow-neu-inset-sm">
+                        <p className="font-semibold">The ideal mentee, scored out of 100</p>
+                        <p className="text-muted-foreground">Weights: attendance 40, mentor rating 30, feedback given 20, sessions kept up 10.</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-subtle">
+                          {data.student_ideal.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      {data.students_without_mentorship > 0 && (
+                        <p className="text-sm text-muted-foreground">
+                          {data.students_without_mentorship} verified student{data.students_without_mentorship === 1 ? '' : 's'} without a mentorship yet
+                          {data.students_without_mentorship === 1 ? " isn't" : " aren't"} listed.
+                        </p>
+                      )}
+                    </>
                   }
                 />
               </TabsContent>

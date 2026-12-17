@@ -66,6 +66,11 @@ export function MentorCard({ mentor, suggestion }: { mentor: MentorCardData | Me
           <span className="truncate text-sm text-muted-foreground" title={`${mentor.current_role}, ${mentor.organisation}`}>
             {mentor.current_role}, {mentor.organisation}
           </span>
+          {mentor.keyword_match != null && (
+            <span className="text-xs font-semibold text-primary-hover" title="Cosine similarity between your search words and this profile (TF-IDF)">
+              {mentor.keyword_match}% keyword match
+            </span>
+          )}
         </div>
       </div>
       {suggestion && reasons.length > 0 ? (

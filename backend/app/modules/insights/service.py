@@ -30,6 +30,11 @@ from app.modules.insights.constants import (
     CSV_COLUMNS,
     DEMAND_TAG_TYPES,
     EXPIRED_BUCKET,
+    IDEAL_GAPS_MAX,
+    IDEAL_MENTEE,
+    IDEAL_RATING,
+    IDEAL_SESSIONS,
+    IDEAL_WEIGHTS,
     PERIOD_DAYS,
     REPLY_BUCKETS,
     SIGN_IN_DAYS,
@@ -337,6 +342,7 @@ def performance(db: Session, period: InsightsPeriod) -> PerformanceInsight:
                 attendance=_share(completed, missed),
                 rating=rating,
                 feedback_given=rated.get(user.id, 0),
+                **ideal_mentee(completed, missed, rating.average, rated.get(user.id, 0)),
             )
         )
     students.sort(
@@ -349,8 +355,36 @@ def performance(db: Session, period: InsightsPeriod) -> PerformanceInsight:
         )
     )
     return PerformanceInsight(
-        mentors=mentors, students=students, students_without_mentorship=len(verified_students) - len(students)
+        mentors=mentors,
+        students=students,
+        students_without_mentorship=len(verified_students) - len(students),
+        student_ideal=list(IDEAL_MENTEE),
     )
+
+
+def ideal_mentee(completed: int, missed: int, average: float | None, rated: int) -> dict[str, Any]:
+    """How close a mentee is to the ideal (constants.IDEAL_MENTEE): `ideal_score` and `ideal_gaps`.
+
+    Each measure is its share of the ideal, from 0 to 1, and counts only once it has happened: attendance once a
+    session was due, the rating once mentors' average shows (D-07), feedback once a session was completed.
+    """
+    if completed + missed == 0:
+        return {"ideal_score": None, "ideal_gaps": []}
+    parts: dict[str, tuple[float, str]] = {
+        "attendance": (completed / (completed + missed), f"Attended {completed} of {completed + missed} agreed sessions"),
+        "sessions": (
+            min(1.0, completed / IDEAL_SESSIONS),
+            f"{completed} completed session{'' if completed == 1 else 's'} (ideal {IDEAL_SESSIONS} or more)",
+        ),
+    }
+    if average is not None:
+        parts["rating"] = (average / IDEAL_RATING, f"Mentors rate them {average:.1f} (ideal {IDEAL_RATING})")
+    if completed:
+        parts["feedback"] = (min(1.0, rated / completed), f"Gave feedback on {rated} of {completed} completed sessions")
+    weight = sum(IDEAL_WEIGHTS[key] for key in parts)
+    score = round(100 * sum(IDEAL_WEIGHTS[key] * share for key, (share, _) in parts.items()) / weight)
+    short = sorted((key for key in parts if parts[key][0] < 1), key=lambda key: -IDEAL_WEIGHTS[key] * (1 - parts[key][0]))
+    return {"ideal_score": score, "ideal_gaps": [parts[key][1] for key in short[:IDEAL_GAPS_MAX]]}
 
 
 # ---- Activity over time (D-16) ---------------------------------------------------------------

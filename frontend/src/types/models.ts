@@ -166,6 +166,8 @@ export interface MentorCard extends TagGroups {
   availability: Availability;
   /** Only for the calling student; null for admins or when there is no link. */
   relationship: MentorRelationship | null;
+  /** With a keyword search: cosine similarity of the search and this profile, 0-100. Null without one. */
+  keyword_match?: number | null;
 }
 
 export interface MentorSuggestion extends MentorCard {
@@ -488,6 +490,10 @@ export interface StudentPerformanceRow {
   rating: RatingSummary;
   /** Completed sessions this student has rated. */
   feedback_given: number;
+  /** How close they are to the ideal mentee (`student_ideal`), 0-100; null before any agreed session was due. */
+  ideal_score: number | null;
+  /** Where they're furthest from the ideal, biggest gap first. */
+  ideal_gaps: string[];
 }
 
 export interface PerformanceInsight {
@@ -495,6 +501,8 @@ export interface PerformanceInsight {
   students: StudentPerformanceRow[];
   /** Verified students left out because they have no mentorship yet. */
   students_without_mentorship: number;
+  /** What the ideal mentee does, which each student's `ideal_score` measures against. */
+  student_ideal: string[];
 }
 
 /** A day in India time (D-16), as YYYY-MM-DD. */

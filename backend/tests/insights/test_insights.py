@@ -259,10 +259,17 @@ def test_performance_bands_mentors_and_students(world: World) -> None:
         "attendance": 1.0,
         "rating": {"count": 3, "average": 4.0, "min_count": 3},
         "feedback_given": 3,
+        # Ideal in everything but the rating: (40 attendance + 30 × 4/5 + 20 feedback + 10 sessions) / 100.
+        "ideal_score": 94,
+        "ideal_gaps": ["Mentors rate them 4.0 (ideal 5)"],
     }
     assert (ravi_row["student"]["id"], ravi_row["band"], ravi_row["attendance"]) == (ravi_id, "LOW", 0.5)
     assert (ravi_row["sessions_completed"], ravi_row["sessions_missed"], ravi_row["feedback_given"]) == (1, 1, 0)
+    # No rating shows yet, so it's out of 70: (40 × 1/2 + 20 × 0 + 10 × 1/3) / 70.
+    assert ravi_row["ideal_score"] == 33
+    assert ravi_row["ideal_gaps"] == ["Attended 1 of 2 agreed sessions", "Gave feedback on 0 of 1 completed sessions"]
     assert results["students_without_mentorship"] == 1  # Tara
+    assert len(results["student_ideal"]) == 4 and results["student_ideal"][0].startswith("Attends every agreed session")
 
     assert priya.post(f"/api/v1/requests/{pending}/accept", json={}).status_code == 200
     priya_row = next(row for row in _read(world, "performance")["mentors"] if row["mentor"]["id"] == priya_id)

@@ -4316,6 +4316,11 @@ components:
                 PENDING_REQUEST: '#/components/schemas/PendingRequestLink'
           - type: 'null'
           title: Relationship
+        keyword_match:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Keyword Match
       type: object
       required:
       - pathways
@@ -4401,6 +4406,11 @@ components:
                 PENDING_REQUEST: '#/components/schemas/PendingRequestLink'
           - type: 'null'
           title: Relationship
+        keyword_match:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Keyword Match
         experience:
           type: string
           title: Experience
@@ -4727,6 +4737,11 @@ components:
                 PENDING_REQUEST: '#/components/schemas/PendingRequestLink'
           - type: 'null'
           title: Relationship
+        keyword_match:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Keyword Match
         score:
           type: integer
           title: Score
@@ -5132,11 +5147,17 @@ components:
         students_without_mentorship:
           type: integer
           title: Students Without Mentorship
+        student_ideal:
+          items:
+            type: string
+          type: array
+          title: Student Ideal
       type: object
       required:
       - mentors
       - students
       - students_without_mentorship
+      - student_ideal
       title: PerformanceInsight
     PersonSummary:
       properties:
@@ -5722,6 +5743,16 @@ components:
         feedback_given:
           type: integer
           title: Feedback Given
+        ideal_score:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Ideal Score
+        ideal_gaps:
+          items:
+            type: string
+          type: array
+          title: Ideal Gaps
       type: object
       required:
       - student
@@ -5732,6 +5763,8 @@ components:
       - attendance
       - rating
       - feedback_given
+      - ideal_score
+      - ideal_gaps
       title: StudentPerformanceRow
     StudentProfileIn:
       properties:

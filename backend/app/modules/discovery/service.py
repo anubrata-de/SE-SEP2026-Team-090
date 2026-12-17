@@ -15,7 +15,7 @@ from app.common.pagination import Page, paginate
 from app.errors import ApiError, not_found
 from app.modules.accounts.constants import AccountStatus, Role, VerificationStatus
 from app.modules.accounts.models import User
-from app.modules.discovery import links, semantics
+from app.modules.discovery import links, relevance, semantics
 from app.modules.discovery.constants import (
     AVAILABILITY_ORDER,
     MATCH_WEIGHTS,
@@ -232,12 +232,18 @@ def list_mentors(db: Session, viewer: User, search: MentorSearch) -> Page[Mentor
     conditions += [_has_tag(tag_id) for tag_id in (search.pathway, search.domain, search.skill) if tag_id is not None]
     if search.mode is not None:
         conditions.append(MentorProfile.modes_offered.in_([ModesOffered.BOTH, ModesOffered(search.mode.value)]))
-    conditions += [_mentions(word) for word in (search.q or "").split()]
+    searched = relevance.query_terms(search.q or "")
+    if searched:
+        # Any searched word: the cosine score below ranks those who share more, and rarer, words first.
+        conditions.append(or_(*(_mentions(word) for word in searched)))
 
     rows = _mentors(db, *conditions)
     facts = _facts(db, viewer, [user.id for user, _ in rows])
+    scores = _keyword_scores(db, search.q or "", rows, facts) if searched else {}
 
-    if search.sort == MentorSort.FREE:
+    if searched and search.sort == MentorSort.BEST:
+        rows.sort(key=lambda row: (-scores[row[0].id], AVAILABILITY_ORDER[availability(row[1], facts.places[row[0].id])], *_name_key(row[0])))
+    elif search.sort == MentorSort.FREE:
 
         def free_places(row: tuple[User, MentorProfile]) -> int:
             user, profile = row
@@ -256,8 +262,31 @@ def list_mentors(db: Session, viewer: User, search: MentorSearch) -> Page[Mentor
 
         rows.sort(key=best)
 
-    cards = [MentorCard(**_card_fields(user, profile, facts)) for user, profile in rows]
+    cards = [
+        MentorCard(**_card_fields(user, profile, facts), keyword_match=relevance.as_percent(scores[user.id]) if searched else None)
+        for user, profile in rows
+    ]
     return paginate(cards, search.page, search.page_size)
+
+
+def _keyword_scores(db: Session, query: str, rows: Sequence[tuple[User, MentorProfile]], facts: _Facts) -> dict[int, float]:
+    """Each found mentor's cosine similarity to the search (relevance.py)."""
+    ids = [user.id for user, _ in rows]
+    career: dict[int, list[str]] = {mentor_id: [] for mentor_id in ids}
+    for step in db.scalars(select(CareerStep).where(CareerStep.user_id.in_(ids))):
+        career[step.user_id].append(f"{step.title} {step.organisation}")
+    documents = {
+        user.id: relevance.document(
+            user.name,
+            profile.current_role,
+            profile.organisation,
+            profile.experience,
+            career[user.id],
+            [tag.name for tag in facts.tags[user.id]],
+        )
+        for user, profile in rows
+    }
+    return relevance.cosine_scores(query, documents)
 
 
 # ---- A mentor's page ----------------------------------------------------------------------
