@@ -948,6 +948,56 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/requests/coach:
+    post:
+      tags:
+      - requests
+      summary: Coach Request
+      description: |-
+        Tips on a draft request before it's sent: whether the question is clear and specific, whether "what
+        I've tried" says enough, and how close the question is to the mentor's experience, naming up to two open
+        mentors who are closer when it isn't. Saves nothing and never blocks sending. 404 for a mentor the student
+        can't see.
+      operationId: coach_request_api_v1_requests_coach_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/requests/{request_id}:
     get:
       tags:
@@ -3896,6 +3946,105 @@ components:
       - WORK
       - STUDY
       title: CareerKind
+    CoachFit:
+      properties:
+        level:
+          $ref: '#/components/schemas/FitLevel'
+        message:
+          type: string
+          title: Message
+        better:
+          items:
+            $ref: '#/components/schemas/CoachMentor'
+          type: array
+          title: Better
+      type: object
+      required:
+      - level
+      - message
+      - better
+      title: CoachFit
+    CoachIn:
+      properties:
+        mentor_id:
+          type: integer
+          title: Mentor Id
+        decision_tag_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Decision Tag Id
+        already_tried:
+          type: string
+          maxLength: 1000
+          title: Already Tried
+          default: ''
+        question:
+          type: string
+          maxLength: 1000
+          title: Question
+          default: ''
+      type: object
+      required:
+      - mentor_id
+      title: CoachIn
+      description: A draft request, for the coach. Nothing is saved, so the fields can be incomplete.
+    CoachMentor:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        current_role:
+          type: string
+          title: Current Role
+      type: object
+      required:
+      - id
+      - name
+      - current_role
+      title: CoachMentor
+    CoachOut:
+      properties:
+        tips:
+          items:
+            $ref: '#/components/schemas/CoachTip'
+          type: array
+          title: Tips
+        fit:
+          anyOf:
+          - $ref: '#/components/schemas/CoachFit'
+          - type: 'null'
+      type: object
+      required:
+      - tips
+      - fit
+      title: CoachOut
+    CoachTip:
+      properties:
+        code:
+          $ref: '#/components/schemas/CoachTipCode'
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - code
+      - message
+      title: CoachTip
+    CoachTipCode:
+      type: string
+      enum:
+      - NO_QUESTION
+      - TOO_MANY_QUESTIONS
+      - VAGUE
+      - TRIED_THIN
+      - REPEATS_TRIED
+      - PATHWAY_NOT_OFFERED
+      title: CoachTipCode
+      description: What the request coach suggests changing (coach.py).
     CooldownLink:
       properties:
         kind:
@@ -4084,6 +4233,13 @@ components:
       - count
       - distribution
       title: FeedbackInsight
+    FitLevel:
+      type: string
+      enum:
+      - GOOD
+      - PARTIAL
+      - WEAK
+      title: FitLevel
     FunnelInsight:
       properties:
         requests:

@@ -39,6 +39,7 @@ include = ["app*"]
 "app.db" = ["schema.sql"]
 "app.modules.discovery" = ["related_fields.json"]
 "app.modules.tags" = ["terms.json"]
+"app.modules.requests" = ["coach.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
