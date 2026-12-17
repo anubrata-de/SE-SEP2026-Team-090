@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/mocks/core';
-import { currentPath, renderApp } from '../setup/render';
+import { currentPath, heading, renderApp } from '../setup/render';
 
 async function openMenu(user: Awaited<ReturnType<typeof renderApp>>['user'], name: string) {
   await user.click(await screen.findByRole('button', { name: `Account menu for ${name}` }));
@@ -72,5 +72,20 @@ describe('demo footer', () => {
       </QueryClientProvider>,
     );
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('navigation counts', () => {
+  it('shows open safety reports in red and the verification queue in amber, on both menus', async () => {
+    const { user } = await renderApp('/admin', 'admin');
+    await heading(/Insights/);
+    const main = screen.getByRole('navigation', { name: 'Main' });
+    const count = async (name: RegExp) => (await within(main).findByRole('link', { name })).lastElementChild!;
+    expect((await count(/^Reports\s*\d+$/)).className).toContain('bg-destructive');
+    expect((await count(/^Verification\s*\d+$/)).className).toContain('bg-warning');
+
+    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    const reports = await screen.findByRole('menuitem', { name: /^Reports\s*\d+$/ });
+    expect(reports.lastElementChild!.className).toContain('bg-destructive');
   });
 });

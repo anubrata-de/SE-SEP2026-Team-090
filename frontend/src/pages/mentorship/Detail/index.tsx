@@ -38,7 +38,7 @@ function EndDialog({ mentorship }: { mentorship: Mentorship }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost">
+        <Button variant="ghost" className="text-destructive-text hover:text-destructive-text">
           <X /> End early
         </Button>
       </DialogTrigger>

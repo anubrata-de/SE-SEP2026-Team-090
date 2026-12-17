@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Me } from '@/types';
-import { navFor } from '@/components/layout/nav';
+import { BADGE_TONE, navFor } from '@/components/layout/nav';
 import { page } from '@/routes/lazyPage';
 
 const user = (role: Me['role'], verification_status: Me['verification_status'] = 'VERIFIED') =>
@@ -22,6 +22,10 @@ describe('main navigation for each role', () => {
     const items = navFor(user('ADMIN', 'PENDING'));
     expect(items).toHaveLength(7);
     expect(items.filter((i) => i.badgeKey).map((i) => i.badgeKey)).toEqual(['verification', 'openReports']);
+  });
+
+  it('makes open safety reports an alert and the queues a call for attention', () => {
+    expect(BADGE_TONE).toEqual({ openReports: 'alert', verification: 'attention', mentorInbox: 'attention' });
   });
 
   it('gives unverified people only their status and profile (D-11)', () => {

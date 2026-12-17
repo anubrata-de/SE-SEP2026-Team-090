@@ -31,7 +31,7 @@ AI design tools produce screens, not a working app with routing and mock data, s
 
 | Priority | Route | Page | Role |
 |---|---|---|---|
-| P0 | `/login` | Log in, with a demo role switcher (student, mentor, admin) | Guest |
+| P0 | `/login` | Log in with Google; in mock mode the account chooser lists the demo people | Guest |
 | P0 | `/register` | Student sign-up (IITM email) | Guest |
 | P0 | `/pending` | "Your account is waiting for admin verification" (D-11) | Student, mentor |
 | P0 | `/student` | Student dashboard: pending requests, active mentorships, upcoming sessions | Student |
@@ -98,6 +98,9 @@ Rules:
 - **A card that stands for one record** (request, mentorship, session) gets a 4px bar in its tone on its left side (`toneEdge()`).
 - **Stat cards get a tone only when the number is judged**: a limit reached, a reply due, or an admin metric against the thresholds in `src/utils/health.ts`. Plain counts stay uncoloured.
 - **Dots and edge bars use the `-mark` shades** (`success-mark`, `warning-mark`), which keep at least 3:1 contrast on the page colour (#E4E9F1). Text uses the darker `success` and `warning` tokens.
+- **Deadlines get louder as they near** (`deadlineTone()`): a reply or feedback deadline is blue while there's time, amber within 2 days and red on its last day, so the most urgent item on a page is the one that stands out.
+- **Actions that can't be undone are red text**: Cancel session, End early, Block. The confirm button inside their dialog is red too.
+- **Navigation counts say how urgent they are** (`COUNT_TONE`): open safety reports are red, queues waiting on you (requests to answer, accounts to verify) are amber, both with white text.
 
 ## Soft UI
 

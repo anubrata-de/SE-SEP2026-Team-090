@@ -132,16 +132,6 @@ export function SessionItem({ session, mentorship, viewerId }: { session: Sessio
           {session.status === 'CANCELLED' && ' · cancelled later. A one-off allowance stays used.'}
         </p>
       )}
-      {session.status === 'SCHEDULED' && session.meet_link && (
-        <a
-          href={session.meet_link}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="flex w-fit items-center gap-1.5 text-[15px] font-semibold text-primary hover:text-primary-hover"
-        >
-          <ExternalLink className="size-4" aria-hidden="true" /> Join the meeting
-        </a>
-      )}
 
       {session.status === 'PROPOSED' && !mine && (
         <div className="flex flex-col gap-2">
@@ -177,23 +167,45 @@ export function SessionItem({ session, mentorship, viewerId }: { session: Sessio
         </div>
       )}
       {session.status === 'SCHEDULED' && !past && (
-        <ConfirmButton
-          size="sm"
-          variant="outline"
-          className="w-fit"
-          title="Cancel this session?"
-          description={
-            mentorship.mode === 'ONE_OFF'
-              ? `${first} is notified. This was your one agreed session, so you can't book another in this one-off mentorship.`
-              : `${first} is notified. You can propose a new time afterwards.`
-          }
-          confirmLabel="Cancel session"
-          destructive
-          pending={cancel.isPending}
-          onConfirm={() => cancel.mutate()}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {session.meet_link && (
+            <a
+              href={session.meet_link}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="flex w-fit items-center gap-1.5 text-[15px] font-semibold text-primary hover:text-primary-hover"
+            >
+              <ExternalLink className="size-4" aria-hidden="true" /> Join the meeting
+            </a>
+          )}
+          <ConfirmButton
+            size="sm"
+            variant="ghost"
+            className="ml-auto w-fit text-destructive-text hover:text-destructive-text"
+            title="Cancel this session?"
+            description={
+              mentorship.mode === 'ONE_OFF'
+                ? `${first} is notified. This was your one agreed session, so you can't book another in this one-off mentorship.`
+                : `${first} is notified. You can propose a new time afterwards.`
+            }
+            confirmLabel="Cancel session"
+            destructive
+            pending={cancel.isPending}
+            onConfirm={() => cancel.mutate()}
+          >
+            Cancel session
+          </ConfirmButton>
+        </div>
+      )}
+      {session.status === 'SCHEDULED' && past && session.meet_link && (
+        <a
+          href={session.meet_link}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="flex w-fit items-center gap-1.5 text-[15px] font-semibold text-primary hover:text-primary-hover"
         >
-          Cancel session
-        </ConfirmButton>
+          <ExternalLink className="size-4" aria-hidden="true" /> Join the meeting
+        </a>
       )}
       {session.status === 'SCHEDULED' && past && (
         <div className="flex flex-col gap-2">

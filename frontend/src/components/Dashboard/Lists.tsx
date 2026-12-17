@@ -69,7 +69,7 @@ export function FeedbackList({ items, viewerId }: { items: UpcomingSession[]; vi
               <span className="text-sm text-muted-foreground">
                 Held {formatDay(session.scheduled_at)}
                 {closes !== null && (
-                  <span className={cn('font-semibold', TONE.warning.text)}> · closes in {closes} day{closes === 1 ? '' : 's'}</span>
+                  <span className={cn('font-semibold', TONE[closes <= 1 ? 'destructive' : 'warning'].text)}> · closes in {closes} day{closes === 1 ? '' : 's'}</span>
                 )}
               </span>
             </span>
