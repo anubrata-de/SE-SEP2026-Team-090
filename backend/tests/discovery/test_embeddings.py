@@ -25,6 +25,36 @@ def test_without_the_model_files_there_is_no_model(tmp_path: pathlib.Path) -> No
     assert embeddings.load(str(tmp_path)) is None
 
 
+def _cached_model(monkeypatch: pytest.MonkeyPatch, size: int) -> tuple[embeddings.TextModel, list[str]]:
+    """A TextModel without the model files: each text becomes a vector of its length. Records what was run."""
+    monkeypatch.setattr(embeddings, "_CACHE_SIZE", size)
+    model = object.__new__(embeddings.TextModel)
+    model._cache = embeddings.OrderedDict()
+    model._lock = embeddings.threading.Lock()
+    ran: list[str] = []
+
+    def run(texts: list[str]) -> list[np.ndarray]:
+        ran.extend(texts)
+        return [np.full(384, len(text), np.float32) for text in texts]
+
+    monkeypatch.setattr(model, "_run", run)
+    return model, ran
+
+
+def test_the_cache_never_drops_a_text_the_same_call_needs(monkeypatch: pytest.MonkeyPatch) -> None:
+    model, ran = _cached_model(monkeypatch, size=2)
+    model.embed(["a", "bb"])
+    rows = model.embed(["new draft", "a"])  # "a" is the oldest, and adding the draft makes room.
+    assert [row[0] for row in rows] == [9, 1]
+    assert ran == ["a", "bb", "new draft"]  # "a" came from the cache.
+    assert list(model._cache) == ["a", "new draft"]
+
+    rows = model.embed(["x", "yy", "zzz", "x"])  # More texts than the cache holds, one twice.
+    assert [row[0] for row in rows] == [1, 2, 3, 1]
+    assert len(model._cache) == 2
+    assert model.embed([]).shape == (0, 384)
+
+
 def test_closeness_maps_the_models_band_onto_0_to_1() -> None:
     assert embeddings.closeness(embeddings.UNRELATED - 0.1) == 0
     assert embeddings.closeness(embeddings.SAME_TOPIC + 0.1) == 1

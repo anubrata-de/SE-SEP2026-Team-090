@@ -57,15 +57,19 @@ class TextModel:
     def embed(self, texts: Sequence[str]) -> np.ndarray:
         """One row per text, in order."""
         with self._lock:
-            missing = list(dict.fromkeys(text for text in texts if text not in self._cache))
-            if missing:
-                for text, vector in zip(missing, self._run(missing), strict=True):
-                    self._cache[text] = vector
-                while len(self._cache) > _CACHE_SIZE:
-                    self._cache.popitem(last=False)
-            for text in texts:
-                self._cache.move_to_end(text)
-            return np.stack([self._cache[text] for text in texts]) if texts else np.zeros((0, 384), np.float32)
+            # This call's vectors are kept apart from the cache, so making room never drops one it still needs,
+            # even when it asks for more texts than the cache holds.
+            found: dict[str, np.ndarray] = {}
+            for text in dict.fromkeys(texts):
+                if text in self._cache:
+                    self._cache.move_to_end(text)
+                    found[text] = self._cache[text]
+            missing = [text for text in dict.fromkeys(texts) if text not in found]
+            for text, vector in zip(missing, self._run(missing), strict=True):
+                found[text] = self._cache[text] = vector
+            while len(self._cache) > _CACHE_SIZE:
+                self._cache.popitem(last=False)
+            return np.stack([found[text] for text in texts]) if texts else np.zeros((0, 384), np.float32)
 
     def _run(self, texts: list[str]) -> list[np.ndarray]:
         # One text at a time: padding a batch to one length changes the quantized model's numbers slightly, so a
