@@ -26,6 +26,13 @@ export interface NavItem {
   badgeKey?: 'mentorInbox' | 'verification' | 'openReports';
 }
 
+/** How loud each count is (COUNT_TONE): open safety reports are an alert, the queues need attention. */
+export const BADGE_TONE: Record<NonNullable<NavItem['badgeKey']>, 'alert' | 'attention'> = {
+  openReports: 'alert',
+  verification: 'attention',
+  mentorInbox: 'attention',
+};
+
 export function navFor(user: Me): NavItem[] {
   if (user.role === 'ADMIN') {
     return [

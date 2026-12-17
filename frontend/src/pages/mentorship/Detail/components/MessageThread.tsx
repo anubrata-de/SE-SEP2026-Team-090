@@ -61,7 +61,7 @@ export function MessageThread({ mentorship, viewerId }: { mentorship: Mentorship
               {items.map((m) => {
                 const mine = m.sender.id === viewerId;
                 return (
-                  <li key={m.id} className={cn('flex max-w-[85%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
+                  <li key={m.id} className={cn('group flex max-w-[85%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
                     <span className="text-[13px] text-muted-foreground">
                       <strong className="font-semibold text-foreground">{mine ? 'You' : m.sender.name}</strong> · {formatDateTime(m.created_at)}
                     </span>
@@ -198,7 +198,13 @@ function TranslateLink({ text }: { text: string }) {
   if (!enabled) return null;
   return (
     <div className="flex flex-col gap-1 text-xs">
-      <label className="flex items-center gap-1 text-muted-foreground">
+      {/* Shown on hover or focus where there's a mouse, so the thread stays calm; always shown on touch screens. */}
+      <label
+        className={cn(
+          'flex items-center gap-1 text-muted-foreground transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100',
+          language && '[@media(hover:hover)]:opacity-100',
+        )}
+      >
         <Languages className="size-3.5" aria-hidden="true" />
         <span className="sr-only">Translate into</span>
         <select
