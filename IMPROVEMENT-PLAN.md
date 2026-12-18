@@ -151,6 +151,8 @@ These are server-side only, off by default (`AI_FEATURES_ENABLED=false`), and ne
 
 ## Phase I-4: Progress Index
 
+**Status:** the admin view is built. See "What's built so far" in `PROGRESS-TRACKING.md`.
+
 This replaces `bands.py`'s fixed thresholds with classical statistics that handle small numbers and show trends. It's for mentors (their own mentees) and admins.
 
 ### Components

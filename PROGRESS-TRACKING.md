@@ -1,6 +1,6 @@
 # Student progress tracking
 
-This explains in detail the Progress Index proposed in Phase I-4 of `IMPROVEMENT-PLAN.md`: what each statistical method does, why it was chosen, and worked examples with real numbers. It is a proposal (D-20); nothing here is built yet.
+This explains in detail the Progress Index proposed in Phase I-4 of `IMPROVEMENT-PLAN.md`: what each statistical method does, why it was chosen, and worked examples with real numbers. It is a proposal (D-20). The first part is built: see [What's built so far](#whats-built-so-far).
 
 ## Why replace the bands
 
@@ -226,6 +226,37 @@ No one sees another person's messages, notes or sign-in times (D-12, D-16).
 - A paused mentorship never raises an overdue flag.
 - A student with no data shows "New" with no number.
 - A mentor can't read the index of a student who isn't their mentee (404).
+
+## What's built so far
+
+**Built: the admin view.** Admin Insights → Performance → Students shows each student's index, band, trend, flags and reasons, and the CSV export includes the index and flags.
+
+- **Where:**
+  - `backend/app/modules/insights/progress.py` holds the formulas.
+  - `insights/service.py` gathers each student's counts.
+  - `frontend/src/mocks/progress.ts` is the mock's copy.
+- **Checks:**
+  - Every hand-worked number in this file is a test.
+  - `frontend/tests/fixtures/progress-cases.json` holds cases that both the backend and the mock check.
+
+**Where the build differs from the plan above**, after trying it on the demo data:
+
+1. **The index uses the centre of the Wilson interval, not the lower bound.** With the lower bound, attendance passed 0.75 only after about 8 perfect sessions, so on the demo data nobody reached "High": a student with 3 of 3 sessions, feedback on all three, three 5-star ratings and rising activity scored 74. The centre, `(p + z²/2n) / (1 + z²/n)`, still pulls short records towards a half (2 of 2 is 0.71, 18 of 20 is 0.85), so more sessions still count for more. That student now scores 86. The lower bound still decides the attendance concern, so only attendance that is surely low gets flagged.
+2. **Too little evidence shows as "Not enough data".** A low index marks a student as needing support only once it rests on 4 or more due sessions, a usable rating, or 4 weeks of activity. Before that, the student is "Not enough data", whatever the number. Flags apply at any time.
+3. **The activity-drop flag clears once activity is back.** Normal weeks pay the CUSUM sum back only by the slack, so one bad patch kept a student flagged for months. The flag now also needs the latest week to be below their usual.
+4. **Low activity is named.** When activity is under half their usual, "Little activity in recent weeks" is the first reason, even without a flag.
+5. **Worked out on every read, with no `student_progress` table.** Weekly history comes from the session, message and feedback timestamps. A finished mentorship's weeks stop when it ended, so a student who completed one doesn't look like they stopped.
+6. **The index is as of today.** It uses all of a student's history, whatever period the page is set to.
+7. **Too few ratings aren't used.** The rating part counts only once a student has `rating_min_count` ratings (D-07), so one rating can't be worked back out of the index.
+
+**Not built yet:**
+
+- The student's own view (`GET /me/progress`) and the mentor's view on the student page. Both wait for open questions 2 and 3.
+- The settings (D-09). The values are constants in `insights/constants.py` for now.
+
+**Seen on the demo data, for the team to decide:**
+
+- **The overdue flag rarely fires.** The prior (2 sessions in 28 days) means a student with 0 or 1 sessions is never flagged, however long the gap. Long silences still lower the index through activity.
 
 ## Limits
 
