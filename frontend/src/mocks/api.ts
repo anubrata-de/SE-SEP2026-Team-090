@@ -5,6 +5,7 @@ import {
   CAREER_KINDS,
   DECLINE_REASONS,
   MODES,
+  MISSED_BY,
   MODES_OFFERED,
   REQUEST_STATUSES,
   STUDENT_LEVELS,
@@ -339,6 +340,12 @@ function ownSession(d: Db, user: UserRow, sessionId: number): { s: SessionRow; m
   return { s, m: ownMentorship(d, user, s.mentorship_id) };
 }
 
+/** Only the mentor says whether a session happened, so a student can't mark their own attendance, or rate a session
+ * that didn't take place. */
+function requireMentorOf(user: UserRow, m: MentorshipRow): void {
+  if (user.id !== m.mentor_id) forbidden('Only the mentor can mark whether a session happened.');
+}
+
 /** D-13: proposals and confirmations need an ACTIVE mentorship and two ACTIVE accounts. */
 function requireSessionsOpen(d: Db, m: MentorshipRow): void {
   if (m.status !== 'ACTIVE') {
@@ -656,8 +663,8 @@ function studentProgress(d: Db, studentIds: number[]): Map<number, Progress> {
     const sessions = d.sessions.filter((s) => ids.has(s.mentorship_id));
     const sessionIds = new Set(sessions.map((s) => s.id));
     const completed = sessions.filter((s) => s.status === 'COMPLETED');
+    const agreed = sessions.filter((s) => s.confirmed_at !== null);
     const feedbackGiven = d.feedback.filter((f) => sessionIds.has(f.session_id) && f.given_by === studentId);
-    const ratedIds = new Set(feedbackGiven.map((f) => f.session_id));
 
     // Complete India-time weeks from the one their first mentorship began in. With no open mentorship left, they
     // stop at the week the last ended in.
@@ -696,12 +703,13 @@ function studentProgress(d: Db, studentIds: number[]): Map<number, Progress> {
 
     evidence.set(studentId, {
       completed: completed.length,
-      missed: sessions.filter((s) => s.status === 'MISSED').length,
-      feedback_given: completed.filter((s) => ratedIds.has(s.id)).length,
+      missed: sessions.filter((s) => s.status === 'MISSED' && s.missed_by !== 'MENTOR').length,
       ratings: d.feedback.filter((f) => sessionIds.has(f.session_id) && f.given_by !== studentId).map((f) => f.rating),
       weeks,
       active: active.length > 0,
       overdue,
+      agreed: agreed.length,
+      proposed: agreed.filter((s) => s.proposed_by === studentId).length,
     });
   }
 
@@ -778,7 +786,8 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
   const assessed = studentProgress(d, withMentorship.map((u) => u.id));
   const students = withMentorship
     .map((u): StudentPerformanceRow => {
-      const sessions = sessionsOf(u.id, 'student_id');
+      // A session only the mentor missed isn't the student's.
+      const sessions = sessionsOf(u.id, 'student_id').filter((s) => !(s.status === 'MISSED' && s.missed_by === 'MENTOR'));
       const completed = sessions.filter((s) => s.status === 'COMPLETED');
       const missed = sessions.length - completed.length;
       const found = assessed.get(u.id)!;
@@ -793,7 +802,7 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
           attendance: threePlaces(found.attendance),
           rating: threePlaces(found.rating),
           engagement: threePlaces(found.engagement),
-          follow_through: threePlaces(found.follow_through),
+          initiative: threePlaces(found.initiative),
         },
         sessions_completed: completed.length,
         sessions_missed: missed,
@@ -1500,6 +1509,7 @@ export const mockApi: Api = {
         confirmed_at: null,
         created_at: clock.nowIso(),
         completed_at: null,
+        missed_by: null,
       };
       d.sessions.push(row);
       touch(m);
@@ -1566,6 +1576,7 @@ export const mockApi: Api = {
     handle((d) => {
       const user = requireRole(d, 'STUDENT', 'MENTOR');
       const { s, m } = ownSession(d, user, sessionId);
+      requireMentorOf(user, m);
       if (s.status !== 'SCHEDULED') conflict('INVALID_TRANSITION', `This session is ${s.status.toLowerCase()}.`);
       if (s.scheduled_at > clock.nowIso()) conflict('TOO_EARLY', 'You can mark a session complete once its time has passed.');
       s.status = 'COMPLETED';
@@ -1581,13 +1592,16 @@ export const mockApi: Api = {
       return sessionView(d, s, user.id);
     }),
 
-  markSessionMissed: (sessionId) =>
+  markSessionMissed: (sessionId, missedBy) =>
     handle((d) => {
       const user = requireRole(d, 'STUDENT', 'MENTOR');
+      if (!MISSED_BY.includes(missedBy)) invalid('Say who missed the session.', { missed_by: 'required' });
       const { s, m } = ownSession(d, user, sessionId);
+      requireMentorOf(user, m);
       if (s.status !== 'SCHEDULED') conflict('INVALID_TRANSITION', `This session is ${s.status.toLowerCase()}.`);
       if (s.scheduled_at > clock.nowIso()) conflict('TOO_EARLY', 'You can mark a session missed once its time has passed.');
       s.status = 'MISSED';
+      s.missed_by = missedBy;
       touch(m);
       audit(d, user.id, 'SESSION', s.id, 'MISSED', 'SCHEDULED', 'MISSED');
       return sessionView(d, s, user.id);

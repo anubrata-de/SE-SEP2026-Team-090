@@ -184,8 +184,8 @@ When a mentorship becomes PAUSED, SUSPENDED, COMPLETED or ENDED, existing propos
 | PROPOSED → SCHEDULED | The other participant | Mentorship and both accounts are ACTIVE; one-off allowance has not been consumed | Both participants are notified; counted as an agreed session in admin insights (D-13) |
 | PROPOSED → DECLINED | The other participant | — | The proposer is notified |
 | PROPOSED → CANCELLED | The proposer | — | — |
-| SCHEDULED → COMPLETED | Either participant | The scheduled time has passed | Opens feedback for 14 days (D-07); for a one-off mentorship, System completes the mentorship |
-| SCHEDULED → MISSED | Either participant | The scheduled time has passed | — |
+| SCHEDULED → COMPLETED | The mentor | The scheduled time has passed | Opens feedback for 14 days (D-07), so a student can only rate a session the mentor says took place; for a one-off mentorship, System completes the mentorship |
+| SCHEDULED → MISSED | The mentor | The scheduled time has passed | The mentor says who missed it: the student, the mentor or both. Only the student's misses count against them |
 | SCHEDULED → CANCELLED | Either participant | Before the scheduled time | The other participant is notified |
 
 <!-- /coderabbit-ai-generated:v1 -->

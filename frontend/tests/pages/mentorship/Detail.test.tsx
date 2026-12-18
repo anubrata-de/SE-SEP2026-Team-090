@@ -172,19 +172,40 @@ describe('sessions (D-13)', () => {
     expect(booked()).toBeUndefined();
   });
 
-  it('asks whether a past session happened', async () => {
+  it('asks the mentor whether a past session happened', async () => {
     booked().scheduled_at = new Date(Date.now() - 2 * DAY).toISOString();
-    const { user } = await open();
+    const { user } = await asMeera();
     expect(await screen.findByText('Did the session happen?')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Mark completed' }));
     expect(await screen.findByText('Marked as completed. Feedback is open.')).toBeTruthy();
   });
 
-  it('can mark a past session as missed', async () => {
+  it('leaves the student waiting for the mentor to mark it', async () => {
     booked().scheduled_at = new Date(Date.now() - 2 * DAY).toISOString();
-    const { user } = await open();
+    await open();
+    expect(await screen.findByText(/Waiting for Meera to mark whether the session happened/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mark completed' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mark missed' })).toBeNull();
+  });
+
+  it('lets the mentor mark a past session as missed, saying who missed it', async () => {
+    const session = booked();
+    session.scheduled_at = new Date(Date.now() - 2 * DAY).toISOString();
+    const { user } = await asMeera();
     await user.click(await screen.findByRole('button', { name: 'Mark missed' }));
+    const who = screen.getByRole('group', { name: 'Who missed the session?' });
+    await user.click(within(who).getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Mark missed' }));
+    await user.click(screen.getByRole('button', { name: 'Aarav missed it' }));
     expect(await screen.findByText('Marked as missed')).toBeTruthy();
+    expect(getDb().sessions.find((s) => s.id === session.id)!.missed_by).toBe('STUDENT');
+    expect(await screen.findByText('Aarav missed it.')).toBeTruthy();
+  });
+
+  it('tells the student who missed a session', async () => {
+    Object.assign(booked(), { scheduled_at: new Date(Date.now() - 2 * DAY).toISOString(), status: 'MISSED', missed_by: 'MENTOR' });
+    await open();
+    expect(await screen.findByText('Meera missed it.')).toBeTruthy();
   });
 
   it('saves shared notes on a session', async () => {

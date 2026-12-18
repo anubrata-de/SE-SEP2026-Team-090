@@ -8,6 +8,7 @@ import type {
   Mode,
   ModesOffered,
   MentorshipStatus,
+  MissedBy,
   NotificationType,
   PerformanceBand,
   ProgressFlag,
@@ -338,6 +339,8 @@ export interface Session {
   confirmed_at: IsoDate | null;
   created_at: IsoDate;
   completed_at: IsoDate | null;
+  /** Who the mentor said missed it. Null unless MISSED, and for sessions marked before this was asked. */
+  missed_by: MissedBy | null;
   feedback: {
     open: boolean;
     closes_at: IsoDate | null;
@@ -560,7 +563,8 @@ export interface StudentProgress {
   attendance: number | null;
   rating: number | null;
   engagement: number | null;
-  follow_through: number | null;
+  /** The share of agreed sessions the student proposed. */
+  initiative: number | null;
 }
 
 export interface StudentPerformanceRow {

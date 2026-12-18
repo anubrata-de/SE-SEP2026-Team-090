@@ -47,8 +47,10 @@ describe('the Progress Index formulas', () => {
     expect(gapChance(rate, 41)).toBeGreaterThanOrEqual(0.05);
   });
 
-  it('rounds the worked example’s 66.5 up', () => {
-    expect(combine({ attendance: 0.65, rating: 0.86, engagement: 0.59, follow_through: 0.5 })).toBe(67);
-    expect(combine({ attendance: null, rating: null, engagement: null, follow_through: null })).toBeNull();
+  it('combines the worked example, and rounds halves up', () => {
+    // 100 × (0.36·0.65 + 0.27·0.86 + 0.27·0.59 + 0.10·0.50) = 67.55
+    expect(combine({ attendance: 0.65, rating: 0.86, engagement: 0.59, initiative: 0.5 })).toBe(68);
+    expect(combine({ attendance: 0.505, rating: null, engagement: null, initiative: null })).toBe(51);
+    expect(combine({ attendance: null, rating: null, engagement: null, initiative: null })).toBeNull();
   });
 });

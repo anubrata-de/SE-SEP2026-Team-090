@@ -33,6 +33,10 @@ export const SESSION_STATUSES = [
 ] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
+/** Who the mentor says missed a MISSED session. Only the student's misses count against them. */
+export const MISSED_BY = ['STUDENT', 'MENTOR', 'BOTH'] as const;
+export type MissedBy = (typeof MISSED_BY)[number];
+
 export const REPORT_STATUSES = ['OPEN', 'RESOLVED'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 

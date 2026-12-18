@@ -457,6 +457,7 @@ export function sessionView(d: Db, s: SessionRow, viewerId: number): Session {
     confirmed_at: s.confirmed_at,
     created_at: s.created_at,
     completed_at: s.completed_at,
+    missed_by: s.status === 'MISSED' ? (s.missed_by ?? null) : null,
     feedback: {
       open: s.status === 'COMPLETED' && !mine && closesAt !== null && closesAt > clock.nowIso(),
       closes_at: closesAt,

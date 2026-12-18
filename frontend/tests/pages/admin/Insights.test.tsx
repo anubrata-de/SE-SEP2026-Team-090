@@ -355,7 +355,7 @@ describe("who's doing well, and who needs support", () => {
     await signIn('admin');
     const base = await real.getPerformance({ period: 'all' });
     const s = base.students[0]!;
-    const parts = { attendance: 0.5, rating: null, engagement: 0.2, follow_through: 0.4 };
+    const parts = { attendance: 0.5, rating: null, engagement: 0.2, initiative: 0.4 };
     const crafted: PerformanceInsight = {
       ...base,
       students: [

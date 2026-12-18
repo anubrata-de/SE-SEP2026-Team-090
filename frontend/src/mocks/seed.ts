@@ -4,6 +4,7 @@ import type {
   DeclineReason,
   Mode,
   ModesOffered,
+  MissedBy,
   NotificationType,
   RequestStatus,
   Role,
@@ -669,6 +670,8 @@ export function createSeed(): Db {
       meet?: string;
       notes?: string;
       duration?: number;
+      /** Who missed a MISSED session; the student unless told otherwise. */
+      missedBy?: MissedBy;
     },
   ): SessionRow => {
     const completed = spec.status === 'COMPLETED' ? plusDays(spec.scheduled, 1 / 24) : null;
@@ -685,14 +688,16 @@ export function createSeed(): Db {
       confirmed_at: spec.confirmedAt ?? null,
       created_at: spec.createdAt,
       completed_at: completed,
+      missed_by: spec.status === 'MISSED' ? (spec.missedBy ?? 'STUDENT') : null,
     };
     db.sessions.push(row);
     audit(spec.proposedBy, 'SESSION', row.id, 'PROPOSE', null, 'PROPOSED', spec.createdAt);
     const other = spec.proposedBy === ms.student_id ? ms.mentor_id : ms.student_id;
     if (spec.confirmedAt) audit(other, 'SESSION', row.id, 'CONFIRM', 'PROPOSED', 'SCHEDULED', spec.confirmedAt);
     if (spec.status === 'DECLINED') audit(other, 'SESSION', row.id, 'DECLINE', 'PROPOSED', 'DECLINED', plusDays(spec.createdAt, 1));
-    if (spec.status === 'COMPLETED' && completed) audit(spec.proposedBy, 'SESSION', row.id, 'COMPLETE', 'SCHEDULED', 'COMPLETED', completed);
-    if (spec.status === 'MISSED') audit(spec.proposedBy, 'SESSION', row.id, 'MISSED', 'SCHEDULED', 'MISSED', plusDays(spec.scheduled, 1));
+    // Only the mentor marks whether a session happened.
+    if (spec.status === 'COMPLETED' && completed) audit(ms.mentor_id, 'SESSION', row.id, 'COMPLETE', 'SCHEDULED', 'COMPLETED', completed);
+    if (spec.status === 'MISSED') audit(ms.mentor_id, 'SESSION', row.id, 'MISSED', 'SCHEDULED', 'MISSED', plusDays(spec.scheduled, 1));
     return row;
   };
 

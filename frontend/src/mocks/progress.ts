@@ -29,7 +29,9 @@ const OVERDUE_CHANCE = 0.05;
 export const MIN_DUE_SESSIONS = HEALTH.progress.minDue;
 const ATTENDANCE_CONCERN_BELOW = 0.5;
 const RATING_CONCERN_BELOW = 3.5;
-export const PROGRESS_WEIGHTS = { attendance: 0.35, rating: 0.25, engagement: 0.25, follow_through: 0.15 } as const;
+// Feedback isn't a part: a student can only rate a session the mentor marked as held. Initiative, the share of agreed
+// sessions the student proposed, has a small weight, as proposing less isn't a problem in itself.
+export const PROGRESS_WEIGHTS = { attendance: 0.36, rating: 0.27, engagement: 0.27, initiative: 0.1 } as const;
 export const PROGRESS_HIGH = HEALTH.progress.high;
 export const PROGRESS_STEADY = HEALTH.progress.steady;
 
@@ -115,9 +117,10 @@ export interface Overdue {
 }
 
 export interface Evidence {
+  /** Agreed sessions the mentor marked as held... */
   completed: number;
+  /** ...and as missed by the student, or by both. A session only the mentor missed isn't counted. */
   missed: number;
-  feedback_given: number;
   ratings: number[];
   /** Activity in each complete week since their first mentorship began, oldest first. */
   weeks: number[];
@@ -125,6 +128,10 @@ export interface Evidence {
   active: boolean;
   /** Null when not in an ACTIVE mentorship, or a session is already booked. */
   overdue?: Overdue | null;
+  /** Sessions both sides agreed to (D-13), whatever happened to them... */
+  agreed: number;
+  /** ...and how many of those the student proposed. */
+  proposed: number;
 }
 
 export interface Platform {
@@ -142,7 +149,7 @@ export interface Progress {
   attendance: number | null;
   rating: number | null;
   engagement: number | null;
-  follow_through: number | null;
+  initiative: number | null;
 }
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
@@ -158,7 +165,7 @@ const TREND_REASON: Record<Trend, string> = {
 export function assess(evidence: Evidence, platform: Platform): Progress {
   const due = evidence.completed + evidence.missed;
   const attendance = wilsonCentre(evidence.completed, due);
-  const followThrough = wilsonCentre(evidence.feedback_given, evidence.completed);
+  const initiative = wilsonCentre(evidence.proposed, evidence.agreed);
   // The concern uses the lower bound: only attendance that's surely low is flagged.
   const attendanceFloor = wilsonLowerBound(evidence.completed, due);
 
@@ -217,10 +224,10 @@ export function assess(evidence: Evidence, platform: Platform): Progress {
 
   const rest = [attended, ratingReason];
   if (engagement !== null && engagement < ENGAGEMENT_LOW) rest.unshift('Little activity in recent weeks');
-  if (evidence.completed) rest.push(`Gave feedback on ${evidence.feedback_given} of ${count(evidence.completed, 'session')}`);
+  if (evidence.agreed) rest.push(`Proposed ${evidence.proposed} of ${count(evidence.agreed, 'agreed session')}`);
   if (direction) rest.push(TREND_REASON[direction]);
 
-  const index = combine({ attendance, rating, engagement, follow_through: followThrough });
+  const index = combine({ attendance, rating, engagement, initiative });
   const judged = due >= MIN_DUE_SESSIONS || rating !== null || engagement !== null;
   return {
     index,
@@ -231,6 +238,6 @@ export function assess(evidence: Evidence, platform: Platform): Progress {
     attendance,
     rating,
     engagement,
-    follow_through: followThrough,
+    initiative,
   };
 }

@@ -26,6 +26,7 @@ import type {
   Mentorship,
   MentorshipStatus,
   Message,
+  MissedBy,
   ModesOffered,
   Notification,
   Paginated,
@@ -158,7 +159,7 @@ export interface Api {
   declineSession(sessionId: number): Promise<Session>;
   cancelSession(sessionId: number): Promise<Session>;
   completeSession(sessionId: number): Promise<Session>;
-  markSessionMissed(sessionId: number): Promise<Session>;
+  markSessionMissed(sessionId: number, missedBy: MissedBy): Promise<Session>;
   updateSession(sessionId: number, input: UpdateSessionInput): Promise<Session>;
   giveFeedback(sessionId: number, input: { rating: number; comment: string }): Promise<Session>;
   getFeedbackSummary(): Promise<RatingSummary>;

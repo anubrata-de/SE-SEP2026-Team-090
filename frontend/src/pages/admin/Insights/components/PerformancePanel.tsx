@@ -204,8 +204,8 @@ const MENTOR_LEGEND =
   `Not enough data: fewer than ${RULES.ratingMinCount} ratings and fewer than ${HEALTH.minEvidence} requests answered or expired.`;
 
 const STUDENT_LEGEND =
-  "Progress Index, out of 100, from all of a student's history whatever the period: attendance 35%, mentor rating 25%, activity against their usual 25% and feedback given 15%. " +
-  'Few sessions count for less, so 2 of 2 scores below 18 of 20. ' +
+  "Progress Index, out of 100, from all of a student's history whatever the period: attendance 36%, mentor rating 27%, activity against their usual 27% and sessions they proposed 10%. " +
+  'Few sessions count for less, so 2 of 2 scores below 18 of 20. Only sessions the mentor says the student missed count against them. ' +
   `High: ${HEALTH.progress.high}+. Steady: ${HEALTH.progress.steady} to ${HEALTH.progress.high - 1}. ` +
   `Needs support: under ${HEALTH.progress.steady}, or any flag (an overdue session, activity dropping for weeks, low attendance or a low mentor rating). ` +
   `Not enough data: fewer than ${HEALTH.progress.minDue} sessions due, ${RULES.ratingMinCount} mentor ratings or ${HEALTH.progress.minWeeks} weeks of activity. ` +
