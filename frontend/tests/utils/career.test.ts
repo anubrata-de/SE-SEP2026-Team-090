@@ -27,7 +27,7 @@ describe('career paths read newest first', () => {
 
 describe('cn() merges Tailwind classes', () => {
   it('drops falsy values and lets the later utility win', () => {
-    expect(cn('px-4 py-2', false && 'hidden', undefined, 'px-6')).toBe('py-2 px-6');
+    expect(cn('px-4 py-2', false, undefined, 'px-6')).toBe('py-2 px-6');
   });
 
   it('treats the soft-UI shadows as shadows, so a later shadow replaces them', () => {

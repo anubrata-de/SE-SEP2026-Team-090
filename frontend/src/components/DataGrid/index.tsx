@@ -132,6 +132,8 @@ export function DataGrid<T>({
   const [shown, setShown] = useState(rows.length);
   const [filtering, setFiltering] = useState(false);
   const [gridColumns, setGridColumns] = useState<Column[]>([]);
+  // The chooser renders with the grid's API, so it's kept in state too; callbacks read the ref.
+  const [gridApi, setGridApi] = useState<GridApi<T> | null>(null);
 
   const defaultColDef = useMemo<ColDef<T>>(
     () => ({
@@ -166,6 +168,7 @@ export function DataGrid<T>({
 
   const onGridReady = (event: GridReadyEvent<T>) => {
     api.current = event.api;
+    setGridApi(event.api);
     const saved = readGridLayout(storageKey);
     if (saved) event.api.applyColumnState({ state: saved, applyOrder: true });
     refresh();
@@ -207,7 +210,7 @@ export function DataGrid<T>({
           <ColumnChooser
             label={label}
             columns={gridColumns}
-            api={api.current}
+            api={gridApi}
             onReset={() => {
               // The reset moves and shows columns, and the grid reports that a moment later, which would save them again.
               resetting.current = true;
