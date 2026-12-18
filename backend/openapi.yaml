@@ -3726,8 +3726,10 @@ paths:
       - admin
       summary: Get Performance
       description: |-
-        Mentors banded on ratings and replies, and students with a mentorship banded on attendance and ratings: `HIGH`,
+        Mentors banded on ratings and replies, and students with a mentorship banded by their Progress Index: `HIGH`,
         `LOW` (needs support), `STEADY` or `NEW` (not enough data), in that order, with the counts and reasons behind each.
+        A student's `progress` is as of now, from all their history, whatever the period: a 0–100 index, a trend and
+        needs-help flags (PROGRESS-TRACKING.md). Any flag makes the student `LOW`.
       operationId: get_performance_api_v1_admin_insights_performance_get
       parameters:
       - name: period
@@ -5595,6 +5597,15 @@ components:
       required:
       - body
       title: PostMessageIn
+    ProgressFlag:
+      type: string
+      enum:
+      - OVERDUE_SESSION
+      - ACTIVITY_DROPPING
+      - ATTENDANCE_CONCERN
+      - RATING_CONCERN
+      title: ProgressFlag
+      description: Needs-help signals. Any one of them makes the student LOW, whatever the index.
     ProposeSessionIn:
       properties:
         scheduled_at:
@@ -6129,6 +6140,8 @@ components:
             type: string
           type: array
           title: Reasons
+        progress:
+          $ref: '#/components/schemas/StudentProgress'
         sessions_completed:
           type: integer
           title: Sessions Completed
@@ -6150,6 +6163,7 @@ components:
       - student
       - band
       - reasons
+      - progress
       - sessions_completed
       - sessions_missed
       - attendance
@@ -6260,6 +6274,54 @@ components:
       - summary
       - career
       title: StudentProfileOut
+    StudentProgress:
+      properties:
+        index:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Index
+        trend:
+          anyOf:
+          - $ref: '#/components/schemas/Trend'
+          - type: 'null'
+        flags:
+          items:
+            $ref: '#/components/schemas/ProgressFlag'
+          type: array
+          title: Flags
+        attendance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Attendance
+        rating:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Rating
+        engagement:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Engagement
+        follow_through:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Follow Through
+      type: object
+      required:
+      - index
+      - trend
+      - flags
+      - attendance
+      - rating
+      - engagement
+      - follow_through
+      title: StudentProgress
+      description: 'The Progress Index (PROGRESS-TRACKING.md), as of now: it uses all of a student''s history, whatever the
+        period.'
     StudentSignupIn:
       properties:
         google_signup_token:
@@ -6449,6 +6511,13 @@ components:
       - suggestions
       title: TermMatchesOut
       description: Existing tags for what a student is typing, and whether the text itself can be added.
+    Trend:
+      type: string
+      enum:
+      - UP
+      - FLAT
+      - DOWN
+      title: Trend
     UnmetDemandRow:
       properties:
         tag:

@@ -6,7 +6,7 @@ from app.common.schemas import Model
 from app.modules.accounts.schemas import PersonSummary
 from app.modules.discovery.constants import Availability
 from app.modules.discovery.schemas import RatingSummary
-from app.modules.insights.constants import PerformanceBand
+from app.modules.insights.constants import PerformanceBand, ProgressFlag, Trend
 from app.modules.requests.constants import RequestStatus
 from app.modules.tags.schemas import TagOut
 
@@ -82,10 +82,31 @@ class MentorPerformanceRow(Model):
     sessions_missed: int
 
 
+class StudentProgress(Model):
+    """The Progress Index (PROGRESS-TRACKING.md), as of now: it uses all of a student's history, whatever the period."""
+
+    # 0 to 100; null with no data yet (NEW).
+    index: int | None
+    # The weekly activity EWMA against 4 weeks ago; null until there are 5 complete weeks.
+    trend: Trend | None
+    # Needs-help signals. Any one makes the band LOW, whatever the index.
+    flags: list[ProgressFlag]
+    # The parts of the index, each from 0 to 1, null without data: attendance as the centre of its Wilson interval,
+    # mentors' Bayesian-averaged rating (only from min_count ratings, D-07), activity against their usual, and the
+    # Wilson centre of the completed sessions they gave feedback on.
+    attendance: float | None
+    rating: float | None
+    engagement: float | None
+    follow_through: float | None
+
+
 class StudentPerformanceRow(Model):
     student: PersonSummary
+    # From the Progress Index: 75+ HIGH, 50 to 74 STEADY, under 50 or any flag LOW, no data NEW.
     band: PerformanceBand
+    # The facts behind the index in plain words, the ones behind a flag first.
     reasons: list[str]
+    progress: StudentProgress
     sessions_completed: int
     sessions_missed: int
     # completed / (completed + missed); null before any agreed session was due.

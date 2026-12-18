@@ -211,7 +211,7 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | GET | `/api/v1/admin/insights/response-times` | Admin | Median days to accept or decline, the replies grouped by how long they took, and the requests that expired with no reply |
 | GET | `/api/v1/admin/insights/unmet-demand` | Admin | The pathways and domains that verified students chose but no mentor with a free place covers. Always the current state |
 | GET | `/api/v1/admin/insights/feedback` | Admin | The number of ratings given, their average, and the count of each from 5 to 1. Never the comments |
-| GET | `/api/v1/admin/insights/performance` | Admin | Mentors, and students with a mentorship, banded `HIGH`, `LOW`, `STEADY` or `NEW`, with the counts and reasons. See "Insights" below |
+| GET | `/api/v1/admin/insights/performance` | Admin | Mentors, and students with a mentorship, banded `HIGH`, `LOW`, `STEADY` or `NEW`, with the counts and reasons. Students also get their Progress Index, trend and flags. See "Insights" below |
 | GET | `/api/v1/admin/insights/export` | Admin | Every insight as one CSV (`section,metric,value`) |
 | GET | `/api/v1/admin/audit-log` | Admin | One row per change, newest first, 25 per page. Filters: `entity_type`, `entity_id`. `actor` is null for the system. Read-only (R11) |
 
@@ -227,7 +227,11 @@ Every status change above writes an audit row (R11), and so do hiding a mentor, 
 **Insights (US-09, US-11).** Worked out from the current rows on every read: counts and ratings only, never what anyone wrote (D-12).
 
 - **Period:** `?period=30d`, `term` (the last 120 days) or `all` (the default). Requests count by when they were sent, sessions by when they were due and ratings by when they were given.
-- **Bands:** mentors are judged on students' ratings and on answering requests before they expire, students on attendance and mentors' ratings. The thresholds are in `app/modules/insights/constants.py`. They match `frontend/src/utils/health.ts`, which the page's legend uses, and a test fails if the two drift apart.
+- **Mentors' bands:** judged on students' ratings and on answering requests before they expire. The thresholds are in `app/modules/insights/constants.py`. They match `frontend/src/utils/health.ts`, which the page's legend uses, and a test fails if the two drift apart.
+- **Students' Progress Index** (`app/modules/insights/progress.py`, explained in `PROGRESS-TRACKING.md`): a 0–100 index from attendance (the centre of its Wilson interval), mentors' rating (Bayesian average, only from `rating_min_count` ratings), weekly activity against their usual (EWMA) and feedback given (Wilson centre). It's as of now, from all their history, whatever the period. Weekly activity counts sessions, messages (counted, never read) and feedback; sign-ins aren't used (D-16).
+  - **Flags:** an overdue session (a gap with under a 5% chance at their own rhythm), a sustained drop (CUSUM against their first 8 weeks), attendance whose Wilson lower bound is under 0.5 from 4 due sessions, or a rating under 3.5. Only an ACTIVE mentorship raises the first two, and a booked session clears an overdue one.
+  - **Band:** any flag is `LOW`. Otherwise 75+ is `HIGH`, 50–74 `STEADY` and under 50 `LOW`, once there are 4 due sessions, a usable rating or 4 weeks of activity; before that it's `NEW`.
+  - **Matching the mock:** `frontend/tests/fixtures/progress-cases.json` holds cases both `tests/insights/test_progress.py` and the mock's tests check.
 - **CSV:** people choose their own names, so one that a spreadsheet would run as a formula is exported with a leading `'`.
 
 **Suspending and deactivating (R10).** Both log the user out at once and cancel their pending requests, sent and received. The other people are told.
@@ -265,7 +269,7 @@ app/
     mentorships/     the mentorship lifecycle and message thread, and jobs.py: the inactivity nudge
     sessions/        sessions both participants agree to, and feedback after them
     safety/          reports, which admins resolve, and blocks between two people
-    insights/        the admin's counts and ratings, performance bands and CSV export
+    insights/        the admin's counts and ratings, performance bands, the Progress Index and CSV export
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)
