@@ -28,7 +28,7 @@ from app.modules.insights.progress import (
 
 CASES = pathlib.Path(__file__).resolve().parents[3] / "frontend" / "tests" / "fixtures" / "progress-cases.json"
 PLATFORM = Platform(rating_mean=4.2, activity_median=0.0, rating_min_count=3)
-NOTHING = Evidence(completed=0, missed=0, feedback_given=0, ratings=[], weeks=[], active=True)
+NOTHING = Evidence(completed=0, missed=0, ratings=[], weeks=[], active=True)
 # The doc's CUSUM example: an 8-week baseline of 5, 4, 6, 5, 5, 4, 6, 5, then a slide.
 BASELINE = [5, 4, 6, 5, 5, 4, 6, 5]
 SLIDE = [2, 5, 3, 2, 2, 1]
@@ -101,10 +101,12 @@ def test_an_overdue_session_depends_on_the_students_own_rhythm(sessions: int, da
 
 
 def test_the_index_combines_the_parts_and_skips_missing_ones() -> None:
-    # The worked example: 100 × (0.35·0.65 + 0.25·0.86 + 0.25·0.59 + 0.15·0.50) = 66.5, rounded up.
-    assert combine({"attendance": 0.65, "rating": 0.86, "engagement": 0.59, "follow_through": 0.50}) == 67
-    assert combine({"attendance": 0.65, "rating": None, "engagement": None, "follow_through": None}) == 65
-    assert combine({"attendance": None, "rating": None, "engagement": None, "follow_through": None}) is None
+    # The worked example: 100 × (0.36·0.65 + 0.27·0.86 + 0.27·0.59 + 0.10·0.50) = 67.55, rounded.
+    assert combine({"attendance": 0.65, "rating": 0.86, "engagement": 0.59, "initiative": 0.50}) == 68
+    assert combine({"attendance": 0.65, "rating": None, "engagement": None, "initiative": None}) == 65
+    assert combine({"attendance": None, "rating": None, "engagement": None, "initiative": None}) is None
+    # Halves round up: 50.5 becomes 51.
+    assert combine({"attendance": 0.505, "initiative": None}) == 51
 
 
 # ---- One student -----------------------------------------------------------------------------
@@ -117,22 +119,22 @@ def test_no_data_is_new_with_no_number() -> None:
 
 
 def test_two_of_two_ranks_below_eighteen_of_twenty() -> None:
-    two = assess(replace(NOTHING, completed=2, feedback_given=2), PLATFORM)
-    eighteen = assess(replace(NOTHING, completed=18, missed=2, feedback_given=18), PLATFORM)
+    two = assess(replace(NOTHING, completed=2), PLATFORM)
+    eighteen = assess(replace(NOTHING, completed=18, missed=2), PLATFORM)
     assert two.index is not None and eighteen.index is not None and two.index < eighteen.index
 
 
 def test_a_perfect_start_isnt_judged_on_too_little() -> None:
-    two = assess(replace(NOTHING, completed=2, feedback_given=2), PLATFORM)
-    assert (two.index, two.band) == (71, PerformanceBand.NEW)  # A good start, but two sessions are too few to judge.
-    four = assess(replace(NOTHING, completed=4, feedback_given=4), PLATFORM)
-    assert (four.index, four.band) == (80, PerformanceBand.HIGH)
-    rated = assess(replace(NOTHING, completed=2, feedback_given=2, ratings=[5, 5, 5]), PLATFORM)
+    two = assess(replace(NOTHING, completed=2, agreed=2, proposed=1), PLATFORM)
+    assert (two.index, two.band) == (67, PerformanceBand.NEW)  # A good start, but two sessions are too few to judge.
+    four = assess(replace(NOTHING, completed=4, agreed=4, proposed=2), PLATFORM)
+    assert (four.index, four.band) == (73, PerformanceBand.STEADY)
+    rated = assess(replace(NOTHING, completed=2, agreed=2, proposed=1, ratings=[5, 5, 5]), PLATFORM)
     assert rated.band == PerformanceBand.HIGH  # A usable rating is enough evidence too.
 
 
 def test_one_missed_session_moves_the_index_a_little() -> None:
-    steady = replace(NOTHING, completed=9, feedback_given=9, ratings=[5, 4, 5, 4], weeks=[6] * 6)
+    steady = replace(NOTHING, completed=9, agreed=9, proposed=4, ratings=[5, 4, 5, 4], weeks=[6] * 6)
     before = assess(steady, PLATFORM)
     after = assess(replace(steady, missed=1), PLATFORM)
     assert before.index is not None and after.index is not None
@@ -141,18 +143,18 @@ def test_one_missed_session_moves_the_index_a_little() -> None:
 
 def test_a_full_student_gets_every_part_and_reason() -> None:
     found = assess(
-        Evidence(completed=9, missed=1, feedback_given=7, ratings=[5, 5, 4, 4, 5], weeks=BASELINE + [5], active=True),
+        Evidence(completed=9, missed=1, ratings=[5, 5, 4, 4, 5], weeks=BASELINE + [5], active=True, agreed=10, proposed=4),
         replace(PLATFORM, activity_median=4.0),
     )
     assert found.attendance == pytest.approx(wilson_centre(9, 10))
     assert found.rating == pytest.approx((bayesian_average([5, 5, 4, 4, 5], 4.2) - 1) / 4)
     assert found.engagement == pytest.approx(1.0)  # Its EWMA, 5.05, is above both baselines.
-    assert found.follow_through == pytest.approx(wilson_centre(7, 9))
-    assert (found.index, found.band, found.trend, found.flags) == (86, PerformanceBand.HIGH, Trend.FLAT, [])
+    assert found.initiative == pytest.approx(wilson_centre(4, 10))
+    assert (found.index, found.band, found.trend, found.flags) == (84, PerformanceBand.HIGH, Trend.FLAT, [])
     assert found.reasons == [
         "Attended 9 of 10 agreed sessions",
         "Mentors rate them 4.6 on average (5 ratings)",
-        "Gave feedback on 7 of 9 sessions",
+        "Proposed 4 of 10 agreed sessions",
         "About as active as a month ago",
     ]
 
@@ -162,7 +164,7 @@ def test_engagement_waits_for_four_weeks_and_measures_against_the_platform_too()
     light = replace(NOTHING, weeks=[2, 2, 2, 2])
     assert assess(light, PLATFORM).engagement == 1.0  # As active as they usually are...
     assert assess(light, replace(PLATFORM, activity_median=4.0)).engagement == pytest.approx(0.5)  # ...but light.
-    quiet = assess(replace(NOTHING, completed=2, feedback_given=2, weeks=[1, 1, 1, 1]), replace(PLATFORM, activity_median=4.0))
+    quiet = assess(replace(NOTHING, completed=2, weeks=[1, 1, 1, 1]), replace(PLATFORM, activity_median=4.0))
     assert quiet.reasons[0] == "Little activity in recent weeks"  # Under half the usual is named first.
 
 
@@ -187,15 +189,31 @@ def test_only_an_active_mentorship_raises_a_drop_or_an_overdue_session() -> None
 
 
 def test_low_attendance_and_a_low_rating_flag_with_their_reason_first() -> None:
-    found = assess(replace(NOTHING, completed=1, missed=3, ratings=[2, 2, 3]), PLATFORM)
+    found = assess(replace(NOTHING, completed=1, missed=3, ratings=[2, 2, 3], agreed=4), PLATFORM)
     assert found.flags == [ProgressFlag.ATTENDANCE_CONCERN, ProgressFlag.RATING_CONCERN]
     assert found.reasons == [
         "Attended 1 of 4 agreed sessions",
         "Mentors rate them 2.3 on average (3 ratings)",
-        "Gave feedback on 0 of 1 session",
+        "Proposed 0 of 4 agreed sessions",
     ]
     # Three due sessions aren't enough for an attendance concern.
     assert assess(replace(NOTHING, completed=0, missed=3), PLATFORM).flags == []
+
+
+def test_proposing_sessions_lifts_the_index_but_never_proposing_isnt_a_concern() -> None:
+    held = replace(NOTHING, completed=6, agreed=6)
+    never, half, all_of_them = (assess(replace(held, proposed=n), PLATFORM) for n in (0, 3, 6))
+    assert (never.index, half.index, all_of_them.index) == (69, 77, 84)
+    assert never.flags == [] and "Proposed 0 of 6 agreed sessions" in never.reasons
+    assert half.initiative == pytest.approx(0.5)
+
+
+def test_a_session_only_the_mentor_missed_isnt_held_against_the_student() -> None:
+    # Four agreed: one held, three the mentor missed. service.py leaves those out of `missed`.
+    found = assess(replace(NOTHING, completed=1, agreed=4, proposed=2), PLATFORM)
+    assert found.attendance == pytest.approx(wilson_centre(1, 1))
+    assert found.flags == [] and found.band == PerformanceBand.NEW
+    assert found.reasons[0] == "Attended 1 of 1 agreed session"
 
 
 def test_too_few_ratings_are_neither_used_nor_shown() -> None:

@@ -64,8 +64,8 @@ from app.modules.profiles.models import ProfileTag
 from app.modules.requests.constants import REPLIED_STATUSES, RequestStatus
 from app.modules.requests.models import MentoringRequest
 from app.modules.rules.service import Rules, get_rules
-from app.modules.sessions.constants import RATING_MAX, RATING_MIN, SessionStatus
-from app.modules.sessions.models import Feedback, MentoringSession
+from app.modules.sessions.constants import RATING_MAX, RATING_MIN, MissedBy, SessionStatus
+from app.modules.sessions.models import Feedback, MentoringSession, SessionMiss
 from app.modules.tags.models import Tag
 from app.modules.tags.schemas import TagOut
 
@@ -231,20 +231,23 @@ def _received_by_mentor(db: Session, period: InsightsPeriod) -> defaultdict[int,
 
 
 def _due_sessions(db: Session, period: InsightsPeriod) -> defaultdict[int, Counter[SessionStatus]]:
-    """Each participant's COMPLETED and MISSED sessions that were due in the period."""
+    """Each participant's COMPLETED and MISSED sessions that were due in the period. A mentor's count has every missed
+    session; a student's only those the mentor marked as missed by the student, by both, or before that was asked."""
     found: defaultdict[int, Counter[SessionStatus]] = defaultdict(Counter)
     query = (
-        select(Mentorship.mentor_id, Mentorship.student_id, MentoringSession.status, func.count())
+        select(Mentorship.mentor_id, Mentorship.student_id, MentoringSession.status, SessionMiss.missed_by, func.count())
         .join(Mentorship, Mentorship.id == MentoringSession.mentorship_id)
+        .outerjoin(SessionMiss, SessionMiss.session_id == MentoringSession.id)
         .where(
             MentoringSession.status.in_([SessionStatus.COMPLETED, SessionStatus.MISSED]),
             *_within(period, MentoringSession.scheduled_at),
         )
-        .group_by(Mentorship.mentor_id, Mentorship.student_id, MentoringSession.status)
+        .group_by(Mentorship.mentor_id, Mentorship.student_id, MentoringSession.status, SessionMiss.missed_by)
     )
-    for mentor_id, student_id, status, count in db.execute(query):
+    for mentor_id, student_id, status, missed_by, count in db.execute(query):
         found[mentor_id][status] += count
-        found[student_id][status] += count
+        if missed_by != MissedBy.MENTOR:
+            found[student_id][status] += count
     return found
 
 
@@ -346,7 +349,7 @@ def performance(db: Session, period: InsightsPeriod) -> PerformanceInsight:
                     attendance=_three_places(found.attendance),
                     rating=_three_places(found.rating),
                     engagement=_three_places(found.engagement),
-                    follow_through=_three_places(found.follow_through),
+                    initiative=_three_places(found.initiative),
                 ),
                 sessions_completed=completed,
                 sessions_missed=missed,
@@ -398,9 +401,17 @@ def _progress(db: Session, student_ids: list[int], rules: Rules) -> dict[int, pr
         student_of[row.id] = row.student_id
     sessions_of: defaultdict[int, list[Any]] = defaultdict(list)
     for row in db.execute(
-        select(MentoringSession.id, MentoringSession.mentorship_id, MentoringSession.status, MentoringSession.scheduled_at).where(
-            MentoringSession.mentorship_id.in_(student_of)
+        select(
+            MentoringSession.id,
+            MentoringSession.mentorship_id,
+            MentoringSession.status,
+            MentoringSession.scheduled_at,
+            MentoringSession.confirmed_at,
+            MentoringSession.proposed_by_id,
+            SessionMiss.missed_by,
         )
+        .outerjoin(SessionMiss, SessionMiss.session_id == MentoringSession.id)
+        .where(MentoringSession.mentorship_id.in_(student_of))
     ):
         sessions_of[student_of[row.mentorship_id]].append(row)
     session_student = {row.id: student for student, rows in sessions_of.items() for row in rows}
@@ -434,15 +445,17 @@ def _progress(db: Session, student_ids: list[int], rules: Rules) -> dict[int, pr
         mentorships = mentorships_of[student]
         sessions = sessions_of[student]
         completed = [row for row in sessions if row.status == SessionStatus.COMPLETED]
-        rated_sessions = {row.session_id for row in feedback_by[student]}
+        agreed = [row for row in sessions if row.confirmed_at is not None]
         evidence[student] = progress.Evidence(
             completed=len(completed),
-            missed=sum(row.status == SessionStatus.MISSED for row in sessions),
-            feedback_given=sum(row.id in rated_sessions for row in completed),
+            # Only the student's own misses count against them. One marked before `missed_by` was asked counts.
+            missed=sum(row.status == SessionStatus.MISSED and row.missed_by != MissedBy.MENTOR for row in sessions),
             ratings=ratings_of[student],
             weeks=_weekly_activity(now, mentorships, completed, messages_by[student], feedback_by[student]),
             active=any(row.status == MentorshipStatus.ACTIVE for row in mentorships),
             overdue=_overdue(now, mentorships, sessions),
+            agreed=len(agreed),
+            proposed=sum(row.proposed_by_id == student for row in agreed),
         )
     baselines = sorted(
         progress.baseline(found.weeks)[0] for found in evidence.values() if len(found.weeks) >= ENGAGEMENT_MIN_WEEKS

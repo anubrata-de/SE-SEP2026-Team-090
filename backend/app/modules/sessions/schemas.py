@@ -18,6 +18,7 @@ from app.modules.sessions.constants import (
     RATING_MAX,
     RATING_MIN,
     SHARED_NOTES_MAX,
+    MissedBy,
     SessionStatus,
 )
 
@@ -74,6 +75,10 @@ class UpdateSessionIn(Model):
         return None if notes is None else notes[:SHARED_NOTES_MAX]
 
 
+class MarkMissedIn(Model):
+    missed_by: MissedBy
+
+
 class GiveFeedbackIn(Model):
     rating: int = Field(ge=RATING_MIN, le=RATING_MAX)
     comment: str | None = None
@@ -113,4 +118,6 @@ class SessionOut(Model):
     confirmed_at: datetime | None
     created_at: datetime
     completed_at: datetime | None
+    # Who missed a MISSED session, as the mentor marked it. Null otherwise, and for one marked before this was asked.
+    missed_by: MissedBy | None
     feedback: SessionFeedback

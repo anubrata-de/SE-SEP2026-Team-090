@@ -2,8 +2,9 @@
 
 Pure functions, so every formula can be checked by hand. service.py gathers each student's Evidence.
 
-- Attendance and follow-through: the centre of the Wilson interval, so 2 of 2 counts for less than 18 of 20. The lower
-  bound decides an attendance concern.
+- Attendance: the centre of the Wilson interval, so 2 of 2 counts for less than 18 of 20. Only sessions the mentor
+  marked as missed by the student count against them. The lower bound decides an attendance concern.
+- Initiative: the Wilson centre of the agreed sessions the student proposed.
 - Mentors' rating: a Bayesian average, pulled towards the platform mean until there are enough ratings.
 - Engagement: an EWMA of weekly activity against the student's own baseline, with a trend arrow.
 - Needs-help flags: an overdue session (Poisson), a sustained drop (CUSUM), low attendance or a low rating.
@@ -164,13 +165,14 @@ class Overdue:
 
 @dataclass(frozen=True)
 class Evidence:
-    completed: int  # Agreed sessions that took place...
-    missed: int  # ...and that were missed
-    feedback_given: int  # Completed sessions the student rated
+    completed: int  # Agreed sessions the mentor marked as held...
+    missed: int  # ...and as missed by the student (or by both). A session only the mentor missed isn't counted.
     ratings: Sequence[int]  # Mentors' ratings of the student
     weeks: Sequence[float]  # Activity in each complete week since their first mentorship began, oldest first
     active: bool  # In an ACTIVE mentorship, so a drop or a gap can be flagged
     overdue: Overdue | None = None  # None when not in an ACTIVE mentorship, or a session is already booked
+    agreed: int = 0  # Sessions both sides agreed to (D-13), whatever happened to them...
+    proposed: int = 0  # ...and how many of those the student proposed
 
 
 @dataclass(frozen=True)
@@ -190,7 +192,7 @@ class Progress:
     attendance: float | None = None
     rating: float | None = None
     engagement: float | None = None
-    follow_through: float | None = None
+    initiative: float | None = None
 
 
 def _count(number: int, noun: str) -> str:
@@ -208,7 +210,7 @@ def assess(evidence: Evidence, platform: Platform) -> Progress:
     """The index, trend, flags and plain-language reasons for one student. The reason behind a flag comes first."""
     due = evidence.completed + evidence.missed
     attendance = wilson_centre(evidence.completed, due)
-    follow_through = wilson_centre(evidence.feedback_given, evidence.completed)
+    initiative = wilson_centre(evidence.proposed, evidence.agreed)
     # The concern uses the lower bound: only attendance that's surely low is flagged.
     attendance_floor = wilson_lower_bound(evidence.completed, due)
 
@@ -261,13 +263,13 @@ def assess(evidence: Evidence, platform: Platform) -> Progress:
     rest = [attended, rating_reason]
     if engagement is not None and engagement < ENGAGEMENT_LOW:
         rest.insert(0, "Little activity in recent weeks")
-    if evidence.completed:
-        rest.append(f"Gave feedback on {evidence.feedback_given} of {_count(evidence.completed, 'session')}")
+    if evidence.agreed:
+        rest.append(f"Proposed {evidence.proposed} of {_count(evidence.agreed, 'agreed session')}")
     if direction is not None:
         rest.append(_TREND_REASON[direction])
 
     index = combine(
-        {"attendance": attendance, "rating": rating, "engagement": engagement, "follow_through": follow_through}
+        {"attendance": attendance, "rating": rating, "engagement": engagement, "initiative": initiative}
     )
     judged = due >= MIN_DUE_SESSIONS or rating is not None or engagement is not None
     return Progress(
@@ -279,5 +281,5 @@ def assess(evidence: Evidence, platform: Platform) -> Progress:
         attendance=attendance,
         rating=rating,
         engagement=engagement,
-        follow_through=follow_through,
+        initiative=initiative,
     )

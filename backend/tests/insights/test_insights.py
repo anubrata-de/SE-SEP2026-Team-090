@@ -256,10 +256,11 @@ def test_performance_bands_mentors_and_students(world: World) -> None:
         "reasons": [
             "Attended 3 of 3 agreed sessions",
             "Mentors rate them 4.0 on average (3 ratings)",
-            "Gave feedback on 3 of 3 sessions",
+            "Proposed 3 of 3 agreed sessions",
         ],
-        # 3 of 3 has a Wilson centre of 0.763, and three 4s against a platform mean of 4.0 make 0.75:
-        # 100 × (0.35·0.763 + 0.25·0.75 + 0.15·0.763) / 0.75 = 76. There's no complete week of activity yet.
+        # 3 of 3 has a Wilson centre of 0.763, and three 4s against a platform mean of 4.0 make 0.75. She proposed all
+        # three, so initiative is 0.763 too: 100 × (0.36·0.763 + 0.27·0.75 + 0.10·0.763) / 0.73 = 76. There's no
+        # complete week of activity yet.
         "progress": {
             "index": 76,
             "trend": None,
@@ -267,7 +268,7 @@ def test_performance_bands_mentors_and_students(world: World) -> None:
             "attendance": 0.763,
             "rating": 0.75,
             "engagement": None,
-            "follow_through": 0.763,
+            "initiative": 0.763,
         },
         "sessions_completed": 3,
         "sessions_missed": 0,
@@ -276,7 +277,7 @@ def test_performance_bands_mentors_and_students(world: World) -> None:
         "feedback_given": 3,
     }
     # 1 of 2 is too little to judge, whatever its index.
-    assert (ravi_row["student"]["id"], ravi_row["band"], ravi_row["progress"]["index"]) == (ravi_id, "NEW", 46)
+    assert (ravi_row["student"]["id"], ravi_row["band"], ravi_row["progress"]["index"]) == (ravi_id, "NEW", 55)
     assert (ravi_row["attendance"], ravi_row["sessions_completed"], ravi_row["sessions_missed"]) == (0.5, 1, 1)
     assert ravi_row["feedback_given"] == 0
     assert results["students_without_mentorship"] == 1  # Tara
@@ -351,6 +352,26 @@ def test_progress_follows_weekly_activity_and_flags_a_gap_and_a_drop(world: Worl
     assert asha.post(f"/api/v1/mentorships/{mentorship_id}/pause", json={}).status_code == 200
     paused = _progress_of(world, asha_id)
     assert paused["flags"] == []  # Only an active mentorship raises flags.
+
+
+def test_only_sessions_the_student_missed_count_against_them(world: World) -> None:
+    meera, meera_id = world.mentor("Meera Iyer")
+    asha, asha_id = world.student()
+    mentorship_id = world.mentorship(asha, meera, meera_id, mode="ONGOING")
+    world.held(asha, meera, mentorship_id)
+    for _ in range(3):
+        world.held(asha, meera, mentorship_id, missed=True, missed_by="MENTOR")
+
+    excused = _progress_of(world, asha_id)
+    assert excused["attendance"] == 0.635  # 1 of 1: the mentor's misses are left out.
+    assert (excused["band"], excused["flags"]) == ("NEW", [])
+    assert excused["reasons"][:3] == ["Attended 1 of 1 agreed session", "No mentor ratings yet", "Proposed 4 of 4 agreed sessions"]
+
+    for missed_by in ("STUDENT", "BOTH", "STUDENT"):
+        world.held(asha, meera, mentorship_id, missed=True, missed_by=missed_by)
+    blamed = _progress_of(world, asha_id)
+    assert (blamed["band"], blamed["flags"]) == ("LOW", ["ATTENDANCE_CONCERN"])
+    assert blamed["reasons"][0] == "Attended 1 of 4 agreed sessions"  # A miss by both counts too.
 
 
 # ---- Activity over time (D-16) ---------------------------------------------------------------

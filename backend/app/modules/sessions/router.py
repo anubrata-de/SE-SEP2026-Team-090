@@ -6,7 +6,7 @@ from app.deps import DbDep
 from app.middlewares.auth import MentorUser, StudentOrMentor
 from app.modules.discovery.schemas import RatingSummary
 from app.modules.sessions import service as sessions
-from app.modules.sessions.schemas import GiveFeedbackIn, ProposeSessionIn, SessionOut, UpdateSessionIn
+from app.modules.sessions.schemas import GiveFeedbackIn, MarkMissedIn, ProposeSessionIn, SessionOut, UpdateSessionIn
 
 router = APIRouter(tags=["sessions"])
 
@@ -56,15 +56,18 @@ def cancel_session(session_id: int, user: StudentOrMentor, db: DbDep) -> Session
 
 @router.post("/sessions/{session_id}/complete")
 def complete_session(session_id: int, user: StudentOrMentor, db: DbDep) -> SessionOut:
-    """SCHEDULED → COMPLETED, once its time has passed (409 TOO_EARLY before). Opens feedback for both for
-    feedback_window_days (D-07), and completes a one-off mentorship."""
+    """SCHEDULED → COMPLETED, by the mentor only (403 for the student), once its time has passed (409 TOO_EARLY
+    before). Opens feedback for both for feedback_window_days (D-07), and completes a one-off mentorship. So a
+    student can rate a session only after their mentor has said it happened."""
     return sessions.complete(db, user, session_id)
 
 
 @router.post("/sessions/{session_id}/missed")
-def mark_session_missed(session_id: int, user: StudentOrMentor, db: DbDep) -> SessionOut:
-    """SCHEDULED → MISSED, once its time has passed (409 TOO_EARLY before)."""
-    return sessions.mark_missed(db, user, session_id)
+def mark_session_missed(session_id: int, body: MarkMissedIn, user: StudentOrMentor, db: DbDep) -> SessionOut:
+    """SCHEDULED → MISSED, by the mentor only (403 for the student), once its time has passed (409 TOO_EARLY before).
+    `missed_by` says who missed it: `STUDENT`, `MENTOR` or `BOTH`. Only the student's misses count against them in
+    insights."""
+    return sessions.mark_missed(db, user, session_id, body)
 
 
 @router.post("/sessions/{session_id}/feedback", status_code=status.HTTP_201_CREATED)

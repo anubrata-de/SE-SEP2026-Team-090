@@ -98,11 +98,13 @@ class ProgressWeights(NamedTuple):
     attendance: float
     rating: float
     engagement: float
-    follow_through: float
+    initiative: float
 
 
-# A component without data is left out and the others are scaled up to add to 1.
-PROGRESS_WEIGHTS = ProgressWeights(attendance=0.35, rating=0.25, engagement=0.25, follow_through=0.15)
+# A component without data is left out and the others are scaled up to add to 1. Feedback given isn't a part: a
+# student can only rate a session their mentor marked as held, so it would mostly repeat attendance. It still counts
+# towards weekly activity.
+PROGRESS_WEIGHTS = ProgressWeights(attendance=0.36, rating=0.27, engagement=0.27, initiative=0.10)
 PROGRESS_HIGH, PROGRESS_STEADY = 75, 50  # 75 and over is HIGH, 50 to 74 STEADY, under 50 LOW.
 
 # Reply times, by the number of days they took: at least the first number, under the second.

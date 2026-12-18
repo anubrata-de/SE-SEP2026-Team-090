@@ -91,13 +91,13 @@ class StudentProgress(Model):
     trend: Trend | None
     # Needs-help signals. Any one makes the band LOW, whatever the index.
     flags: list[ProgressFlag]
-    # The parts of the index, each from 0 to 1, null without data: attendance as the centre of its Wilson interval,
-    # mentors' Bayesian-averaged rating (only from min_count ratings, D-07), activity against their usual, and the
-    # Wilson centre of the completed sessions they gave feedback on.
+    # The parts of the index, each from 0 to 1, null without data: attendance as the centre of its Wilson interval
+    # (only sessions the student missed count against them), mentors' Bayesian-averaged rating (only from min_count
+    # ratings, D-07), activity against their usual, and the Wilson centre of the agreed sessions they proposed.
     attendance: float | None
     rating: float | None
     engagement: float | None
-    follow_through: float | None
+    initiative: float | None
 
 
 class StudentPerformanceRow(Model):
