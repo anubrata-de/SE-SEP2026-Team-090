@@ -64,6 +64,37 @@ export interface Tag {
   active: boolean;
 }
 
+/** Existing tags for what a student is typing (GET /tags/matches), best first. */
+export interface TermMatches {
+  /** The name adding the text would save, or null when it can't be a tag. */
+  term: string | null;
+  /** False when a tag already has this term (it comes first in suggestions) or the term was retired. */
+  can_add: boolean;
+  suggestions: Tag[];
+}
+
+/** Why two tags are listed as possible duplicates (backend app/modules/tags/duplicates.py). */
+export type DuplicateSignal = 'SAME_TERM' | 'INITIALS' | 'SHORTENED' | 'SPELLING' | 'MEANING';
+
+export interface TagUsage extends Tag {
+  /** Profiles with the tag. */
+  uses: number;
+}
+
+/** Two active tags of one type that may name the same thing. The more used one comes first. */
+export interface PossibleDuplicate {
+  tags: [TagUsage, TagUsage];
+  signal: DuplicateSignal;
+  score: number;
+}
+
+export interface TagMergeResult {
+  kept: Tag;
+  /** Now switched off. */
+  merged: Tag;
+  profiles_moved: number;
+}
+
 export interface TagGroups {
   pathways: Tag[];
   domains: Tag[];
@@ -168,9 +199,14 @@ export interface MentorCard extends TagGroups {
   relationship: MentorRelationship | null;
 }
 
+/** STRONG: shares the student's pathway, with close tags. RELATED: something in common, shared or related. */
+export type SuggestionTier = 'STRONG' | 'RELATED';
+
 export interface MentorSuggestion extends MentorCard {
   score: number;
   reasons: string[];
+  /** Strong matches come first, then related fields. */
+  tier: SuggestionTier;
 }
 
 export interface RatingSummary {
@@ -238,6 +274,41 @@ export interface CreateRequestInput {
   already_tried: string;
   question: string;
   mode: Mode;
+}
+
+/** A draft request, for the request coach. Nothing is saved. */
+export interface CoachInput {
+  mentor_id: number;
+  decision_tag_id?: number | null;
+  already_tried: string;
+  question: string;
+}
+
+export type CoachTipCode = 'NO_QUESTION' | 'TOO_MANY_QUESTIONS' | 'VAGUE' | 'TRIED_THIN' | 'REPEATS_TRIED' | 'PATHWAY_NOT_OFFERED';
+export type FitLevel = 'GOOD' | 'PARTIAL' | 'WEAK';
+
+export interface CoachTip {
+  code: CoachTipCode;
+  message: string;
+}
+
+export interface CoachMentor {
+  id: number;
+  name: string;
+  current_role: string;
+}
+
+export interface CoachFit {
+  level: FitLevel;
+  message: string;
+  /** Open mentors whose experience is closer to the question, when the fit is weak. */
+  better: CoachMentor[];
+}
+
+export interface CoachResult {
+  tips: CoachTip[];
+  /** Null when the draft is too short to judge, or (without the text model) names no field. */
+  fit: CoachFit | null;
 }
 
 export interface DeclineRequestInput {

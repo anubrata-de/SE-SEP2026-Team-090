@@ -3,6 +3,7 @@ import type {
   AdminAction,
   Availability,
   DeclineReason,
+  DuplicateSignal,
   Mode,
   ModesOffered,
   MentorshipStatus,
@@ -11,6 +12,7 @@ import type {
   Role,
   SessionStatus,
   StudentLevel,
+  SuggestionTier,
   TagType,
   VerificationStatus,
 } from '@/types';
@@ -73,6 +75,12 @@ export const AVAILABILITY: Record<Availability, Display> = {
   NOT_ACCEPTING: { label: 'Not accepting', tone: 'neutral' },
 };
 
+/** Suggestion tiers: green for a strong match, blue for a related field. The label always says which. */
+export const SUGGESTION_TIER: Record<SuggestionTier, Display & { hint: string }> = {
+  STRONG: { label: 'Strong match', tone: 'success', hint: 'Shares your pathway and most of your interests' },
+  RELATED: { label: 'Related field', tone: 'default', hint: 'Shares some of your interests, or works in a related field' },
+};
+
 export const MODE_LABEL: Record<Mode, string> = {
   ONE_OFF: 'One-off call',
   ONGOING: 'Ongoing mentorship',
@@ -118,4 +126,13 @@ export const TAG_TYPE_LABEL: Record<TagType, string> = {
   PATHWAY: 'Pathways',
   DOMAIN: 'Domains',
   SKILL: 'Skills',
+};
+
+/** Why two tags are listed as possible duplicates (docs/TAGS.md). */
+export const DUPLICATE_SIGNAL_LABEL: Record<DuplicateSignal, string> = {
+  SAME_TERM: 'Same term',
+  INITIALS: 'Initials',
+  SHORTENED: 'Shortened form',
+  SPELLING: 'Similar spelling',
+  MEANING: 'Similar meaning',
 };

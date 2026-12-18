@@ -5,7 +5,7 @@ import { api } from '@/api';
 import { useMe } from '@/context/AuthProvider';
 import {
   ActivityList,
-  ColourKey,
+  FoldingColourKey,
   MentorshipList,
   Panel,
   PanelEmpty,
@@ -76,7 +76,7 @@ export function MentorDashboard() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <ColourKey className="hidden rounded-full border border-button-edge/40 bg-card px-4 py-2 shadow-neu-xs sm:flex" />
+          <FoldingColourKey className="hidden sm:flex" />
           <Button asChild>
             <Link to="/mentor/requests">
               <Inbox /> Review requests{pending.length ? ` (${pending.length})` : ''}

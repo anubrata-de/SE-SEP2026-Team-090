@@ -23,6 +23,14 @@ python -m app                                            # http://localhost:8000
 
 Changes last until the backend restarts; see [Mock data](#mock-data). For real data, set up PostgreSQL as below.
 
+**Optional: the local text model.** Matching by meaning and the request coach's fit check use a small model that runs on this machine (bge-small-en-v1.5, about 35 MB). Nothing leaves the server. Without it, both fall back to tags and related fields.
+
+```bash
+python -m app.modules.discovery.embeddings download   # into models/ (gitignored), checked against SHA-256
+python scripts/compare_matching.py                    # how it ranks mentors against the tag-based cosine
+python scripts/calibrate_tag_duplicates.py            # how well the duplicate-tag signals do on known pairs
+```
+
 **With PostgreSQL:**
 
 **1. Start PostgreSQL and create the databases (once).** On macOS with Homebrew:
@@ -156,11 +164,13 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | PATCH | `/api/v1/me/mentor-profile/availability` | Mentor | `capacity` from 1 to the `max_capacity` setting, and `accepting_requests` |
 | GET | `/api/v1/students/{id}` | Mentor or admin | A student's profile without contact details. A mentor sees only students who requested them or share a mentorship (403 otherwise) |
 | GET | `/api/v1/tags` | Logged in | Active tags sorted by name (`?type=PATHWAY\|DOMAIN\|SKILL`) |
+| GET | `/api/v1/tags/matches` | Student | Suggestions while typing an interest or skill (`?type=DOMAIN\|SKILL&q=…`): up to 6 active tags, best first (the same term, names that start with the text, names with a word that does, then tags that may be the same thing, using the local model when it's there). `term` is what adding the text would save; `can_add` is false when a tag already has it or it was retired |
 | POST | `/api/v1/tags` | Student | Add an interest (`DOMAIN`) or `SKILL`. The name is tidied first ("neural networks" → "Neural network", "ML" → "Machine learning"), and an existing tag with that name is returned instead of a new one. 409 `TAG_INACTIVE` if it was retired (D-18) |
 | GET | `/api/v1/mentors` | Student, mentor, admin | Verified, active, visible mentors other than you (R5), as `{items, total, page, page_size}`. Filters: `q` (every word must appear in the name, role, organisation, experience, career path or tag names), `pathway`, `domain`, `skill`, `mode`. `sort`: `best` (open first, then match score, then name), `free` or `recent`. 9 per page, at most 100. Mentors can search so they can refer a student |
-| GET | `/api/v1/mentors/suggestions` | Student | Up to 3 open mentors who share active tags with you or work in a related field, such as Data science and an AI engineer (D-18), ranked by weighted cosine similarity. The `score` reports weighted overlap (3 per shared pathway, 2 per domain, 1 per skill), with up to 4 `reasons`. Leaves out mentors you have a pending request, mentorship, cooldown or block with |
+| GET | `/api/v1/mentors/suggestions` | Student | Up to 10 open mentors who share active tags with you or work in a related field, such as Data science and an AI engineer (D-18), ranked by weighted cosine similarity. Each has a `tier`: `STRONG` shares your pathway with a cosine of at least 0.5, `RELATED` is anything else. Strong matches come first and keep 6 places while related fields can fill the rest. The `score` reports weighted overlap (3 per shared pathway, 2 per domain, 1 per skill), with up to 4 `reasons`. Leaves out mentors you have a pending request, mentorship, cooldown or block with |
 | GET | `/api/v1/mentors/{id}` | Student or admin | The card plus experience, career, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
 | POST | `/api/v1/requests` | Verified student | Ask a discoverable mentor for help: an active PATHWAY decision tag, what you've already tried (10 to 1000), a question of `question_min_chars` to `question_max_chars` (D-06), and a mode the mentor offers. Refused with the code the mentor's `request_eligibility` shows, or `ONGOING_LIMIT` (R4). Expires after `request_expiry_days`. Notifies the mentor |
+| POST | `/api/v1/requests/coach` | Student | Tips on a draft request: is the question clear and specific, does "what I've tried" say enough, does the decision match the mentor's pathways, and how close the question is to the mentor's experience (the local text model, or related fields without it), naming up to 2 open mentors who are closer when it's weak. Saves nothing and never blocks sending |
 | GET | `/api/v1/requests` | Student or mentor | Requests you sent or received, newest first (`?status=`) |
 | GET | `/api/v1/requests/{id}` | Its student, its mentor, admin | 404 for anyone else. Includes `mentorship_id` once accepted and `can_request_again_at` after a decline or expiry |
 | POST | `/api/v1/requests/{id}/accept` | The mentor it was sent to | PENDING → ACCEPTED, starting an ACTIVE mentorship. 409 `MENTOR_FULL` (R3), `ONGOING_LIMIT` (R4) or `ALREADY_MENTORED` (R2). Notifies the student |
@@ -191,7 +201,10 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/admin/mentorships/{id}/reinstate` | Admin | SUSPENDED → ACTIVE. 409 `MENTOR_FULL` without a free place (R3), or `ONGOING_LIMIT` (R4). Notifies both |
 | POST | `/api/v1/admin/mentorships/{id}/end` | Admin | SUSPENDED → ENDED, with a reason of 5 to 300 that both participants see. Notifies both |
 | GET, POST | `/api/v1/admin/tags` | Admin | Every tag, inactive ones included; or create one (name 2 to 40, unique in its type ignoring case: 409 `TAG_EXISTS`) |
-| PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
+| PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked. Switching a merged tag back on makes it its own term again |
+| GET | `/api/v1/admin/tags/duplicates` | Admin | Up to 50 pairs of active tags of one type that may name the same thing, strongest first: each with its `signal` (`SAME_TERM`, `INITIALS`, `SHORTENED`, `SPELLING`, or `MEANING` from the local model when it's there), a `score` and each tag's `uses`, the more used first. Pairs marked as not the same are left out ([docs/TAGS.md](../docs/TAGS.md)) |
+| POST | `/api/v1/admin/tags/duplicates/dismissals` | Admin | `tag_ids`: two tags of one type that are not the same, left out of the list from now on. 204, also when said twice |
+| POST | `/api/v1/admin/tags/{id}/merge` | Admin | Merge the tag into `into_id` of the same type: profiles and request decisions move to the kept tag, the merged one is switched off and audited (`MERGE`), and a student who types its name later gets the kept tag. 409 `TAG_INACTIVE` when the tag to keep is off |
 | GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order, except `auto_verify_students`, which is `true` or `false` (D-17) |
 | GET | `/api/v1/admin/insights/funnel` | Admin | Of the requests sent in the period: how many were accepted, led to a first agreed session and to a second, and how many are in each status |
 | GET | `/api/v1/admin/insights/mentor-load` | Admin | Each mentor students can find, with places used, capacity and availability, fullest first; and the number of open mentorships with no activity for `stale_flag_days`. Always the current state |

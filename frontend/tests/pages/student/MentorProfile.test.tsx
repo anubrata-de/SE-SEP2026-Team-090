@@ -246,3 +246,74 @@ describe('the kind of help on offer', () => {
     expect(screen.getByLabelText('One-off call').getAttribute('aria-checked')).toBe('true');
   });
 });
+
+describe('checking a request before sending', () => {
+  it('shows tips and points to a closer mentor, without sending anything', async () => {
+    const { user } = await openMentor('Sana Kapoor');
+    const before = getDb().requests.length;
+    expect((screen.getByRole('button', { name: 'Check my request' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.type(screen.getByLabelText('What have you already tried?'), 'nothing');
+    await user.type(screen.getByLabelText('Your question'), 'Which quantitative finance skills matter? Any advice?');
+    await user.click(screen.getByRole('button', { name: 'Check my request' }));
+
+    const panel = await screen.findByRole('region', { name: 'Suggestions for your request' });
+    expect(within(panel).getByText(/This seems far from Sana's experience \(MS Data Science student\)/)).toBeTruthy();
+    expect(within(panel).getByRole('link', { name: 'Kiran Shetty' }).getAttribute('href')).toBe(`/mentors/${seedUser('Kiran Shetty').id}`);
+    expect(within(panel).getByText(/Say what you've actually done so far/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    expect(getDb().requests).toHaveLength(before);
+  });
+
+  it('says so when the request is ready', async () => {
+    const { user } = await openMentor('Kiran Shetty');
+    await user.type(screen.getByLabelText('What have you already tried?'), 'Did two courses on derivatives pricing and asked a senior at a trading firm.');
+    await user.type(screen.getByLabelText('Your question'), 'Should I learn C++ or stay with Python for quantitative finance roles in 2027?');
+    await user.click(screen.getByRole('button', { name: 'Check my request' }));
+    const panel = await screen.findByRole('region', { name: 'Suggestions for your request' });
+    expect(within(panel).getByText("Good fit: this is close to Kiran's experience (Quant developer).")).toBeTruthy();
+    expect(within(panel).getByText("Clear and specific. It's ready to send.")).toBeTruthy();
+  });
+
+  it('hides the result once the request changes, until it is checked again', async () => {
+    const { user } = await openMentor('Kiran Shetty');
+    await user.type(screen.getByLabelText('What have you already tried?'), 'Did two courses on derivatives pricing and asked a senior at a trading firm.');
+    const question = screen.getByLabelText('Your question');
+    await user.type(question, 'Should I learn C++ or stay with Python for quantitative finance roles in 2027?');
+    await user.click(screen.getByRole('button', { name: 'Check my request' }));
+    await screen.findByRole('region', { name: 'Suggestions for your request' });
+
+    await user.clear(question);
+    await user.type(question, 'Any advice?');
+    expect(screen.queryByRole('region', { name: 'Suggestions for your request' })).toBeNull();
+    expect(screen.getByText("You've changed your request since it was checked. Check it again for new tips.")).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    const panel = await screen.findByRole('region', { name: 'Suggestions for your request' });
+    expect(within(panel).queryByText("Clear and specific. It's ready to send.")).toBeNull();
+    expect(screen.queryByText(/You've changed your request/)).toBeNull();
+  });
+
+  it('never shows a result that arrives after the request was edited as current', async () => {
+    const coach = mockApi.coachRequest.bind(mockApi);
+    let release = () => {};
+    vi.spyOn(mockApi, 'coachRequest').mockImplementationOnce(
+      (input) => new Promise((resolve) => (release = () => resolve(coach(input)))),
+    );
+    const { user } = await openMentor('Kiran Shetty');
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Check my request' }));
+    await user.type(screen.getByLabelText('Your question'), ' Thanks!');
+    release();
+    expect(await screen.findByText("You've changed your request since it was checked. Check it again for new tips.")).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Suggestions for your request' })).toBeNull();
+  });
+
+  it('still lets the student send when the check fails', async () => {
+    vi.spyOn(mockApi, 'coachRequest').mockRejectedValueOnce(new ApiError(0, 'NETWORK', 'Offline'));
+    const { user } = await openMentor('Sana Kapoor');
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Check my request' }));
+    expect(await screen.findByText("Couldn't check your request just now. You can still send it.")).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Send request' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

@@ -76,6 +76,7 @@ export const httpApi: Api = {
   updateAvailability: (input) => patch('/me/mentor-profile/availability', input),
   getStudent: (id) => get(`/students/${id}`),
   addStudentTerm: (input) => post('/tags', input),
+  matchStudentTerm: (params) => get('/tags/matches', params),
   listTags: (params) => get('/tags', params),
 
   listMentors: (params) => get('/mentors', params as Query),
@@ -83,6 +84,7 @@ export const httpApi: Api = {
   getMentorSuggestions: () => get('/mentors/suggestions'),
 
   createRequest: (input) => post('/requests', input),
+  coachRequest: (input) => post('/requests/coach', input),
   listRequests: (params) => get('/requests', params),
   getRequest: (id) => get(`/requests/${id}`),
   acceptRequest: (id) => post(`/requests/${id}/accept`),
@@ -126,6 +128,9 @@ export const httpApi: Api = {
   listAdminTags: () => get('/admin/tags'),
   createTag: (input) => post('/admin/tags', input),
   updateTag: (id, input) => patch(`/admin/tags/${id}`, input),
+  listTagDuplicates: () => get('/admin/tags/duplicates'),
+  dismissTagDuplicate: (tagIds) => post('/admin/tags/duplicates/dismissals', { tag_ids: tagIds }),
+  mergeTag: (id, intoId) => post(`/admin/tags/${id}/merge`, { into_id: intoId }),
   getSettings: () => get('/admin/settings'),
   updateSettings: (input) => put('/admin/settings', input),
   getFunnel: (params) => get('/admin/insights/funnel', params),

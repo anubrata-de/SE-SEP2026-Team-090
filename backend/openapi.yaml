@@ -948,6 +948,56 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/requests/coach:
+    post:
+      tags:
+      - requests
+      summary: Coach Request
+      description: |-
+        Tips on a draft request before it's sent: whether the question is clear and specific, whether "what
+        I've tried" says enough, and how close the question is to the mentor's experience, naming up to two open
+        mentors who are closer when it isn't. Saves nothing and never blocks sending. 404 for a mentor the student
+        can't see.
+      operationId: coach_request_api_v1_requests_coach_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/requests/{request_id}:
     get:
       tags:
@@ -2364,6 +2414,61 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/tags/matches:
+    get:
+      tags:
+      - tags
+      summary: Match Student Term
+      description: |-
+        Up to 6 active interests or skills for what a student is typing, best first: the same term, then names
+        that start with the text, then names with a word that does, then tags that may be the same thing. `term` is
+        what adding the text would save, and `can_add` is false when a tag already has that term or it was retired.
+      operationId: match_student_term_api_v1_tags_matches_get
+      parameters:
+      - name: type
+        in: query
+        required: true
+        schema:
+          enum:
+          - DOMAIN
+          - SKILL
+          type: string
+          title: Type
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 160
+          default: ''
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermMatchesOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/admin/verification-queue:
     get:
       tags:
@@ -3207,6 +3312,147 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/admin/tags/duplicates:
+    get:
+      tags:
+      - admin
+      summary: Possible Duplicate Tags
+      description: |-
+        Up to 50 pairs of active tags of one type that may name the same thing, strongest first, with the reason
+        and how many profiles have each (the more used first). Leaves out pairs marked as not the same. Uses the
+        local text model for meaning when it has been downloaded, and spelling alone otherwise.
+      operationId: possible_duplicate_tags_api_v1_admin_tags_duplicates_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PossibleDuplicateOut'
+                type: array
+                title: Response Possible Duplicate Tags Api V1 Admin Tags Duplicates Get
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/tags/duplicates/dismissals:
+    post:
+      tags:
+      - admin
+      summary: Dismiss Duplicate Tags
+      description: |-
+        Two tags are not the same: they leave the possible-duplicates list for good. 400 for one tag twice or
+        tags of different types, 404 for a missing tag.
+      operationId: dismiss_duplicate_tags_api_v1_admin_tags_duplicates_dismissals_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DismissDuplicateIn'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
+  /api/v1/admin/tags/{tag_id}/merge:
+    post:
+      tags:
+      - admin
+      summary: Merge Tag
+      description: |-
+        Merge a tag into another of its type, which is kept. Profiles with the merged tag get the kept one,
+        requests that named it as their decision name the kept one, and the merged tag is switched off and
+        audited. A student who types its name later gets the kept tag. 400 for the same tag or tags of different
+        types, 404 for a missing tag, 409 TAG_INACTIVE when the tag to keep is switched off.
+      operationId: merge_tag_api_v1_admin_tags__tag_id__merge_post
+      parameters:
+      - name: tag_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Tag Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeTagIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeTagOut'
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Conflicts with the current state: `INVALID_TRANSITION`, or a limit such as `PENDING_LIMIT` or `MENTOR_FULL`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/admin/settings:
     get:
       tags:
@@ -3896,6 +4142,105 @@ components:
       - WORK
       - STUDY
       title: CareerKind
+    CoachFit:
+      properties:
+        level:
+          $ref: '#/components/schemas/FitLevel'
+        message:
+          type: string
+          title: Message
+        better:
+          items:
+            $ref: '#/components/schemas/CoachMentor'
+          type: array
+          title: Better
+      type: object
+      required:
+      - level
+      - message
+      - better
+      title: CoachFit
+    CoachIn:
+      properties:
+        mentor_id:
+          type: integer
+          title: Mentor Id
+        decision_tag_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Decision Tag Id
+        already_tried:
+          type: string
+          maxLength: 1000
+          title: Already Tried
+          default: ''
+        question:
+          type: string
+          maxLength: 1000
+          title: Question
+          default: ''
+      type: object
+      required:
+      - mentor_id
+      title: CoachIn
+      description: A draft request, for the coach. Nothing is saved, so the fields can be incomplete.
+    CoachMentor:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        current_role:
+          type: string
+          title: Current Role
+      type: object
+      required:
+      - id
+      - name
+      - current_role
+      title: CoachMentor
+    CoachOut:
+      properties:
+        tips:
+          items:
+            $ref: '#/components/schemas/CoachTip'
+          type: array
+          title: Tips
+        fit:
+          anyOf:
+          - $ref: '#/components/schemas/CoachFit'
+          - type: 'null'
+      type: object
+      required:
+      - tips
+      - fit
+      title: CoachOut
+    CoachTip:
+      properties:
+        code:
+          $ref: '#/components/schemas/CoachTipCode'
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - code
+      - message
+      title: CoachTip
+    CoachTipCode:
+      type: string
+      enum:
+      - NO_QUESTION
+      - TOO_MANY_QUESTIONS
+      - VAGUE
+      - TRIED_THIN
+      - REPEATS_TRIED
+      - PATHWAY_NOT_OFFERED
+      title: CoachTipCode
+      description: What the request coach suggests changing (coach.py).
     CooldownLink:
       properties:
         kind:
@@ -4013,6 +4358,29 @@ components:
       required:
       - reason
       title: DeclineRequestIn
+    DismissDuplicateIn:
+      properties:
+        tag_ids:
+          items:
+            type: integer
+          type: array
+          maxItems: 2
+          minItems: 2
+          title: Tag Ids
+      type: object
+      required:
+      - tag_ids
+      title: DismissDuplicateIn
+    DuplicateSignal:
+      type: string
+      enum:
+      - SAME_TERM
+      - INITIALS
+      - SHORTENED
+      - SPELLING
+      - MEANING
+      title: DuplicateSignal
+      description: Why two tags are listed as possible duplicates (app/modules/tags/duplicates.py).
     Eligibility:
       properties:
         allowed:
@@ -4084,6 +4452,13 @@ components:
       - count
       - distribution
       title: FeedbackInsight
+    FitLevel:
+      type: string
+      enum:
+      - GOOD
+      - PARTIAL
+      - WEAK
+      title: FitLevel
     FunnelInsight:
       properties:
         requests:
@@ -4735,6 +5110,8 @@ components:
             type: string
           type: array
           title: Reasons
+        tier:
+          $ref: '#/components/schemas/SuggestionTier'
       type: object
       required:
       - pathways
@@ -4751,6 +5128,7 @@ components:
       - relationship
       - score
       - reasons
+      - tier
       title: MentorSuggestion
     MentoringRequestOut:
       properties:
@@ -4930,6 +5308,30 @@ components:
       - ENDED
       - SUSPENDED
       title: MentorshipStatus
+    MergeTagIn:
+      properties:
+        into_id:
+          type: integer
+          title: Into Id
+      type: object
+      required:
+      - into_id
+      title: MergeTagIn
+    MergeTagOut:
+      properties:
+        kept:
+          $ref: '#/components/schemas/TagOut'
+        merged:
+          $ref: '#/components/schemas/TagOut'
+        profiles_moved:
+          type: integer
+          title: Profiles Moved
+      type: object
+      required:
+      - kept
+      - merged
+      - profiles_moved
+      title: MergeTagOut
     MessageOut:
       properties:
         id:
@@ -5161,6 +5563,27 @@ components:
       - avatar_url
       title: PersonSummary
       description: 'Another user as everyone else sees them: never contact details (R7).'
+    PossibleDuplicateOut:
+      properties:
+        tags:
+          items:
+            $ref: '#/components/schemas/TagUsageOut'
+          type: array
+          maxItems: 2
+          minItems: 2
+          title: Tags
+        signal:
+          $ref: '#/components/schemas/DuplicateSignal'
+        score:
+          type: number
+          title: Score
+      type: object
+      required:
+      - tags
+      - signal
+      - score
+      title: PossibleDuplicateOut
+      description: Two active tags of one type that may name the same thing. The more used one comes first.
     PostMessageIn:
       properties:
         body:
@@ -5946,6 +6369,13 @@ components:
       - career
       title: StudentView
       description: 'What a mentor or admin sees about a student: never contact details (R7).'
+    SuggestionTier:
+      type: string
+      enum:
+      - STRONG
+      - RELATED
+      title: SuggestionTier
+      description: How strong a suggestion is. Strong matches come first, then related fields.
     TagOut:
       properties:
         id:
@@ -5973,6 +6403,52 @@ components:
       - DOMAIN
       - SKILL
       title: TagType
+    TagUsageOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        type:
+          $ref: '#/components/schemas/TagType'
+        name:
+          type: string
+          title: Name
+        active:
+          type: boolean
+          title: Active
+        uses:
+          type: integer
+          title: Uses
+      type: object
+      required:
+      - id
+      - type
+      - name
+      - active
+      - uses
+      title: TagUsageOut
+    TermMatchesOut:
+      properties:
+        term:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Term
+        can_add:
+          type: boolean
+          title: Can Add
+        suggestions:
+          items:
+            $ref: '#/components/schemas/TagOut'
+          type: array
+          title: Suggestions
+      type: object
+      required:
+      - term
+      - can_add
+      - suggestions
+      title: TermMatchesOut
+      description: Existing tags for what a student is typing, and whether the text itself can be added.
     UnmetDemandRow:
       properties:
         tag:

@@ -30,6 +30,42 @@ describe('Find a mentor', () => {
     expect(within(allMentors()).getAllByRole('link', { name: /^View profile of/ })).toHaveLength(12);
   });
 
+  it('shows the suggestions as a carousel, strong matches first, with a colour key', async () => {
+    const { user } = await open();
+    const carousel = screen.getByRole('region', { name: 'Suggested mentors' });
+    const slides = within(carousel).getAllByRole('listitem', { name: /^\d+ of \d+: / });
+    expect(slides.length).toBeGreaterThan(3);
+    expect(slides.length).toBeLessThanOrEqual(10);
+    // Each card says its tier in words; strong matches come before related fields.
+    const tiers = slides.map((slide) => within(slide).getByText(/^(Strong match|Related field)$/).textContent);
+    expect(tiers).toEqual([...tiers].sort((a, b) => (a === b ? 0 : a === 'Strong match' ? -1 : 1)));
+    expect(slides[0]!.getAttribute('aria-label')).toMatch(/strong match$/);
+    // The key sits beside the panel's title, above the carousel and its buttons.
+    const key = within(screen.getByRole('region', { name: 'Suggested for you' })).getByRole('list', { name: 'Suggestion tiers' });
+    expect(carousel.contains(key)).toBe(false);
+    expect(within(key).getByText('Strong match')).toBeTruthy();
+
+    // jsdom doesn't lay anything out: give the row a width so the buttons have somewhere to go.
+    const row = slides[0]!.parentElement!;
+    const scrollBy = vi.fn();
+    Object.assign(row, { scrollBy });
+    Object.defineProperties(row, { clientWidth: { value: 300 }, scrollWidth: { value: 1200 }, scrollLeft: { value: 0, writable: true } });
+    row.dispatchEvent(new Event('scroll'));
+    const previous = within(carousel).getByRole('button', { name: 'Previous mentors' }) as HTMLButtonElement;
+    const next = within(carousel).getByRole('button', { name: 'Next mentors' }) as HTMLButtonElement;
+    await waitFor(() => expect(next.disabled).toBe(false));
+    expect(previous.disabled).toBe(true);
+    await user.click(next);
+    expect(scrollBy).toHaveBeenCalledWith({ left: 270, behavior: 'smooth' });
+
+    row.scrollLeft = 900; // The end of the row.
+    row.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(next.disabled).toBe(true));
+    expect(previous.disabled).toBe(false);
+    await user.click(previous);
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: -270, behavior: 'smooth' });
+  });
+
   it('pages through the results', async () => {
     const { user } = await open();
     expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);

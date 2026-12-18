@@ -7,6 +7,8 @@ import type {
   AuditSearchParams,
   AvailabilityInput,
   CreateReportInput,
+  CoachInput,
+  CoachResult,
   CreateRequestInput,
   DeclineRequestInput,
   FeedbackInsight,
@@ -28,6 +30,7 @@ import type {
   Notification,
   Paginated,
   PerformanceInsight,
+  PossibleDuplicate,
   ActivityInsight,
   ProposeSessionInput,
   RatingSummary,
@@ -43,7 +46,9 @@ import type {
   StudentProfileInput,
   StudentView,
   Tag,
+  TagMergeResult,
   TagType,
+  TermMatches,
   UnmetDemandRow,
   UpdateSessionInput,
   VerificationQueueItem,
@@ -129,6 +134,8 @@ export interface Api {
 
   // Mentoring requests (E4)
   createRequest(input: CreateRequestInput): Promise<MentoringRequest>;
+  /** Tips on a draft request before it's sent. Saves nothing (POST /requests/coach). */
+  coachRequest(input: CoachInput): Promise<CoachResult>;
   listRequests(params?: { status?: RequestStatus }): Promise<MentoringRequest[]>;
   getRequest(requestId: number): Promise<MentoringRequest>;
   acceptRequest(requestId: number): Promise<MentoringRequest>;
@@ -174,8 +181,12 @@ export interface Api {
   endMentorshipAsAdmin(mentorshipId: number, reason: string): Promise<AdminMentorshipView>;
   listAdminTags(): Promise<Tag[]>;
   addStudentTerm(input: { type: 'DOMAIN' | 'SKILL'; name: string }): Promise<Tag>;
+  matchStudentTerm(params: { type: 'DOMAIN' | 'SKILL'; q: string }): Promise<TermMatches>;
   createTag(input: { type: TagType; name: string }): Promise<Tag>;
   updateTag(tagId: number, input: { name?: string; active?: boolean }): Promise<Tag>;
+  listTagDuplicates(): Promise<PossibleDuplicate[]>;
+  dismissTagDuplicate(tagIds: [number, number]): Promise<void>;
+  mergeTag(tagId: number, intoId: number): Promise<TagMergeResult>;
   getSettings(): Promise<Settings>;
   updateSettings(input: Partial<Settings>): Promise<Settings>;
   getFunnel(params?: { period?: InsightsPeriod }): Promise<FunnelInsight>;

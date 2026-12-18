@@ -245,7 +245,7 @@ def test_admins_open_any_mentor_and_students_only_discoverable_ones(world: World
 # ---- Suggestions (US-10) ------------------------------------------------------------------
 
 
-def test_suggestions_are_the_best_three_open_matches_with_reasons(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_suggestions_are_the_open_matches_in_tiers_with_reasons(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     _, meera = world.mentor("Meera Iyer", tags=["Job", "Data science", "Python"])  # 3 + 2 + 1
     _, ravi = world.mentor("Ravi Kumar", tags=["Job", "Python", "SQL"])  # 3 + 1 + 1
     _, vikram = world.mentor("Vikram Rao", tags=["Data science"])  # 2
@@ -260,10 +260,12 @@ def test_suggestions_are_the_best_three_open_matches_with_reasons(world: World, 
     student, _ = world.student(tags=["Job", "Data science", "Python", "SQL"])
 
     suggestions = student.get(f"{MENTORS}/suggestions").json()
-    assert [(s["name"], s["score"], s["reasons"]) for s in suggestions] == [
-        ("Meera Iyer", 6, ["Same pathway: Job", "Same domain: Data science", "1 of your skills match"]),
-        ("Ravi Kumar", 5, ["Same pathway: Job", "2 of your skills match", "Related: Data science and Data Analyst"]),
-        ("Vikram Rao", 2, ["Same domain: Data science"]),
+    assert [(s["name"], s["score"], s["reasons"], s["tier"]) for s in suggestions] == [
+        ("Meera Iyer", 6, ["Same pathway: Job", "Same domain: Data science", "1 of your skills match"], "STRONG"),
+        ("Ravi Kumar", 5, ["Same pathway: Job", "2 of your skills match", "Related: Data science and Data Analyst"], "STRONG"),
+        # No shared pathway: related fields, however close.
+        ("Vikram Rao", 2, ["Same domain: Data science"], "RELATED"),
+        ("Sana Kapoor", 1, ["1 of your skills match", "Related: Data science and Data Analyst"], "RELATED"),
     ]
     assert suggestions[0]["availability"] == "OPEN"
 
@@ -271,6 +273,29 @@ def test_suggestions_are_the_best_three_open_matches_with_reasons(world: World, 
     assert [s["name"] for s in student.get(f"{MENTORS}/suggestions").json()] == ["Vikram Rao", "Sana Kapoor"]
     _links(monkeypatch, StudentLinks(mentorships={vikram: 1}, cooldowns={sana: datetime(2027, 1, 1, tzinfo=UTC)}))
     assert [s["name"] for s in student.get(f"{MENTORS}/suggestions").json()] == ["Meera Iyer", "Ravi Kumar"]
+
+
+def test_a_shared_pathway_with_distant_tags_is_a_related_field(world: World) -> None:
+    world.mentor("Ananya Pillai", tags=["Job", "Research", "Finance"], current_role="Accountant")
+    student, _ = world.student(tags=["Job", "Data science", "Python", "SQL"])
+    # Only the pathway is shared: cosine 3 / sqrt(7 * 8) is about 0.40, below the 0.5 a strong match needs.
+    [item] = student.get(f"{MENTORS}/suggestions").json()
+    assert (item["name"], item["tier"]) == ("Ananya Pillai", "RELATED")
+
+
+def test_ten_suggestions_with_room_for_related_fields(world: World) -> None:
+    for i in range(8):
+        world.mentor(f"Strong Mentor{i}", tags=["Job", "Data science"])
+    related = [world.mentor(f"Related Mentor{i}", tags=["Data science"])[1] for i in range(6)]
+    student, _ = world.student(tags=["Job", "Data science"])
+    suggestions = f"{MENTORS}/suggestions"
+
+    # The two strong matches past the sixth make way for related fields: the list stays varied.
+    assert [item["tier"] for item in student.get(suggestions).json()] == ["STRONG"] * 6 + ["RELATED"] * 4
+    for mentor_id in related[2:]:
+        world.hide(mentor_id)
+    # With only two related fields left, strong matches take the places they can't fill.
+    assert [item["tier"] for item in student.get(suggestions).json()] == ["STRONG"] * 8 + ["RELATED"] * 2
 
 
 def test_suggestions_normalise_for_mentor_tags_without_changing_directory_sort(world: World) -> None:

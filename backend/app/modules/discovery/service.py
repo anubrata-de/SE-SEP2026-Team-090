@@ -6,6 +6,7 @@ full or not accepting requests still appear, labelled through `availability`.
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from math import sqrt
 from typing import Any
 
 from sqlalchemy import ColumnElement, exists, or_, select
@@ -19,8 +20,11 @@ from app.modules.discovery import links, semantics
 from app.modules.discovery.constants import (
     AVAILABILITY_ORDER,
     MATCH_WEIGHTS,
+    STRONG_MATCH_LIMIT,
+    STRONG_MATCH_MIN_COSINE,
     SUGGESTION_LIMIT,
     SUGGESTION_REASONS_LIMIT,
+    SuggestionTier,
     Availability,
     MentorSort,
 )
@@ -299,13 +303,16 @@ def mentor_detail(db: Session, viewer: User, mentor_id: int) -> MentorDetail:
 
 
 def suggestions(db: Session, student: User) -> list[MentorSuggestion]:
-    """Up to 3 open mentors ranked by weighted cosine similarity, counting related terms as well as shared tags.
+    """Up to 10 open mentors ranked by weighted cosine similarity, counting related terms as well as shared tags.
 
-    Mentors the student already has a pending request, mentorship, cooldown or block with are left out.
+    Strong matches come first (STRONG_MATCH_LIMIT of them while related fields can fill the rest): they share the student's pathway and their cosine is
+    at least STRONG_MATCH_MIN_COSINE. Related fields fill the rest. Mentors the student already has a pending
+    request, mentorship, cooldown or block with are left out.
     """
     mine = [tag for tag in profiles.tags_by_user(db, [student.id])[student.id] if tag.active]
     if not mine:
         return []
+    my_pathways = {tag.id for tag in mine if tag.type == TagType.PATHWAY}
     rows = discoverable_mentors(db)
     facts = _facts(db, student, [user.id for user, _ in rows])
     assert facts.student_links is not None
@@ -324,7 +331,22 @@ def suggestions(db: Session, student: User) -> list[MentorSuggestion]:
         found.append((similar, overlap, reasons + [semantics.reason(pair) for pair in similar.related], user, profile))
 
     found.sort(key=lambda row: (-row[0].rank, -row[1], *_name_key(row[3])))
+
+    def tier(user: User, similar: Similarity) -> SuggestionTier:
+        shares_pathway = any(tag.id in my_pathways for tag in facts.tags[user.id])
+        strong = shares_pathway and sqrt(similar.rank) >= STRONG_MATCH_MIN_COSINE
+        return SuggestionTier.STRONG if strong else SuggestionTier.RELATED
+
+    tiered = [(tier(row[3], row[0]), row) for row in found]
+    strong = [row for kind, row in tiered if kind == SuggestionTier.STRONG]
+    related = [row for kind, row in tiered if kind == SuggestionTier.RELATED]
+    # Strong matches keep at least STRONG_MATCH_LIMIT places, and take any that related fields can't fill.
+    strong = strong[: max(STRONG_MATCH_LIMIT, SUGGESTION_LIMIT - len(related))]
+    related = related[: SUGGESTION_LIMIT - len(strong)]
     return [
-        MentorSuggestion(**_card_fields(user, profile, facts), score=overlap, reasons=reasons[:SUGGESTION_REASONS_LIMIT])
-        for _, overlap, reasons, user, profile in found[:SUGGESTION_LIMIT]
+        MentorSuggestion(
+            **_card_fields(user, profile, facts), score=overlap, reasons=reasons[:SUGGESTION_REASONS_LIMIT], tier=kind
+        )
+        for kind, rows in ((SuggestionTier.STRONG, strong), (SuggestionTier.RELATED, related))
+        for _, overlap, reasons, user, profile in rows
     ]

@@ -8,6 +8,7 @@ on:
       - "frontend/src/utils/health.ts"
       - "frontend/src/mocks/relatedFields.json"
       - "frontend/src/mocks/terms.json"
+      - "frontend/src/mocks/coach.json"
       - ".github/workflows/backend-ci.yml"
   push:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - "frontend/src/utils/health.ts"
       - "frontend/src/mocks/relatedFields.json"
       - "frontend/src/mocks/terms.json"
+      - "frontend/src/mocks/coach.json"
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch:
 
@@ -65,6 +67,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt -r requirements-load.txt
+      - name: Cache the local text model
+        uses: actions/cache@v4
+        with:
+          path: backend/models
+          key: text-model-${{ hashFiles('backend/app/modules/discovery/embeddings.py') }}
+      - name: Download the local text model (checked against its SHA-256)
+        run: python -m app.modules.discovery.embeddings download
       - name: Run complete backend pytest suite
         run: python -m pytest
       - name: Start backend for Playwright API probe

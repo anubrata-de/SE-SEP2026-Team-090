@@ -32,6 +32,7 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
 | [semantics.ts](semantics.ts), [relatedFields.json](relatedFields.json) | How close two terms are, and how similar a student and a mentor are (D-18). The JSON is a copy of the backend's |
 | [terms.ts](terms.ts), [terms.json](terms.json) | One spelling for the terms students add (D-18). The JSON is a copy of the backend's |
+| [coach.ts](coach.ts), [coach.json](coach.json) | Tips on a draft request. The JSON is a copy of the backend's word lists |
 | [clock.ts](clock.ts) | The mock's "now", which tests can move forward |
 | [api.test.ts](../../tests/mocks/api.test.ts) | Acceptance tests (Vitest) |
 | [index.ts](index.ts) | Public exports: `mockApi`, `DEMO_ACCOUNTS`, `mockGoogleCredential`, `clock`, `resetDb` |
@@ -187,7 +188,8 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 | `updateAvailability(input)` | `PATCH /me/mentor-profile/availability` | Mentor | `capacity` from 1 to `max_capacity`, and `accepting_requests`. Capacity may go below the places in use: existing mentorships carry on and the mentor shows as full. Not a profile edit |
 | `getStudent(id)` | `GET /students/{id}` | Mentor, admin | A mentor sees only students who sent them a request or share a mentorship with them (403 otherwise). No email |
 | `listTags(params)` | `GET /tags` | Logged in | Active tags sorted by name, filtered by `type` |
-| `addStudentTerm(input)` | `POST /tags` | Student | Add an interest (`DOMAIN`) or `SKILL`. The name is put into one spelling first ("neural networks" → "Neural network"), and an existing tag with that name is returned instead of a new one (D-18) |
+| `matchStudentTerm(params)` | `GET /tags/matches` | Student | Up to 6 active interests or skills for what's being typed, best first, with the term adding it would save and whether it can be added. Spelling signals only: the demo has no text model ([tagMatches.ts](tagMatches.ts)) |
+| `addStudentTerm(input)` | `POST /tags` | Student | Add an interest (`DOMAIN`) or `SKILL`. The name is put into one spelling first ("neural networks" → "Neural network"), and an existing tag with that name is returned instead of a new one (D-18). A retired term is refused with 409 `TAG_INACTIVE`, unless it was merged: then the kept tag is returned |
 
 ### Discovery and matching (E3)
 
@@ -195,7 +197,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 |---|---|---|---|
 | `listMentors(params)` | `GET /mentors` | Student, admin, mentor | See below |
 | `getMentor(id)` | `GET /mentors/{id}` | Student, admin | The card plus `experience`, `career`, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
-| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 3 mentors who are accepting requests, have a free place and share at least one active tag with the student or are in a related field (D-18). Weighted cosine similarity sets the order. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a weighted overlap `score` and up to 4 `reasons` |
+| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 10 mentors, each with a `tier` (`STRONG`: shares the student's pathway with a cosine of at least 0.5; `RELATED`: anything else), strong matches first, keeping 6 places while related fields can fill the rest. They are mentors who are accepting requests, have a free place and share at least one active tag with the student or are in a related field (D-18). Weighted cosine similarity sets the order. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a weighted overlap `score` and up to 4 `reasons` |
 
 `listMentors` details:
 
@@ -217,6 +219,7 @@ Each shared pathway contributes 3 points, each shared domain 2 and each shared s
 
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
+| `coachRequest(input)` | `POST /requests/coach` | Student | The backend's writing checks, word for word. Fit comes from related fields only: the backend also has a local text model that matches by meaning, which the mock doesn't run. A question naming no field gets no fit. Saves nothing |
 | `createRequest(input)` | `POST /requests` | Verified, active student | Checks the decision (an active pathway tag), what was already tried (10 to 1000), the question (50 to 600, D-06) and the mode (one the mentor offers). Then makes the `request_eligibility` checks, and the ongoing limit for an ongoing request. Expires after 7 days. Notifies the mentor |
 | `listRequests(params)` | `GET /requests` | Student, mentor | Sent (student) or received (mentor), newest first, filtered by `status` |
 | `getRequest(id)` | `GET /requests/{id}` | Its student, its mentor, admin | |
@@ -295,7 +298,10 @@ Each session response has a `feedback` object: whether feedback is `open` for th
 | `endMentorshipAsAdmin(id, reason)` | `POST /admin/mentorships/{id}/end` | SUSPENDED to ENDED, with a reason (5 to 300). Notifies both |
 | `listAdminTags()` | `GET /admin/tags` | Every tag, including inactive ones, by type and then name |
 | `createTag(input)` | `POST /admin/tags` | Type and name (2 to 40), unique within the type regardless of case |
-| `updateTag(id, input)` | `PATCH /admin/tags/{id}` | Rename (still unique), or switch active on or off. An inactive tag stays on the profiles that already have it, but it can't be picked, and a profile save that still includes it is refused |
+| `updateTag(id, input)` | `PATCH /admin/tags/{id}` | Rename (still unique), or switch active on or off. An inactive tag stays on the profiles that already have it, but it can't be picked, and a profile save that still includes it is refused. Switching a merged tag back on makes it its own term again |
+| `listTagDuplicates()` | `GET /admin/tags/duplicates` | Pairs of active tags of one type that may name the same thing, with the reason, a score and each tag's uses, the more used first; up to 50, strongest first. The demo has no text model, so only the spelling signals count ([tagDuplicates.ts](tagDuplicates.ts), [docs/TAGS.md](../../../docs/TAGS.md)) |
+| `dismissTagDuplicate(tagIds)` | `POST /admin/tags/duplicates/dismissals` | Two tags are not the same: the pair leaves the list for good |
+| `mergeTag(id, intoId)` | `POST /admin/tags/{id}/merge` | Moves the tag's profiles and request decisions to `intoId` (same type, active), switches it off and audits `MERGE`. A student who types its name later gets the kept tag |
 | `getSettings()` | `GET /admin/settings` | The rule settings above |
 | `updateSettings(input)` | `PUT /admin/settings` | Accepts any subset of the settings; see [Rule settings](#rule-settings) |
 | `getAuditLog(params)` | `GET /admin/audit-log` | Newest first, filtered by `entity_type` and `entity_id`; 25 per page |

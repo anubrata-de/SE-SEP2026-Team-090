@@ -50,7 +50,7 @@ AI design tools produce screens, not a working app with routing and mock data, s
 | P2 | `/notifications` | Notification list | Any logged-in user |
 | P2 | `/admin/users` | Users: hide, suspend, reinstate | Admin |
 | P2 | `/admin/reports` | Safety reports: resolve with an action | Admin |
-| P2 | `/admin/tags` | Manage pathway, domain and skill tags | Admin |
+| P2 | `/admin/tags` | Manage pathway, domain and skill tags, and merge possible duplicates | Admin |
 | P2 | `/admin/settings` | Rule values (D-09) | Admin |
 | P2 | `/admin/audit-log` | Read-only status history | Admin |
 
@@ -100,6 +100,8 @@ Rules:
 - **Dots and edge bars use the `-mark` shades** (`success-mark`, `warning-mark`), which keep at least 3:1 contrast on the page colour (#E4E9F1). Text uses the darker `success` and `warning` tokens.
 - **Deadlines get louder as they near** (`deadlineTone()`): a reply or feedback deadline is blue while there's time, amber within 2 days and red on its last day, so the most urgent item on a page is the one that stands out.
 - **Actions that can't be undone are red text**: Cancel session, End early, Block. The confirm button inside their dialog is red too.
+- **The dashboards' colour key folds away** (`FoldingColourKey`): it shows for 3 seconds after the page loads, then folds into a dot made of the key's own colours. Clicking the dot opens it, clicking the open key folds it, and it stays put while the pointer is on it or once someone has clicked it.
+- **Suggested mentors are coloured by tier**: a strong match (shares your pathway, close tags) is green and a related field is blue, on the card's edge bar and its badge, with the tier always written on the card. Every suggested mentor is open, so on suggestions the colour shows the tier instead of availability. On Find a mentor they scroll sideways in a carousel, with a key beside the panel's title showing how many of each there are. The dashboard shows only as many as the student has request places left (R1), and none once every place is taken.
 - **Navigation counts say how urgent they are** (`COUNT_TONE`): open safety reports are red, queues waiting on you (requests to answer, accounts to verify) are amber, both with white text.
 
 ## Soft UI

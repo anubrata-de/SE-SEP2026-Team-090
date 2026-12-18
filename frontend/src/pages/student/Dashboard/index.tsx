@@ -5,7 +5,7 @@ import { api } from '@/api';
 import { useMe } from '@/context/AuthProvider';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import {
-  ColourKey,
+  FoldingColourKey,
   FeedbackList,
   MentorshipList,
   Panel,
@@ -98,6 +98,8 @@ export function StudentDashboard() {
     ({ session, mentorship }) => session.status === 'PROPOSED' && session.proposed_by.id !== me.id && mentorship.status === 'ACTIVE',
   ).length;
   const toRate = feedbackDue(allSessions.items);
+  // As many suggestions as the student can still send requests (R1): none once every place is taken.
+  const requestPlaces = Math.max(0, RULES.pendingLimit - pending.length);
   const held = allSessions.items.filter(({ session }) => session.status === 'COMPLETED').length;
 
   const looking = profile.data ? [...profile.data.pathways, ...profile.data.domains].map((t) => t.name).join(', ') : '';
@@ -114,7 +116,7 @@ export function StudentDashboard() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <ColourKey className="hidden rounded-full border border-button-edge/40 bg-card px-4 py-2 shadow-neu-xs sm:flex" />
+          <FoldingColourKey className="hidden sm:flex" />
           <Button asChild>
             <Link to="/mentors">
               <Search /> Find a mentor
@@ -280,12 +282,17 @@ export function StudentDashboard() {
               </Button>
             }
           >
-            {suggestions.isPending ? (
+            {suggestions.isPending || requests.isPending ? (
               <PanelLoading />
-            ) : suggestions.data?.length ? (
-              <SuggestionList mentors={suggestions.data.slice(0, toRate.length ? 2 : 3)} />
-            ) : (
+            ) : !suggestions.data?.length ? (
               <PanelEmpty icon={UserRoundSearch}>Add your pathways on your profile to get suggestions.</PanelEmpty>
+            ) : requestPlaces === 0 ? (
+              <PanelEmpty icon={Send}>
+                You have {RULES.pendingLimit} pending requests, the most at a time. Suggestions come back here when a mentor replies or
+                you withdraw one.
+              </PanelEmpty>
+            ) : (
+              <SuggestionList mentors={suggestions.data.slice(0, requestPlaces)} />
             )}
           </Panel>
         </div>
