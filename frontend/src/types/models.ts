@@ -10,12 +10,14 @@ import type {
   MentorshipStatus,
   NotificationType,
   PerformanceBand,
+  ProgressFlag,
   ReportStatus,
   RequestStatus,
   Role,
   SessionStatus,
   StudentLevel,
   TagType,
+  Trend,
   VerificationStatus,
 } from '@/types/status';
 
@@ -547,10 +549,27 @@ export interface MentorPerformanceRow {
 }
 
 /** A student's results for the period. Counts only (D-12). */
+/** The Progress Index (PROGRESS-TRACKING.md), as of now: from all of a student's history, whatever the period. */
+export interface StudentProgress {
+  /** 0 to 100; null with no data yet. */
+  index: number | null;
+  /** Null until there are 5 complete weeks of activity. */
+  trend: Trend | null;
+  flags: ProgressFlag[];
+  /** The parts of the index, each 0 to 1, null without data. */
+  attendance: number | null;
+  rating: number | null;
+  engagement: number | null;
+  follow_through: number | null;
+}
+
 export interface StudentPerformanceRow {
   student: PersonSummary;
+  /** From the Progress Index: 75+ HIGH, 50 to 74 STEADY, under 50 or any flag LOW, too little evidence NEW. */
   band: PerformanceBand;
+  /** The facts behind the index, the ones behind a flag first. */
   reasons: string[];
+  progress: StudentProgress;
   sessions_completed: number;
   sessions_missed: number;
   /** completed / (completed + missed); null before any agreed session has happened. */

@@ -30,6 +30,7 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [core.ts](core.ts) | The store, `handle()`, the scheduled jobs, auth checks, and the view builders that shape responses |
 | [db.ts](db.ts) | Row types for each table, local-storage saving and id sequences |
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
+| [progress.ts](progress.ts) | Students' Progress Index for the admin performance table: the same formulas as the backend's `insights/progress.py` |
 | [semantics.ts](semantics.ts), [relatedFields.json](relatedFields.json) | How close two terms are, and how similar a student and a mentor are (D-18). The JSON is a copy of the backend's |
 | [terms.ts](terms.ts), [terms.json](terms.json) | One spelling for the terms students add (D-18). The JSON is a copy of the backend's |
 | [coach.ts](coach.ts), [coach.json](coach.json) | Tips on a draft request. The JSON is a copy of the backend's word lists |
@@ -319,16 +320,16 @@ Every admin function returns 403 for any other role. The admin mentorship functi
 | `getResponseTimes(params)` | `GET /admin/insights/response-times` | Median days to accept or decline, and counts under 1 day, 1 to 3 days, 3 days or more, and expired with no reply |
 | `getUnmetDemand(params)` | `GET /admin/insights/unmet-demand` | Pathway and domain tags that verified students chose but where no mentor with that tag has a free place, with the student count. Ignores `period`; it is always the current state |
 | `getFeedbackInsights(params)` | `GET /admin/insights/feedback` | The number of ratings, the average and the count for each rating from 5 to 1, from both students and mentors |
-| `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. See below |
+| `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. Students also get their Progress Index. See below |
 | `getActivity()` | `GET /admin/insights/activity` | Students who signed in on each of the last 30 days (each once a day), how many different students that is out of the active student accounts, and each of the last 12 weeks' sign-ups, verifications, requests and agreed sessions. Days are India time, weeks start on Monday, and it ignores the period (D-16) |
-| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band. Text that a spreadsheet would run as a formula gets a leading `'` |
+| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band, and students' Progress Index and flags. Text that a spreadsheet would run as a formula gets a leading `'` |
 
 `getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../utils/health.ts](../utils/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
 
 Every mock sign-in and sign-up saves a row in `sign_ins`, user and time only, as the backend does; a refused sign-in saves nothing. The seed adds 45 days of sign-ins for the active accounts, so the activity chart has a history in mock mode. Admins see only the counts (D-12, D-16).
 
 - **Mentors:** `LOW` if students' average is under 3.5, or the mentor answered under 50% of requests before they expired (with at least 2 answered or expired). `HIGH` if the average is 4.5 or more and, once there are 2 or more, at least 80% were answered. `NEW` with neither an average nor 2 answered-or-expired requests. Otherwise `STEADY`.
-- **Students:** `LOW` if they attended under 75% of at least 2 due sessions, or mentors' average for their sessions is under 3.5. `HIGH` if attendance is 90% or more, any mentors' average is 4.5 or more, and there were 3 or more due sessions or such an average. `NEW` with fewer than 2 due sessions and no average. Otherwise `STEADY`. A missed session doesn't say who missed it, so it counts against the student's attendance and is shown, but not banded, for the mentor.
+- **Students:** banded by the Progress Index ([progress.ts](progress.ts), the same as the backend's `insights/progress.py`, explained in `PROGRESS-TRACKING.md`). It uses all of a student's history, whatever the period: attendance and feedback given as the centre of their Wilson intervals (the lower bound flags low attendance), mentors' Bayesian-averaged rating (only from `rating_min_count` ratings), and weekly activity (sessions, messages counted but never read, and feedback; no sign-ins) against their usual, as an EWMA with a trend. Flags: an overdue session (Poisson), a sustained drop (CUSUM), low attendance or a low rating; any flag is `LOW`. Otherwise 75+ is `HIGH`, 50 to 74 `STEADY` and under 50 `LOW`, once there are 4 due sessions, a usable rating or 4 weeks of activity; before that `NEW`. Each row's `progress` has the index, trend, flags and the four parts. `tests/fixtures/progress-cases.json` holds cases the backend's tests check too.
 - Rows come highlighted bands first (`HIGH`, then `LOW`), then `STEADY`, then `NEW`. `students_without_mentorship` counts the verified students left out.
 
 ### Notifications
@@ -438,7 +439,8 @@ The generated mentors leave out the Product management, Quantitative finance and
 | Admin privacy (R7, R9, D-12) | The admin mentorship view has only status and agreed-session count; no response carries another user's email |
 | Request rules | Pending limit (R1), question length (D-06), 30-day cooldown (D-03), capacity and another mentor's request (R3), expiry and accepting an expired request (D-02, R13), rating average hidden below 3 (D-07) |
 | Mentor career path | Saved and shown newest first; kept when left out; end before start and more than 8 steps refused; a new mentor starts with their current role |
-| Admin performance insights | Mentor and student bands on the seed, highlighted bands first, the period filter, admin-only, and no message, note, agenda or feedback text (D-12, R7) |
+| Admin performance insights | Mentor bands and students' Progress Index on the seed, highlighted bands first, the index following students as weeks pass but not after their mentorship finishes, the period filter, admin-only, and no message, note, agenda or feedback text (D-12, R7) |
+| Progress Index | The shared cases match the backend, and the formulas give the hand-worked numbers in `PROGRESS-TRACKING.md` |
 | Sign-ins and activity (D-16) | Every sign-in and sign-up saved with who and when only, a refused one not saved, deleted at 90 days; each student counted once a day by the day in India; weekly counts from Monday; admin-only; the same counts in the CSV |
 
 To write a test, sign in with the `as(email)` helper (mock Google sign-in), move time with `clock.advanceDays(n)`, and check failures by `status` and `code`, as the `expectApiError` helper does.

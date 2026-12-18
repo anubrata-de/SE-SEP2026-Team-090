@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CircleDashed, Minus, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CircleDashed, Minus, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { api } from '@/api';
 import { LoadingBlock, QueryView } from '@/components/QueryState';
 import { ToneDot } from '@/components/StatusBadge';
@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { HEALTH, higherIsBetter, percent } from '@/utils/health';
 import { RULES } from '@/constants/rules';
+import { PROGRESS_FLAG_LABEL, TREND_LABEL } from '@/constants/labels';
 import { BAND_LABEL, BAND_TONE, TONE } from '@/constants/tone';
 import { cn } from '@/utils/cn';
 import {
@@ -20,6 +21,7 @@ import {
   type PerformanceBand,
   type RatingSummary,
   type StudentPerformanceRow,
+  type Trend,
 } from '@/types';
 
 const VISIBLE_ROWS = 8;
@@ -38,6 +40,35 @@ export function BandBadge({ band }: { band: PerformanceBand }) {
       <Icon aria-hidden="true" />
       {BAND_LABEL[band]}
     </Badge>
+  );
+}
+
+const TREND_ICON: Record<Trend, LucideIcon> = { UP: ArrowUpRight, FLAT: ArrowRight, DOWN: ArrowDownRight };
+const TREND_TONE: Record<Trend, string> = { UP: TONE.success.text, FLAT: 'text-muted-foreground', DOWN: TONE.destructive.text };
+
+/** A student's band from the Progress Index, the index itself, the trend and any needs-help flags. */
+function ProgressCell({ row }: { row: StudentPerformanceRow }) {
+  const { index, trend, flags } = row.progress;
+  const Arrow = trend ? TREND_ICON[trend] : null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <BandBadge band={row.band} />
+        {index !== null && (
+          <span className="font-semibold tabular-nums" title="Progress Index, out of 100">
+            {index}
+          </span>
+        )}
+        {Arrow && trend && <Arrow role="img" aria-label={TREND_LABEL[trend]} className={cn('size-4', TREND_TONE[trend])} />}
+      </div>
+      {flags.length > 0 && (
+        <ul aria-label="Needs help" className="flex flex-col gap-0.5 text-xs font-medium text-destructive-text">
+          {flags.map((flag) => (
+            <li key={flag}>{PROGRESS_FLAG_LABEL[flag]}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -173,9 +204,12 @@ const MENTOR_LEGEND =
   `Not enough data: fewer than ${RULES.ratingMinCount} ratings and fewer than ${HEALTH.minEvidence} requests answered or expired.`;
 
 const STUDENT_LEGEND =
-  `High: attended at least ${percent(HEALTH.attendance.good)} of ${HEALTH.highSessions}+ agreed sessions, or of ${HEALTH.minEvidence}+ with a mentor rating of ${HEALTH.rating.good}+. ` +
-  `Needs support: attendance under ${percent(HEALTH.attendance.low)}, or mentor rating under ${HEALTH.rating.low}. ` +
-  `Not enough data: fewer than ${HEALTH.minEvidence} agreed sessions due and fewer than ${RULES.ratingMinCount} mentor ratings.`;
+  "Progress Index, out of 100, from all of a student's history whatever the period: attendance 35%, mentor rating 25%, activity against their usual 25% and feedback given 15%. " +
+  'Few sessions count for less, so 2 of 2 scores below 18 of 20. ' +
+  `High: ${HEALTH.progress.high}+. Steady: ${HEALTH.progress.steady} to ${HEALTH.progress.high - 1}. ` +
+  `Needs support: under ${HEALTH.progress.steady}, or any flag (an overdue session, activity dropping for weeks, low attendance or a low mentor rating). ` +
+  `Not enough data: fewer than ${HEALTH.progress.minDue} sessions due, ${RULES.ratingMinCount} mentor ratings or ${HEALTH.progress.minWeeks} weeks of activity. ` +
+  'Messages are counted, never read.';
 
 function MentorRow(r: MentorPerformanceRow) {
   const resolved = r.requests_answered + r.requests_expired;
@@ -206,7 +240,7 @@ function StudentRow(r: StudentPerformanceRow) {
     <TableRow key={r.student.id} className={ROW_TINT[r.band]}>
       <NameCell name={r.student.name} reasons={r.reasons} />
       <TableCell>
-        <BandBadge band={r.band} />
+        <ProgressCell row={r} />
       </TableCell>
       <TableCell>
         <ShareCell share={r.attendance} part={r.sessions_completed} whole={held} band={HEALTH.attendance} />
@@ -229,8 +263,8 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
       <CardHeader>
         <CardTitle>Who's doing well, and who needs support</CardTitle>
         <CardDescription>
-          Bands come from ratings, replies and attendance in the selected period. Counts and ratings only: no messages, notes or feedback comments
-          (D-12).
+          Mentors are banded on ratings and replies in the selected period, students by their Progress Index. Counts and ratings only: no messages,
+          notes or feedback comments (D-12).
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-5">
@@ -266,7 +300,7 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
                   head={
                     <TableRow>
                       <TableHead scope="col">Student</TableHead>
-                      <TableHead scope="col">Band</TableHead>
+                      <TableHead scope="col">Progress</TableHead>
                       <TableHead scope="col">Attendance</TableHead>
                       <TableHead scope="col">Mentor rating</TableHead>
                       <TableHead scope="col">Feedback given</TableHead>

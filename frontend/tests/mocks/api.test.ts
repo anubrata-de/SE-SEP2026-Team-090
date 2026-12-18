@@ -629,15 +629,39 @@ describe('admin performance insights', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it('bands students on attendance and mentor ratings', async () => {
+  it('bands students by their Progress Index, with its reasons', async () => {
     await as(ADMIN);
     const { students } = await api.getPerformance();
-    // Rohan's mentee held one session and missed one.
+    const row = (name: string) => students.find((r) => r.student.name === name)!;
+    // 3 of 3 sessions, feedback on all of them and three 5s from mentors, more active lately.
+    expect(row('Nandini Reddy')).toMatchObject({ band: 'HIGH', progress: { index: 86, trend: 'UP', flags: [] } });
+    expect(row('Nandini Reddy').reasons).toEqual([
+      'Attended 3 of 3 agreed sessions',
+      'Mentors rate them 5.0 on average (3 ratings)',
+      'Gave feedback on 3 of 3 sessions',
+      'More active than a month ago',
+    ]);
+    // One session and one mentor rating are too little to judge, whatever the index.
+    expect(row('Aarav Sen')).toMatchObject({ band: 'NEW', progress: { index: 55 }, sessions_completed: 1, feedback_given: 0 });
+    expect(row('Devika Rajan')).toMatchObject({ band: 'NEW', progress: { index: null, trend: null } });
+    // A held and a missed session, and weeks of little else.
     expect(students.find((r) => r.sessions_completed === 1 && r.sessions_missed === 1)).toMatchObject({ band: 'LOW', attendance: 0.5 });
-    expect(students.find((r) => r.student.name === 'Aarav Sen')).toMatchObject({ band: 'NEW', sessions_completed: 1, feedback_given: 0 });
-    const high = students.filter((r) => r.band === 'HIGH');
-    expect(high.length).toBeGreaterThan(0);
-    expect(high.every((r) => r.attendance === 1)).toBe(true);
+    const order = students.map((r) => ORDER[r.band]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('follows students as weeks pass, but not once their mentorship has finished', async () => {
+    await as(ADMIN);
+    const row = async (name: string) => (await api.getPerformance()).students.find((r) => r.student.name === name)!;
+    expect(await row('Pallavi Naidu')).toMatchObject({ band: 'HIGH', progress: { index: 81 } });
+    clock.advanceDays(70); // Ten silent weeks.
+    const quiet = await row('Pallavi Naidu');
+    expect(quiet).toMatchObject({ band: 'LOW', progress: { index: 49, trend: 'DOWN', engagement: 0.039 } }); // The EWMA decays towards 0.
+    expect(quiet.reasons[0]).toBe('Little activity in recent weeks');
+    // Nandini's mentorship is complete, so her weeks stop where it ended.
+    expect(await row('Nandini Reddy')).toMatchObject({ band: 'HIGH', progress: { index: 86, flags: [] } });
+    const lines = (await api.exportInsightsCsv()).split('\n');
+    expect(lines).toContain('student progress index,Pallavi Naidu,49');
   });
 
   it('narrows to the period', async () => {

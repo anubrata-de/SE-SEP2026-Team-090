@@ -350,6 +350,50 @@ describe("who's doing well, and who needs support", () => {
     expect(rowOf('Student Some').textContent).toContain('75% · 3 of 4');
     expect(screen.getByText("1 verified student without a mentorship yet isn't listed.")).toBeTruthy();
   });
+
+  it("shows each student's Progress Index, its trend and any needs-help flags", async () => {
+    await signIn('admin');
+    const base = await real.getPerformance({ period: 'all' });
+    const s = base.students[0]!;
+    const parts = { attendance: 0.5, rating: null, engagement: 0.2, follow_through: 0.4 };
+    const crafted: PerformanceInsight = {
+      ...base,
+      students: [
+        {
+          ...s,
+          student: { ...s.student, name: 'Student Flagged' },
+          band: 'LOW',
+          reasons: ['No session for 45 days, long for them (usually one every 14 days)', 'Attended 6 of 6 agreed sessions'],
+          progress: { index: 58, trend: 'DOWN', flags: ['OVERDUE_SESSION', 'ACTIVITY_DROPPING'], ...parts },
+        },
+        { ...s, student: { ...s.student, id: -2, name: 'Student Rising' }, band: 'HIGH', progress: { index: 81, trend: 'UP', flags: [], ...parts } },
+        { ...s, student: { ...s.student, id: -3, name: 'Student New' }, band: 'NEW', progress: { index: null, trend: null, flags: [], ...parts } },
+      ],
+    };
+    vi.spyOn(mockApi, 'getPerformance').mockResolvedValue(crafted);
+    await open();
+    const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+    await screen.findByText('Student Flagged');
+    expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeTruthy();
+
+    const flagged = rowOf('Student Flagged');
+    expect(within(flagged).getByText('Needs support')).toBeTruthy();
+    expect(within(flagged).getByText('58')).toBeTruthy();
+    expect(within(flagged).getByRole('img', { name: 'Less active than a month ago' })).toBeTruthy();
+    const flags = within(flagged).getByRole('list', { name: 'Needs help' });
+    expect(within(flags).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Overdue session', 'Activity dropping']);
+    expect(flagged.textContent).toContain('No session for 45 days, long for them');
+
+    const rising = rowOf('Student Rising');
+    expect(within(rising).getByText('81')).toBeTruthy();
+    expect(within(rising).getByRole('img', { name: 'More active than a month ago' })).toBeTruthy();
+    expect(within(rising).queryByRole('list', { name: 'Needs help' })).toBeNull();
+
+    const fresh = rowOf('Student New');
+    expect(within(fresh).getByText('Not enough data')).toBeTruthy();
+    expect(within(fresh).queryByRole('img')).toBeNull(); // No trend yet, and no number.
+    expect(screen.getByText(/^Progress Index, out of 100/)).toBeTruthy();
+  });
 });
 
 describe('activity (D-16)', () => {
