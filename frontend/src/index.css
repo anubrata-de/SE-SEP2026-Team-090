@@ -71,3 +71,20 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
 }
+
+/* Data grids: a cell's content sits in the middle of its row, so a one-line cell lines up with a two-line one beside it. */
+.data-grid .ag-cell {
+  display: flex;
+  align-items: center;
+}
+.data-grid .ag-cell > *,
+.data-grid .ag-cell-value {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.data-grid .ag-cell-wrapper {
+  align-items: center;
+}
+.data-grid .ag-cell-value > button {
+  vertical-align: middle;
+}

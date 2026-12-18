@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { getDb } from '@/mocks/core';
 import { choose, heading, renderApp, seedUser } from '../../setup/render';
+import { gridRowOf } from '../../setup/grid';
 
 // Seed: 11 students and 2 mentors (Kabir Shah, Riya Thomas) are in the queue. Other pending accounts
 // have no pathway or domain on their profile yet, so they wait outside it.
@@ -15,7 +16,7 @@ async function open() {
   return view;
 }
 
-const row = (name: string) => screen.getByRole('cell', { name: new RegExp(`^${name}`) }).closest('tr') as HTMLElement;
+const row = (name: string) => gridRowOf(name);
 
 describe('verification queue (D-11)', () => {
   it('counts who is waiting, oldest first, without full email addresses', async () => {
@@ -25,7 +26,7 @@ describe('verification queue (D-11)', () => {
     expect(screen.getByRole('tab', { name: 'All · 13' })).toBeTruthy();
     expect(screen.getByText(/Showing 13 of 13 · oldest first\. Admins never see full email addresses here\./)).toBeTruthy();
     expect(within(row('Neha Bose')).getByText('IITM email')).toBeTruthy();
-    expect(within(row('Kabir Shah')).getByText('Check against alumni records.')).toBeTruthy();
+    expect(within(row('Kabir Shah')).getByText('Check against alumni records')).toBeTruthy();
     expect(screen.queryByText(/@/)).toBeNull();
   });
 

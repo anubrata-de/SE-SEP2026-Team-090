@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { getDb } from '@/mocks/core';
 import { choose, heading, renderApp, seedUser } from '../../setup/render';
+import { gridRowOf } from '../../setup/grid';
 
 async function open() {
   const view = await renderApp('/admin/users', 'admin');
@@ -10,7 +11,7 @@ async function open() {
   return view;
 }
 
-const row = (name: string) => screen.getByRole('cell', { name: new RegExp(`^${name}`) }).closest('tr') as HTMLElement;
+const row = (name: string) => gridRowOf(name);
 
 async function search(user: Awaited<ReturnType<typeof open>>['user'], text: string) {
   await user.type(screen.getByRole('searchbox', { name: 'Search by name' }), text);

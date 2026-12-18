@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { createContext, useContext, useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { ChevronLeft, ChevronRight, EllipsisVertical, Eye, EyeOff, Search, ShieldCheck, UserX, Users } from 'lucide-react';
 import { api } from '@/api';
+import { DataGrid } from '@/components/DataGrid';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryView } from '@/components/QueryState';
@@ -23,7 +25,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDate } from '@/utils/format';
 import { ROLE_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
@@ -32,6 +33,90 @@ import type { AccountStatus, AdminUserRow, Role } from '@/types';
 
 const ANY = 'any';
 const PAGE_SIZE = 15;
+
+/** The page's actions for a row's menu. Through context, so the columns stay the same between renders. */
+interface UserActions {
+  suspend: (user: AdminUserRow) => void;
+  reinstate: (id: number) => void;
+  hide: (id: number) => void;
+  unhide: (id: number) => void;
+}
+const UserActionsContext = createContext<UserActions | null>(null);
+
+function UserName({ data: u }: ICellRendererParams<AdminUserRow>) {
+  if (!u) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-2 font-semibold">
+      {u.name}
+      {u.hidden && (
+        <Badge variant="neutral">
+          <EyeOff /> Hidden
+        </Badge>
+      )}
+    </span>
+  );
+}
+
+function RowActions({ data: u }: ICellRendererParams<AdminUserRow>) {
+  const actions = useContext(UserActionsContext)!;
+  if (!u || u.role === 'ADMIN' || u.account_status === 'DEACTIVATED') return null;
+  return (
+    <span className="flex justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={`Actions for ${u.name}`}>
+            <EllipsisVertical />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {u.account_status === 'ACTIVE' ? (
+            <DropdownMenuItem onSelect={() => actions.suspend(u)} className="text-destructive-text focus:text-destructive-text">
+              <UserX aria-hidden="true" /> Suspend account
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => actions.reinstate(u.id)}>
+              <ShieldCheck aria-hidden="true" /> Reinstate account
+            </DropdownMenuItem>
+          )}
+          {u.role === 'MENTOR' &&
+            (u.hidden ? (
+              <DropdownMenuItem onSelect={() => actions.unhide(u.id)}>
+                <Eye aria-hidden="true" /> Show in search
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={() => actions.hide(u.id)}>
+                <EyeOff aria-hidden="true" /> Hide from search
+              </DropdownMenuItem>
+            ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </span>
+  );
+}
+
+const USER_COLUMNS: ColDef<AdminUserRow>[] = [
+  { colId: 'name', headerName: 'Name', cellRenderer: UserName, lockVisible: true, flex: 2, minWidth: 200 },
+  { colId: 'role', headerName: 'Role', valueGetter: ({ data }) => data && ROLE_LABEL[data.role] },
+  {
+    colId: 'verification',
+    headerName: 'Verification',
+    minWidth: 190,
+    cellRenderer: ({ data: u }: ICellRendererParams<AdminUserRow>) => (u && u.role !== 'ADMIN' ? <StatusBadge kind="verification" status={u.verification_status} /> : null),
+  },
+  {
+    colId: 'account',
+    headerName: 'Account',
+    cellRenderer: ({ data: u }: ICellRendererParams<AdminUserRow>) => (u ? <StatusBadge kind="account" status={u.account_status} /> : null),
+  },
+  {
+    colId: 'reports',
+    headerName: 'Open reports',
+    cellClass: 'tabular-nums',
+    cellRenderer: ({ data: u }: ICellRendererParams<AdminUserRow>) => (u ? <>{u.open_reports ? <Badge variant="warning">{u.open_reports}</Badge> : '0'}</> : null),
+  },
+  { colId: 'joined', headerName: 'Joined', valueGetter: ({ data }) => data && formatDate(data.created_at), cellClass: 'text-sm text-muted-foreground' },
+  { colId: 'actions', headerName: 'Actions', cellRenderer: RowActions, lockVisible: true, minWidth: 90, maxWidth: 110, resizable: false },
+];
 
 /** R10: suspension cancels pending requests and suspends open mentorships; hiding removes a mentor from search. */
 export function AdminUsersPage() {
@@ -111,76 +196,11 @@ export function AdminUsersPage() {
             <EmptyState icon={Users} title="No users match" />
           ) : (
             <Card className="overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">Name</TableHead>
-                    <TableHead scope="col">Role</TableHead>
-                    <TableHead scope="col">Verification</TableHead>
-                    <TableHead scope="col">Account</TableHead>
-                    <TableHead scope="col">Open reports</TableHead>
-                    <TableHead scope="col">Joined</TableHead>
-                    <TableHead scope="col" className="text-right">
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.items.map((u) => (
-                    <TableRow key={u.id}>
-                      <TableCell className="font-semibold">
-                        <span className="flex flex-wrap items-center gap-2">
-                          {u.name}
-                          {u.hidden && (
-                            <Badge variant="neutral">
-                              <EyeOff /> Hidden
-                            </Badge>
-                          )}
-                        </span>
-                      </TableCell>
-                      <TableCell>{ROLE_LABEL[u.role]}</TableCell>
-                      <TableCell>{u.role !== 'ADMIN' && <StatusBadge kind="verification" status={u.verification_status} />}</TableCell>
-                      <TableCell>
-                        <StatusBadge kind="account" status={u.account_status} />
-                      </TableCell>
-                      <TableCell className="tabular-nums">{u.open_reports ? <Badge variant="warning">{u.open_reports}</Badge> : '0'}</TableCell>
-                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{formatDate(u.created_at)}</TableCell>
-                      <TableCell className="text-right">
-                        {u.role !== 'ADMIN' && u.account_status !== 'DEACTIVATED' && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" aria-label={`Actions for ${u.name}`}>
-                                <EllipsisVertical />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {u.account_status === 'ACTIVE' ? (
-                                <DropdownMenuItem onSelect={() => setSuspending(u)} className="text-destructive-text focus:text-destructive-text">
-                                  <UserX aria-hidden="true" /> Suspend account
-                                </DropdownMenuItem>
-                              ) : (
-                                <DropdownMenuItem onSelect={() => reinstate.mutate(u.id)}>
-                                  <ShieldCheck aria-hidden="true" /> Reinstate account
-                                </DropdownMenuItem>
-                              )}
-                              {u.role === 'MENTOR' &&
-                                (u.hidden ? (
-                                  <DropdownMenuItem onSelect={() => unhide.mutate(u.id)}>
-                                    <Eye aria-hidden="true" /> Show in search
-                                  </DropdownMenuItem>
-                                ) : (
-                                  <DropdownMenuItem onSelect={() => hide.mutate(u.id)}>
-                                    <EyeOff aria-hidden="true" /> Hide from search
-                                  </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <div className="p-5">
+                <UserActionsContext.Provider value={{ suspend: setSuspending, reinstate: reinstate.mutate, hide: hide.mutate, unhide: unhide.mutate }}>
+                  <DataGrid rows={data.items} columns={USER_COLUMNS} label="Users" noun="users" getRowId={(u) => String(u.id)} storageKey="users" serverSide />
+                </UserActionsContext.Provider>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-sm text-muted-foreground">
                 <span>
                   {data.total} user{data.total === 1 ? '' : 's'} · page {data.page} of {pages}

@@ -4,6 +4,7 @@ import { ApiError } from '@/api/errors';
 import { mockApi } from '@/mocks';
 import type { ActivityInsight, PerformanceInsight } from '@/types';
 import { choose, heading, renderApp, signIn } from '../../setup/render';
+import { gridRows } from '../../setup/grid';
 
 // Kept before any test replaces them, to build variations of the real answers.
 const real = { getPerformance: mockApi.getPerformance, getMentorLoad: mockApi.getMentorLoad };
@@ -107,7 +108,7 @@ describe('load, reply times, demand and feedback', () => {
     expect(await table.findAllByRole('row')).toHaveLength(7); // header + 6
     await user.click(screen.getByRole('button', { name: 'Show all 24 mentors' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mentor load' });
-    expect(within(dialog).getAllByRole('row')).toHaveLength(25);
+    await waitFor(() => expect(gridRows(dialog)).toHaveLength(24));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -286,21 +287,21 @@ describe("who's doing well, and who needs support", () => {
     const filter = screen.getByRole('group', { name: 'Filter mentors by band' });
     expect(within(filter).getByRole('button', { name: /^All\s*25$/ }).getAttribute('aria-pressed')).toBe('true');
     await user.click(within(filter).getByRole('button', { name: /^Needs support\s*2$/ }));
-    const rows = within(screen.getByRole('tabpanel')).getAllByRole('row').slice(1);
+    const rows = gridRows(screen.getByRole('tabpanel'));
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.textContent!.includes('Needs support'))).toBe(true);
   });
 
-  it('shows eight rows at first, and all on request', async () => {
+  it('shows eight rows a page, with a pager for the rest', async () => {
     const { user } = await open();
     await user.click(await screen.findByRole('tab', { name: /^Mentors/ }));
-    await screen.findByRole('group', { name: 'Filter mentors by band' });
-    const bodyRows = () => within(screen.getByRole('tabpanel')).getAllByRole('row').length - 1;
-    expect(bodyRows()).toBe(8);
-    await user.click(screen.getByRole('button', { name: 'Show all 25 mentors' }));
-    expect(bodyRows()).toBe(25);
-    await user.click(screen.getByRole('button', { name: 'Show fewer' }));
-    expect(bodyRows()).toBe(8);
+    const panel = screen.getByRole('tabpanel');
+    await waitFor(() => expect(gridRows(panel)).toHaveLength(8));
+    await user.click(within(panel).getByRole('button', { name: 'Go to next page' }));
+    await waitFor(() => expect(panel.querySelector('.ag-paging-row-summary-panel')!.textContent).toMatch(/9\s*to\s*16\s*of\s*25/));
+    expect(gridRows(panel)).toHaveLength(8);
+    await user.click(within(panel).getByRole('button', { name: 'Go to last page' }));
+    await waitFor(() => expect(gridRows(panel)).toHaveLength(1));
   });
 
   it('lists students, and says how many have no mentorship yet', async () => {
@@ -329,7 +330,7 @@ describe("who's doing well, and who needs support", () => {
     };
     vi.spyOn(mockApi, 'getPerformance').mockResolvedValue(crafted);
     const { user } = await open();
-    const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+    const rowOf = (name: string) => screen.getByText(name).closest('.ag-row') as HTMLElement;
     await user.click(await screen.findByRole('tab', { name: /^Mentors/ }));
     await screen.findByText('Mentor Judged');
     expect(rowOf('Mentor Judged').textContent).toContain('4.7 · 3');
@@ -345,7 +346,7 @@ describe("who's doing well, and who needs support", () => {
     expect(screen.getByText('No mentors in this band for the period.')).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /^Students/ }));
-    expect(within(rowOf('Student None')).getByText('–')).toBeTruthy();
+    expect(within(rowOf('Student None')).getAllByText('–').length).toBeGreaterThan(0); // No feedback to count yet
     expect(rowOf('Student Some').textContent).toContain('2 of 3');
     expect(rowOf('Student Some').textContent).toContain('75% · 3 of 4');
     expect(screen.getByText("1 verified student without a mentorship yet isn't listed.")).toBeTruthy();
@@ -372,7 +373,7 @@ describe("who's doing well, and who needs support", () => {
     };
     vi.spyOn(mockApi, 'getPerformance').mockResolvedValue(crafted);
     await open();
-    const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+    const rowOf = (name: string) => screen.getByText(name).closest('.ag-row') as HTMLElement;
     await screen.findByText('Student Flagged');
     expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeTruthy();
 

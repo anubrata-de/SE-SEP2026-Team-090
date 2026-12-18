@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { ArrowRight, ChevronLeft, ChevronRight, Lock, ScrollText } from 'lucide-react';
 import { api } from '@/api';
+import { DataGrid } from '@/components/DataGrid';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryView } from '@/components/QueryState';
@@ -11,10 +13,9 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDate, formatTime } from '@/utils/format';
 import { useTitle } from '@/hooks/useTitle';
-import type { AuditEntityType } from '@/types';
+import type { AuditEntityType, AuditEntry } from '@/types';
 
 const ANY = 'any';
 const PAGE_SIZE = 25;
@@ -27,6 +28,34 @@ const ENTITY_LABEL: Record<AuditEntityType, string> = {
   TAG: 'Tag',
   SETTING: 'Setting',
 };
+
+const When = ({ data: row }: ICellRendererParams<AuditEntry>) =>
+  row ? (
+    <span className="text-sm">
+      {formatDate(row.created_at)}
+      <span className="block text-muted-foreground">{formatTime(row.created_at)}</span>
+    </span>
+  ) : null;
+const Actor = ({ data: row }: ICellRendererParams<AuditEntry>) => (row ? <>{row.actor ? row.actor.name : <Badge variant="dashed">SYSTEM</Badge>}</> : null);
+const Change = ({ data: row }: ICellRendererParams<AuditEntry>) =>
+  !row ? null : row.from_status || row.to_status ? (
+    <span className="flex items-center gap-1.5 font-mono text-[13px]">
+      {row.from_status ?? '—'}
+      <ArrowRight className="size-3.5 text-muted-foreground" aria-label="to" />
+      {row.to_status ?? '—'}
+    </span>
+  ) : (
+    <>—</>
+  );
+
+const AUDIT_COLUMNS: ColDef<AuditEntry>[] = [
+  { colId: 'when', headerName: 'When', cellRenderer: When, lockVisible: true, minWidth: 140 },
+  { colId: 'actor', headerName: 'Actor', cellRenderer: Actor },
+  { colId: 'record', headerName: 'Record', valueGetter: ({ data }) => data && `${ENTITY_LABEL[data.entity_type]} #${data.entity_id}`, cellClass: 'text-sm' },
+  { colId: 'action', headerName: 'Action', field: 'action', cellClass: 'font-mono text-[13px]' },
+  { colId: 'change', headerName: 'Change', cellRenderer: Change, minWidth: 200 },
+  { colId: 'reason', headerName: 'Reason', valueGetter: ({ data }) => data?.reason ?? '', cellClass: 'text-sm text-subtle', flex: 2, minWidth: 220 },
+];
 
 /** R11: one row per status change; nobody can edit or delete them. */
 export function AdminAuditLogPage() {
@@ -87,45 +116,9 @@ export function AdminAuditLogPage() {
             <EmptyState icon={ScrollText} title="No matching rows" />
           ) : (
             <Card className="overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">When</TableHead>
-                    <TableHead scope="col">Actor</TableHead>
-                    <TableHead scope="col">Record</TableHead>
-                    <TableHead scope="col">Action</TableHead>
-                    <TableHead scope="col">Change</TableHead>
-                    <TableHead scope="col">Reason</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.items.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {formatDate(row.created_at)}
-                        <span className="block text-muted-foreground">{formatTime(row.created_at)}</span>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">{row.actor ? row.actor.name : <Badge variant="dashed">SYSTEM</Badge>}</TableCell>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {ENTITY_LABEL[row.entity_type]} #{row.entity_id}
-                      </TableCell>
-                      <TableCell className="font-mono text-[13px]">{row.action}</TableCell>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {row.from_status || row.to_status ? (
-                          <span className="flex items-center gap-1.5 font-mono text-[13px]">
-                            {row.from_status ?? '—'}
-                            <ArrowRight className="size-3.5 text-muted-foreground" aria-label="to" />
-                            {row.to_status ?? '—'}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-[280px] text-sm text-subtle">{row.reason ?? ''}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <div className="p-5">
+                <DataGrid rows={data.items} columns={AUDIT_COLUMNS} label="Audit log" noun="rows" getRowId={(row) => String(row.id)} storageKey="audit-log" serverSide />
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-sm text-muted-foreground">
                 <span>
                   {data.total} rows · page {data.page} of {pages}
