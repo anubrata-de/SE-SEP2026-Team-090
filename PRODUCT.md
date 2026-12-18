@@ -20,7 +20,7 @@
 | Role | Who | How they get the role |
 |---|---|---|
 | Guest | Anyone not logged in | Sees the landing, login and register pages only |
-| Student | IITM BS student (mentee) | Signs up with an IITM email; an admin verifies them (D-11) |
+| Student | IITM BS student (mentee) | Signs up with an IITM email; an admin verifies them (D-11), or, while an admin has automatic verification on, they're verified once their profile is filled in (D-17) |
 | Mentor | Recent graduates and alumni only; current students can't mentor (D-10) | Applies; an admin verifies them (D-11) |
 | Admin | Program team | Created by a setup script; never signs up |
 | System | Scheduled background jobs | Expires requests, sends reminders, computes match scores, writes the audit log |
@@ -59,7 +59,7 @@ One account has exactly one role. Student access requires proof of ownership of 
 | Report or block a user | ✓ | ✓ | — | M1 Q-07 |
 | Review reports; warn or suspend users | — | — | ✓ | |
 | Manage tag lists (pathways, domains, skills) | — | — | ✓ | |
-| Change rule settings | — | — | ✓ | D-09 |
+| Change rule settings | — | — | ✓ | D-09, D-17 |
 | Insights dashboard and CSV export | — | Own stats | ✓ | US-09, US-11; course note, 22 Oct |
 | View the audit log | — | — | Read-only | R11 |
 
@@ -89,7 +89,7 @@ For `GET /mentorships/{id}`, the admin response contains only `mentorship_status
 | Notification | In-app alert | type, payload, read_at | User |
 | AuditLog | Every status change | actor (user or SYSTEM), entity, entity_id, from_status, to_status, reason, created_at | Any entity |
 | SignIn | One sign-in, kept for 90 days (D-16) | user, signed_in_at | User |
-| Setting | Admin-editable rule values | key, value | — |
+| Setting | Admin-editable rule values, and the automatic verification switch (D-17) | key, value | — |
 
 **Design choices**
 
@@ -100,7 +100,7 @@ For `GET /mentorships/{id}`, the admin response contains only `mentorship_status
 - A one-off call is a mentorship with at most one agreed session, so both modes share one flow. Declined or cancelled unconfirmed proposals do not consume that allowance; proposal history is retained.
 - Match scores are not stored. They are computed from tags when a student searches, so they never go stale.
 - `accepting_requests` is an on/off field, not a status. Making it a status would multiply states ("verified-and-paused", "verified-and-full").
-- Tags come from admin-managed lists, not free text, so "ML" and "Machine Learning" don't become different skills.
+- Tags come from shared lists. Admins manage them, and students can add interests and skills (D-18). Added terms are put into one spelling first, so "ML" and "Machine Learning" don't become different skills.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -184,8 +184,8 @@ When a mentorship becomes PAUSED, SUSPENDED, COMPLETED or ENDED, existing propos
 | PROPOSED → SCHEDULED | The other participant | Mentorship and both accounts are ACTIVE; one-off allowance has not been consumed | Both participants are notified; counted as an agreed session in admin insights (D-13) |
 | PROPOSED → DECLINED | The other participant | — | The proposer is notified |
 | PROPOSED → CANCELLED | The proposer | — | — |
-| SCHEDULED → COMPLETED | Either participant | The scheduled time has passed | Opens feedback for 14 days (D-07); for a one-off mentorship, System completes the mentorship |
-| SCHEDULED → MISSED | Either participant | The scheduled time has passed | — |
+| SCHEDULED → COMPLETED | The mentor | The scheduled time has passed | Opens feedback for 14 days (D-07), so a student can only rate a session the mentor says took place; for a one-off mentorship, System completes the mentorship |
+| SCHEDULED → MISSED | The mentor | The scheduled time has passed | The mentor says who missed it: the student, the mentor or both. Only the student's misses count against them |
 | SCHEDULED → CANCELLED | Either participant | Before the scheduled time | The other participant is notified |
 
 <!-- /coderabbit-ai-generated:v1 -->
@@ -285,3 +285,5 @@ Every decision gets a row here. Code that implements a decision references its I
 | D-14 | 2026-11-04 | The frontend is React 18 + TypeScript (strict), with Vite, React Router, TanStack Query and Tailwind CSS | Typed statuses catch mismatches with this design at build time, and Vite provides the `VITE_USE_MOCKS` switch for M2 | Vue 3 | Team-agreed (4 Nov) |
 | D-15 | 2026-12-11 | Verified mentors can search mentors, to pick one to refer a student to. They see the same cards students see, never themselves, and never another mentor's full page or suggestions. Mentors who aren't verified can't search | A referral (US-05) needs a way to pick a mentor, and the cards hold nothing a student can't already see. Unverified mentors have no requests to refer, and stay out of the mentoring flow (D-11) | A referral-only endpoint listing a few mentors for one pending request; no picker, only a name in the decline note | Proposed |
 | D-16 | 2026-12-12 | Every sign-in is saved as who and when, nothing else, and deleted after 90 days. Admins see counts only: how many students signed in on each of the last 30 days, and each week's sign-ups, verifications, requests and agreed sessions for the last 12 weeks. Days are India time | Admins need to see whether students use the platform (US-11), and `last_login_at` keeps only the latest sign-in, so it can't show a trend. Counts, never names, follow D-12, and 90 days is enough for a term's trend without keeping a long history of when people sign in | Only `last_login_at`; keeping sign-ins for good; listing who signed in | Proposed |
+| D-17 | 2026-12-14 | An admin can switch on automatic verification for students. While it's on, a student who signs up is verified as soon as their profile has a pathway and a domain, without waiting in the queue. It's off by default. Students already in the queue when it's switched on, students an admin has rejected, and every mentor still wait for an admin. Amends D-11 | Answers the D-11 watch item: with every student sign-up waiting for an admin, the queue can grow quickly. A student signs in with their IITM Google Workspace account, which already shows they're a student, while a mentor's alumni status needs a person to check it. Each automatic verification is in the audit log, made by the system | Verifying mentors automatically too; verifying the whole queue at once when the switch goes on; on by default | Proposed |
+| D-18 | 2026-12-15 | Students can add interests and skills to the shared lists from their profile, put into one spelling first. Pathways stay admin-only, and admins can rename or retire any tag. Suggestions also count related terms, including the mentor's job title, from a table the team maintains, and the reasons name the related pair | A fixed list can't cover every interest, and matching only identical tags misses good mentors: a student interested in Data science should see an AI engineer. A table keeps each match explainable (US-10). **Watch:** added terms show for everyone with no approval step | Admin approval for each new term; text embeddings or a language model; free text on each profile | Team-agreed (15 Dec) |

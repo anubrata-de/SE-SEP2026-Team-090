@@ -17,6 +17,7 @@ interface ConfirmButtonProps extends Omit<ButtonProps, 'onClick' | 'title'> {
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   destructive?: boolean;
   pending?: boolean;
   onConfirm: () => void;
@@ -27,6 +28,7 @@ export function ConfirmButton({
   title,
   description,
   confirmLabel,
+  cancelLabel = 'Keep it',
   destructive,
   pending,
   onConfirm,
@@ -48,7 +50,7 @@ export function ConfirmButton({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             className={destructive ? buttonVariants({ variant: 'destructive' }) : undefined}
             onClick={() => {

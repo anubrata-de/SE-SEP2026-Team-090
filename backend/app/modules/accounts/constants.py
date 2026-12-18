@@ -73,6 +73,7 @@ class UserAuditAction(StrEnum):
 
 
 ADMIN_ALLOWLIST_REASON = "On the admin allowlist"
+AUTO_VERIFY_REASON = "Verified automatically: a new student filled in their profile (D-17)"
 
 # The admin's user list: rows per page unless the caller asks for another size, and the longest name to search for.
 USERS_PAGE_SIZE = 20

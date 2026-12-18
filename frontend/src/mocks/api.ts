@@ -5,6 +5,7 @@ import {
   CAREER_KINDS,
   DECLINE_REASONS,
   MODES,
+  MISSED_BY,
   MODES_OFFERED,
   REQUEST_STATUSES,
   STUDENT_LEVELS,
@@ -19,22 +20,38 @@ import {
   type MentorDetail,
   type MentorPerformanceRow,
   type MentorSuggestion,
+  type SuggestionTier,
   type Paginated,
   type PerformanceBand,
   type PerformanceInsight,
+  type PossibleDuplicate,
   type RatingSummary,
   type Report,
   type RequestStatus,
   type Settings,
   type StudentPerformanceRow,
+  type Tag,
+  type TagGroups,
+  type TagUsage,
   type VerificationQueueItem,
 } from '@/types';
 import { CAREER_EARLIEST_YEAR, CAREER_MAX_ENTRIES, sortCareer } from '@/utils/career';
 import { HEALTH } from '@/utils/health';
 import { addDays, clock, daysBetween } from '@/mocks/clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
+import { MATCH_WEIGHTS, relatedReason, similarity } from '@/mocks/semantics';
+import { coach } from '@/mocks/coach';
+import { ENGAGEMENT_MIN_WEEKS, RATING_PRIOR_FALLBACK, assess, baseline, weeklyActivity, type Evidence, type Platform, type Progress } from '@/mocks/progress';
+
+// Suggestion tiers, as in the backend's discovery/constants.py.
+const SUGGESTION_LIMIT = 10;
+const STRONG_MATCH_LIMIT = 6;
+const STRONG_MATCH_MIN_COSINE = 0.5;
+import { likeness } from '@/mocks/tagDuplicates';
+import { knownTerm, termMatches, validTerm } from '@/mocks/tagMatches';
+import { termName } from '@/mocks/terms';
 import { makeMockSignupToken, readMockGoogleCredential, readMockSignupToken, type MockSignupClaims } from '@/mocks/google';
-import { MOCK_ADMIN_EMAILS } from '@/mocks/seed';
+import { DEFAULT_SETTINGS, MOCK_ADMIN_EMAILS } from '@/mocks/seed';
 import {
   audit,
   availability,
@@ -90,6 +107,27 @@ function periodStart(period: InsightsPeriod | undefined): string {
   if (period === '30d') return addDays(clock.nowIso(), -30);
   if (period === 'term') return addDays(clock.nowIso(), -120);
   return '';
+}
+
+const AUTO_VERIFY_REASON = 'Verified automatically: a new student filled in their profile (D-17)';
+
+/** PENDING → VERIFIED, audited and notified. `actorId` null is the system (D-17). */
+function markVerified(d: Db, user: UserRow, actorId: number | null, reason: string | null = null): void {
+  user.verification_status = 'VERIFIED';
+  user.verified_at = clock.nowIso();
+  audit(d, actorId, 'USER', user.id, 'VERIFY', 'PENDING', 'VERIFIED', reason);
+  const student = user.role === 'STUDENT';
+  notify(d, user.id, 'ACCOUNT_VERIFIED', 'Your account is verified', student ? 'You can now send mentoring requests.' : 'Students can now find you and send requests.', student ? '/mentors' : '/mentor');
+}
+
+/**
+ * D-17: while the switch is on, a student whose profile is filled in for the first time is verified at
+ * once. Students already in the queue, and anyone an admin rejected, still wait for an admin.
+ */
+function verifyNewStudent(d: Db, user: UserRow): void {
+  if (d.settings.auto_verify_students && user.verification_status === 'PENDING' && !user.rejected_at) {
+    markVerified(d, user, null, AUTO_VERIFY_REASON);
+  }
 }
 
 function markProfileEdited(user: UserRow): void {
@@ -256,27 +294,29 @@ function eligibility(d: Db, student: UserRow, mentorId: number): Eligibility {
   return ok;
 }
 
-// ---- Matching (US-10): weighted tag overlap, worked out at search time --------
+// ---- Matching (US-10) ------------------------------------------------------------
 
 function matchScore(d: Db, studentId: number, mentorId: number): { score: number; reasons: string[] } {
   const sp = d.student_profiles.find((p) => p.user_id === studentId);
   const mp = mentorProfileRow(d, mentorId);
   if (!sp) return { score: 0, reasons: [] };
-  const mine = groupTags(d, sp.tag_ids);
-  const theirs = new Set(mp.tag_ids);
+  return matchTags(groupTags(d, sp.tag_ids), new Set(mp.tag_ids));
+}
+
+function matchTags(mine: TagGroups, theirs: ReadonlySet<number>): { score: number; reasons: string[] } {
   const reasons: string[] = [];
   let score = 0;
   for (const t of mine.pathways.filter((x) => theirs.has(x.id))) {
-    score += 3;
+    score += MATCH_WEIGHTS.PATHWAY;
     reasons.push(`Same pathway: ${t.name}`);
   }
   for (const t of mine.domains.filter((x) => theirs.has(x.id))) {
-    score += 2;
+    score += MATCH_WEIGHTS.DOMAIN;
     reasons.push(`Same domain: ${t.name}`);
   }
   const skills = mine.skills.filter((x) => theirs.has(x.id)).length;
   if (skills) {
-    score += skills;
+    score += skills * MATCH_WEIGHTS.SKILL;
     reasons.push(`${skills} of your skills match`);
   }
   return { score, reasons };
@@ -298,6 +338,12 @@ function otherParticipant(m: MentorshipRow, userId: number): number {
 function ownSession(d: Db, user: UserRow, sessionId: number): { s: SessionRow; m: MentorshipRow } {
   const s = d.sessions.find((x) => x.id === sessionId) ?? notFound('That session');
   return { s, m: ownMentorship(d, user, s.mentorship_id) };
+}
+
+/** Only the mentor says whether a session happened, so a student can't mark their own attendance, or rate a session
+ * that didn't take place. */
+function requireMentorOf(user: UserRow, m: MentorshipRow): void {
+  if (user.id !== m.mentor_id) forbidden('Only the mentor can mark whether a session happened.');
 }
 
 /** D-13: proposals and confirmations need an ACTIVE mentorship and two ACTIVE accounts. */
@@ -378,10 +424,21 @@ function reportView(d: Db, r: Db['reports'][number]): Report {
   };
 }
 
+/** A switch is a boolean in the defaults (D-17); every other setting is a number. */
+function isSwitch(key: keyof Settings): boolean {
+  return typeof DEFAULT_SETTINGS[key] === 'boolean';
+}
+
+function shownSetting(value: Settings[keyof Settings]): string {
+  return typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value);
+}
+
 function validateSettings(next: Settings): void {
-  const entries = Object.entries(next) as [keyof Settings, number][];
+  const entries = Object.entries(next) as [keyof Settings, unknown][];
   for (const [key, value] of entries) {
-    if (!Number.isInteger(value) || value < 1 || value > 1000) {
+    if (isSwitch(key)) {
+      if (typeof value !== 'boolean') invalid('A switch is either on or off.', { [key]: 'type' });
+    } else if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > 1000) {
       invalid('Every setting must be a whole number of at least 1.', { [key]: 'range' });
     }
   }
@@ -583,28 +640,95 @@ function mentorBand(rating: RatingSummary, answered: number, resolved: number): 
   return { band: high ? 'HIGH' : 'STEADY', reasons };
 }
 
-function studentBand(rating: RatingSummary, completed: number, missed: number): { band: PerformanceBand; reasons: string[] } {
-  const held = completed + missed;
-  const hasRating = rating.average !== null;
-  const hasSessions = held >= HEALTH.minEvidence;
-  const attendance = held ? completed / held : 0;
-  const lowAttendance = hasSessions && attendance < HEALTH.attendance.low;
-  const lowRating = hasRating && (rating.average as number) < HEALTH.rating.low;
-  const attended = held ? `Attended ${completed} of ${count(held, 'agreed session')}` : 'No agreed sessions due yet';
-  const rated = ratingFact(rating);
-  const reasons = lowRating && !lowAttendance ? [rated, attended] : [attended, rated];
-  if (!hasSessions && !hasRating) return { band: 'NEW', reasons };
-  if (lowAttendance || lowRating) return { band: 'LOW', reasons };
-  const strongRating = hasRating && (rating.average as number) >= HEALTH.rating.good;
-  const high =
-    hasSessions &&
-    attendance >= HEALTH.attendance.good &&
-    (!hasRating || strongRating) &&
-    (held >= HEALTH.highSessions || strongRating);
-  return { band: high ? 'HIGH' : 'STEADY', reasons };
-}
-
 const BAND_ORDER: Record<PerformanceBand, number> = { HIGH: 0, LOW: 1, STEADY: 2, NEW: 3 };
+
+const threePlaces = (part: number | null) => (part === null ? null : Math.round(part * 1000) / 1000);
+
+/** Each student's Progress Index from all their history up to now (backend insights/service.py `_progress`). */
+function studentProgress(d: Db, studentIds: number[]): Map<number, Progress> {
+  const now = clock.nowIso();
+  const thisWeek = mondayOf(indiaDay(now));
+  const weekOf = (iso: string) => mondayOf(indiaDay(iso));
+  const mentorshipById = new Map(d.mentorships.map((m) => [m.id, m]));
+  const sessionById = new Map(d.sessions.map((s) => [s.id, s]));
+  const mentorRatings = d.feedback.filter((f) => {
+    const session = sessionById.get(f.session_id);
+    return session !== undefined && mentorshipById.get(session.mentorship_id)?.mentor_id === f.given_by;
+  });
+
+  const evidence = new Map<number, Evidence>();
+  for (const studentId of studentIds) {
+    const mentorships = d.mentorships.filter((m) => m.student_id === studentId);
+    const ids = new Set(mentorships.map((m) => m.id));
+    const sessions = d.sessions.filter((s) => ids.has(s.mentorship_id));
+    const sessionIds = new Set(sessions.map((s) => s.id));
+    const completed = sessions.filter((s) => s.status === 'COMPLETED');
+    const agreed = sessions.filter((s) => s.confirmed_at !== null);
+    const feedbackGiven = d.feedback.filter((f) => sessionIds.has(f.session_id) && f.given_by === studentId);
+
+    // Complete India-time weeks from the one their first mentorship began in. With no open mentorship left, they
+    // stop at the week the last ended in.
+    const weeks: number[] = [];
+    if (mentorships.length) {
+      const open = mentorships.some((m) => m.status === 'ACTIVE' || m.status === 'PAUSED');
+      const lastEnd = mentorships.map((m) => m.ended_at ?? now).sort().at(-1)!;
+      const end = open ? thisWeek : [thisWeek, shiftDay(weekOf(lastEnd), 7)].sort()[0]!;
+      const tally = (moments: string[]) => {
+        const counts = new Map<string, number>();
+        for (const iso of moments) counts.set(weekOf(iso), (counts.get(weekOf(iso)) ?? 0) + 1);
+        return (week: string) => counts.get(week) ?? 0;
+      };
+      const held = tally(completed.map((s) => s.scheduled_at));
+      const sent = tally(d.messages.filter((m) => m.sender_id === studentId).map((m) => m.created_at));
+      const rated = tally(feedbackGiven.map((f) => f.created_at));
+      for (let week = weekOf(mentorships.map((m) => m.started_at).sort()[0]!); week < end; week = shiftDay(week, 7)) {
+        weeks.push(weeklyActivity(held(week), sent(week), rated(week)));
+      }
+    }
+
+    // The overdue-session flag looks at ACTIVE mentorships only, and not when a session in one is booked.
+    const active = mentorships.filter((m) => m.status === 'ACTIVE');
+    const activeIds = new Set(active.map((m) => m.id));
+    const theirs = sessions.filter((s) => activeIds.has(s.mentorship_id));
+    let overdue: Evidence['overdue'] = null;
+    if (active.length && !theirs.some((s) => s.status === 'SCHEDULED' && s.scheduled_at > now)) {
+      const start = active.map((m) => m.started_at).sort()[0]!;
+      const heldAt = theirs.filter((s) => s.status === 'COMPLETED').map((s) => s.scheduled_at);
+      overdue = {
+        sessions: heldAt.length,
+        active_days: daysBetween(start, now),
+        days_since: daysBetween(heldAt.length ? heldAt.sort().at(-1)! : start, now),
+      };
+    }
+
+    evidence.set(studentId, {
+      completed: completed.length,
+      missed: sessions.filter((s) => s.status === 'MISSED' && s.missed_by !== 'MENTOR').length,
+      ratings: d.feedback.filter((f) => sessionIds.has(f.session_id) && f.given_by !== studentId).map((f) => f.rating),
+      weeks,
+      active: active.length > 0,
+      overdue,
+      agreed: agreed.length,
+      proposed: agreed.filter((s) => s.proposed_by === studentId).length,
+    });
+  }
+
+  const baselines = [...evidence.values()]
+    .filter((found) => found.weeks.length >= ENGAGEMENT_MIN_WEEKS)
+    .map((found) => baseline(found.weeks).mean)
+    .sort((a, b) => a - b);
+  const middle = Math.floor(baselines.length / 2);
+  const platform: Platform = {
+    rating_mean: mentorRatings.length ? mentorRatings.reduce((sum, f) => sum + f.rating, 0) / mentorRatings.length : RATING_PRIOR_FALLBACK,
+    activity_median: !baselines.length
+      ? 0
+      : baselines.length % 2
+        ? baselines[middle]!
+        : (baselines[middle - 1]! + baselines[middle]!) / 2,
+    rating_min_count: d.settings.rating_min_count,
+  };
+  return new Map([...evidence].map(([studentId, found]) => [studentId, assess(found, platform)]));
+}
 
 function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
   const start = periodStart(period);
@@ -659,27 +783,38 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
 
   const verifiedStudents = d.users.filter((u) => u.role === 'STUDENT' && counted(u));
   const withMentorship = verifiedStudents.filter((u) => d.mentorships.some((m) => m.student_id === u.id));
+  const assessed = studentProgress(d, withMentorship.map((u) => u.id));
   const students = withMentorship
     .map((u): StudentPerformanceRow => {
-      const sessions = sessionsOf(u.id, 'student_id');
+      // A session only the mentor missed isn't the student's.
+      const sessions = sessionsOf(u.id, 'student_id').filter((s) => !(s.status === 'MISSED' && s.missed_by === 'MENTOR'));
       const completed = sessions.filter((s) => s.status === 'COMPLETED');
       const missed = sessions.length - completed.length;
-      const rating = ratingOf(ratingsOf(u.id, 'student_id'), min);
+      const found = assessed.get(u.id)!;
       return {
         student: person(d, u.id),
-        ...studentBand(rating, completed.length, missed),
+        band: found.band,
+        reasons: found.reasons,
+        progress: {
+          index: found.index,
+          trend: found.trend,
+          flags: found.flags,
+          attendance: threePlaces(found.attendance),
+          rating: threePlaces(found.rating),
+          engagement: threePlaces(found.engagement),
+          initiative: threePlaces(found.initiative),
+        },
         sessions_completed: completed.length,
         sessions_missed: missed,
         attendance: sessions.length ? completed.length / sessions.length : null,
-        rating,
+        rating: ratingOf(ratingsOf(u.id, 'student_id'), min),
         feedback_given: completed.filter((s) => d.feedback.some((f) => f.session_id === s.id && f.given_by === u.id)).length,
       };
     })
     .sort(
       (a, b) =>
         BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
-        (b.attendance ?? 0) - (a.attendance ?? 0) ||
-        b.sessions_completed - a.sessions_completed ||
+        (b.progress.index ?? -1) - (a.progress.index ?? -1) ||
         a.student.name.localeCompare(b.student.name),
     );
 
@@ -687,6 +822,20 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
 }
 
 // ---- The mock API -----------------------------------------------------------------
+
+
+// The most possible duplicate tags the admin list shows (backend DUPLICATES_LIMIT).
+const DUPLICATES_LIMIT = 50;
+
+/** Two tags of one type, or 400 for one tag twice or different types, and 404 for a missing one. */
+function twoTags(d: Db, firstId: number, secondId: number, field: string): [Tag, Tag] {
+  if (firstId === secondId) invalid('Choose two different tags.', { [field]: 'invalid' });
+  const first = d.tags.find((t) => t.id === firstId);
+  const second = d.tags.find((t) => t.id === secondId);
+  if (!first || !second) notFound('That tag');
+  if (first.type !== second.type) invalid('Tags must be in the same list.', { [field]: 'invalid' });
+  return [first, second];
+}
 
 export const mockApi: Api = {
   // Accounts and roles ----------------------------------------------------------
@@ -839,10 +988,7 @@ export const mockApi: Api = {
       const admin = requireRole(d, 'ADMIN');
       const user = userById(d, userId);
       if (user.verification_status !== 'PENDING') conflict('INVALID_TRANSITION', `${user.name} is not waiting for verification.`);
-      user.verification_status = 'VERIFIED';
-      user.verified_at = clock.nowIso();
-      audit(d, admin.id, 'USER', user.id, 'VERIFY', 'PENDING', 'VERIFIED');
-      notify(d, user.id, 'ACCOUNT_VERIFIED', 'Your account is verified', user.role === 'STUDENT' ? 'You can now send mentoring requests.' : 'Students can now find you and send requests.', user.role === 'STUDENT' ? '/mentors' : '/mentor');
+      markVerified(d, user, admin.id);
     }),
 
   rejectUser: (userId, reason) =>
@@ -865,6 +1011,7 @@ export const mockApi: Api = {
     handle((d) => {
       const user = requireRole(d, 'STUDENT');
       const p = d.student_profiles.find((x) => x.user_id === user.id) ?? notFound('Your profile');
+      const wasFilledIn = profileComplete(d, user);
       if (!STUDENT_LEVELS.includes(input.level)) invalid('Choose your level.', { level: 'required' });
       p.level = input.level;
       p.expected_graduation = requireText(input.expected_graduation, 'expected_graduation', 'Expected graduation', 4, 7);
@@ -873,6 +1020,7 @@ export const mockApi: Api = {
       saveLinks(p, input as unknown as Record<string, unknown>);
       p.tag_ids = validateTagIds(d, input.tag_ids);
       markProfileEdited(user);
+      if (!wasFilledIn && profileComplete(d, user)) verifyNewStudent(d, user);
       return studentProfileView(d, user.id);
     }),
 
@@ -932,6 +1080,32 @@ export const mockApi: Api = {
         domains: p.domains,
         skills: p.skills,
       };
+    }),
+
+  addStudentTerm: (input) =>
+    handle((d) => {
+      const student = requireRole(d, 'STUDENT');
+      if (!['DOMAIN', 'SKILL'].includes(input.type)) invalid('Choose an interest or skill.', { type: 'invalid' });
+      const raw = requireText(input.name, 'name', 'Term', 1, 160);
+      const name = termName(raw);
+      if (!validTerm(name)) {
+        invalid('Enter a term with a letter or number and 2 to 40 characters after normalization.', { name: 'invalid' });
+      }
+      const { tag: known, retired } = knownTerm(d, input.type, name);
+      if (known) return known;
+      if (retired) conflict('TAG_INACTIVE', 'This term has been retired.');
+      const tag = { id: nextId(d, 'tags'), type: input.type, name, active: true };
+      d.tags.push(tag);
+      audit(d, student.id, 'TAG', tag.id, 'CREATE', null, 'ACTIVE');
+      return tag;
+    }),
+
+  matchStudentTerm: (params) =>
+    handle((d) => {
+      requireRole(d, 'STUDENT');
+      if (!['DOMAIN', 'SKILL'].includes(params.type)) invalid('Choose an interest or skill.', { type: 'invalid' });
+      if (params.q.length > 160) invalid('Type at most 160 characters.', { q: 'invalid' });
+      return termMatches(d, params.type, params.q);
     }),
 
   listTags: (params) =>
@@ -1017,19 +1191,47 @@ export const mockApi: Api = {
   getMentorSuggestions: () =>
     handle((d) => {
       const student = requireRole(d, 'STUDENT');
-      return d.users
+      const activeTags = (ids: number[] = []) => d.tags.filter((tag) => tag.active && ids.includes(tag.id));
+      const mine = activeTags(d.student_profiles.find((profile) => profile.user_id === student.id)?.tag_ids);
+      const myGroups = groupTags(d, mine.map((tag) => tag.id));
+
+      const found = d.users
         .filter(isDiscoverableMentor)
-        .filter((u) => availability(d, mentorProfileRow(d, u.id)) === 'OPEN' && !relationship(d, student.id, u.id) && !isBlockedPair(d, student.id, u.id))
-        .map((u): MentorSuggestion => {
-          const { score, reasons } = matchScore(d, student.id, u.id);
-          return { ...mentorCard(d, u.id, student), score, reasons: reasons.slice(0, 4) };
+        .flatMap((user) => {
+          const profile = mentorProfileRow(d, user.id);
+          if (availability(d, profile) !== 'OPEN' || relationship(d, student.id, user.id) || isBlockedPair(d, student.id, user.id)) return [];
+
+          const { rank, related } = similarity(mine, activeTags(profile.tag_ids), profile.current_role);
+          if (!rank) return [];
+          const { score, reasons } = matchTags(myGroups, new Set(profile.tag_ids));
+          const sharesPathway = myGroups.pathways.some((tag) => profile.tag_ids.includes(tag.id));
+          const tier: SuggestionTier = sharesPathway && Math.sqrt(rank) >= STRONG_MATCH_MIN_COSINE ? 'STRONG' : 'RELATED';
+          return [{ user, name: user.name.toLowerCase(), rank, score, tier, reasons: [...reasons, ...related.map(relatedReason)] }];
         })
-        .filter((s) => s.score > 0)
-        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-        .slice(0, 3);
+        .sort((a, b) => {
+          const byScore = b.rank - a.rank || b.score - a.score;
+          if (byScore) return byScore;
+          return a.name === b.name ? a.user.id - b.user.id : a.name < b.name ? -1 : 1;
+        });
+      // Strong matches first, then related fields, up to SUGGESTION_LIMIT. Strong matches keep at least
+      // STRONG_MATCH_LIMIT places and take any that related fields can't fill.
+      const allRelated = found.filter((m) => m.tier === 'RELATED');
+      const strong = found.filter((m) => m.tier === 'STRONG').slice(0, Math.max(STRONG_MATCH_LIMIT, SUGGESTION_LIMIT - allRelated.length));
+      const related = allRelated.slice(0, SUGGESTION_LIMIT - strong.length);
+      return [...strong, ...related].map(
+        ({ user, score, reasons, tier }): MentorSuggestion => ({ ...mentorCard(d, user.id, student), score, reasons: reasons.slice(0, 4), tier }),
+      );
     }),
 
   // Mentoring requests -------------------------------------------------------------
+  coachRequest: (input) =>
+    handle((d) => {
+      requireRole(d, 'STUDENT');
+      const mentor = d.users.find((u) => u.id === input.mentor_id);
+      if (!isDiscoverableMentor(mentor)) notFound('That mentor');
+      return coach(d, input, mentor, d.users.filter((u) => isDiscoverableMentor(u) && u.id !== mentor.id));
+    }),
+
   createRequest: (input) =>
     handle((d) => {
       const student = requireRole(d, 'STUDENT');
@@ -1307,6 +1509,7 @@ export const mockApi: Api = {
         confirmed_at: null,
         created_at: clock.nowIso(),
         completed_at: null,
+        missed_by: null,
       };
       d.sessions.push(row);
       touch(m);
@@ -1373,6 +1576,7 @@ export const mockApi: Api = {
     handle((d) => {
       const user = requireRole(d, 'STUDENT', 'MENTOR');
       const { s, m } = ownSession(d, user, sessionId);
+      requireMentorOf(user, m);
       if (s.status !== 'SCHEDULED') conflict('INVALID_TRANSITION', `This session is ${s.status.toLowerCase()}.`);
       if (s.scheduled_at > clock.nowIso()) conflict('TOO_EARLY', 'You can mark a session complete once its time has passed.');
       s.status = 'COMPLETED';
@@ -1388,13 +1592,16 @@ export const mockApi: Api = {
       return sessionView(d, s, user.id);
     }),
 
-  markSessionMissed: (sessionId) =>
+  markSessionMissed: (sessionId, missedBy) =>
     handle((d) => {
       const user = requireRole(d, 'STUDENT', 'MENTOR');
+      if (!MISSED_BY.includes(missedBy)) invalid('Say who missed the session.', { missed_by: 'required' });
       const { s, m } = ownSession(d, user, sessionId);
+      requireMentorOf(user, m);
       if (s.status !== 'SCHEDULED') conflict('INVALID_TRANSITION', `This session is ${s.status.toLowerCase()}.`);
       if (s.scheduled_at > clock.nowIso()) conflict('TOO_EARLY', 'You can mark a session missed once its time has passed.');
       s.status = 'MISSED';
+      s.missed_by = missedBy;
       touch(m);
       audit(d, user.id, 'SESSION', s.id, 'MISSED', 'SCHEDULED', 'MISSED');
       return sessionView(d, s, user.id);
@@ -1637,8 +1844,71 @@ export const mockApi: Api = {
       if (input.active !== undefined && input.active !== tag.active) {
         audit(d, admin.id, 'TAG', tag.id, input.active ? 'ACTIVATE' : 'DEACTIVATE', tag.active ? 'ACTIVE' : 'INACTIVE', input.active ? 'ACTIVE' : 'INACTIVE');
         tag.active = input.active;
+        // Switched back on, a merged tag is its own term again.
+        if (input.active) d.tag_merges = d.tag_merges.filter((m) => m.tag_id !== tag.id);
       }
       return tag;
+    }),
+
+  listTagDuplicates: () =>
+    handle((d) => {
+      requireRole(d, 'ADMIN');
+      const uses = new Map<number, number>();
+      for (const profile of [...d.student_profiles, ...d.mentor_profiles]) {
+        for (const id of profile.tag_ids) uses.set(id, (uses.get(id) ?? 0) + 1);
+      }
+      const usage = (tag: Tag): TagUsage => ({ ...tag, uses: uses.get(tag.id) ?? 0 });
+      const dismissed = new Set(d.tag_dismissals.map((x) => `${x.tag_id}:${x.other_tag_id}`));
+      const found: PossibleDuplicate[] = [];
+      for (const type of TAG_TYPES) {
+        const active = d.tags
+          .filter((t) => t.active && t.type === type)
+          .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id - b.id);
+        active.forEach((a, i) => {
+          for (const b of active.slice(i + 1)) {
+            if (dismissed.has(`${Math.min(a.id, b.id)}:${Math.max(a.id, b.id)}`)) continue;
+            const pair = likeness(a.name, b.name);
+            if (!pair) continue;
+            const [first, second] = [a, b].sort((x, y) => (uses.get(y.id) ?? 0) - (uses.get(x.id) ?? 0) || x.id - y.id);
+            found.push({ tags: [usage(first!), usage(second!)], signal: pair.signal, score: Math.round(pair.score * 100) / 100 });
+          }
+        });
+      }
+      const byName = (x: PossibleDuplicate, i: 0 | 1) => x.tags[i].name.toLowerCase();
+      found.sort((x, y) => y.score - x.score || byName(x, 0).localeCompare(byName(y, 0)) || byName(x, 1).localeCompare(byName(y, 1)));
+      return found.slice(0, DUPLICATES_LIMIT);
+    }),
+
+  dismissTagDuplicate: (tagIds) =>
+    handle((d) => {
+      const admin = requireRole(d, 'ADMIN');
+      const [low, high] = twoTags(d, tagIds[0], tagIds[1], 'tag_ids')
+        .map((t) => t.id)
+        .sort((a, b) => a - b) as [number, number];
+      if (!d.tag_dismissals.some((x) => x.tag_id === low && x.other_tag_id === high)) {
+        d.tag_dismissals.push({ tag_id: low, other_tag_id: high, dismissed_by: admin.id, dismissed_at: clock.nowIso() });
+      }
+    }),
+
+  mergeTag: (tagId, intoId) =>
+    handle((d) => {
+      const admin = requireRole(d, 'ADMIN');
+      const [merged, kept] = twoTags(d, tagId, intoId, 'into_id');
+      if (!kept.active) conflict('TAG_INACTIVE', `Switch on “${kept.name}” before merging into it.`);
+      let moved = 0;
+      for (const profile of [...d.student_profiles, ...d.mentor_profiles]) {
+        if (!profile.tag_ids.includes(merged.id)) continue;
+        if (!profile.tag_ids.includes(kept.id)) moved += 1;
+        profile.tag_ids = [...new Set(profile.tag_ids.map((id) => (id === merged.id ? kept.id : id)))];
+      }
+      for (const r of d.requests) if (r.decision_tag_id === merged.id) r.decision_tag_id = kept.id;
+      // Tags merged into this one now lead to the kept tag, so a merge is always one step.
+      for (const m of d.tag_merges) if (m.into_tag_id === merged.id) m.into_tag_id = kept.id;
+      d.tag_merges = d.tag_merges.filter((m) => m.tag_id !== merged.id);
+      d.tag_merges.push({ tag_id: merged.id, into_tag_id: kept.id, merged_by: admin.id, merged_at: clock.nowIso() });
+      audit(d, admin.id, 'TAG', merged.id, 'MERGE', merged.name, kept.name, `Merged into tag ${kept.id}; ${moved} profiles moved.`);
+      merged.active = false;
+      return { kept, merged, profiles_moved: moved };
     }),
 
   getSettings: () =>
@@ -1653,7 +1923,7 @@ export const mockApi: Api = {
       const next = { ...d.settings, ...input };
       validateSettings(next);
       for (const key of Object.keys(input) as (keyof Settings)[]) {
-        if (d.settings[key] !== next[key]) audit(d, admin.id, 'SETTING', 0, `SET ${key}`, String(d.settings[key]), String(next[key]));
+        if (d.settings[key] !== next[key]) audit(d, admin.id, 'SETTING', 0, `SET ${key}`, shownSetting(d.settings[key]), shownSetting(next[key]));
       }
       d.settings = next;
       return d.settings;
@@ -1702,6 +1972,9 @@ export const mockApi: Api = {
         ...unmetDemand(d).map((u) => ['unmet demand', u.tag.name, u.students]),
         ...perf.mentors.map((r) => ['mentor performance', r.mentor.name, r.band]),
         ...perf.students.map((r) => ['student performance', r.student.name, r.band]),
+        // As of now, whatever the period. Blank with no data yet.
+        ...perf.students.map((r) => ['student progress index', r.student.name, r.progress.index ?? '']),
+        ...perf.students.flatMap((r) => r.progress.flags.map((flag) => ['student progress flag', r.student.name, flag])),
       ];
       return lines.map((row) => row.map(csvEscape).join(',')).join('\n');
     }),

@@ -10,6 +10,7 @@ import { Field } from '@/components/Field';
 import { BackLink } from '@/components/PageHeader';
 import { LoadingBlock, QueryView, Spinner } from '@/components/QueryState';
 import { StatusBadge } from '@/components/StatusBadge';
+import { StudentDialog } from '@/components/StudentDialog';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,7 +38,7 @@ function EndDialog({ mentorship }: { mentorship: Mentorship }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost">
+        <Button variant="ghost" className="text-destructive-text hover:text-destructive-text">
           <X /> End early
         </Button>
       </DialogTrigger>
@@ -180,6 +181,7 @@ export function MentorshipPage() {
   const resume = useAction(() => api.resumeMentorship(Number(id)), { success: 'Mentorship resumed' });
   const complete = useAction(() => api.completeMentorship(Number(id)), { success: 'Marked as complete' });
   const isStudent = me.role === 'STUDENT';
+  const [studentOpen, setStudentOpen] = useState(false);
 
   return (
     <>
@@ -194,7 +196,21 @@ export function MentorshipPage() {
               <Card className="flex flex-wrap items-center justify-between gap-5 px-6 py-5">
                 <div className="flex min-w-0 flex-col gap-2.5">
                   <h1 className="text-2xl font-bold leading-tight sm:text-[28px]">
-                    {m.student.name} and {m.mentor.name}
+                    {/* The mentor can always read their mentee's profile, as they could while the request was pending. */}
+                    {m.mentor.id === me.id ? (
+                      <button
+                        type="button"
+                        title={`About ${otherFirst}`}
+                        aria-haspopup="dialog"
+                        onClick={() => setStudentOpen(true)}
+                        className="rounded text-left underline decoration-muted-foreground decoration-dotted decoration-2 underline-offset-[6px] transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {m.student.name}
+                      </button>
+                    ) : (
+                      m.student.name
+                    )}{' '}
+                    and {m.mentor.name}
                   </h1>
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge kind="mentorship" status={m.status} />
@@ -241,6 +257,7 @@ export function MentorshipPage() {
                   <SafetyActions mentorship={m} other={other} />
                 </div>
               </Card>
+              {m.mentor.id === me.id && <StudentDialog studentId={m.student.id} open={studentOpen} onOpenChange={setStudentOpen} />}
 
               <StatusNotice m={m} otherFirst={otherFirst} isStudent={isStudent} />
 

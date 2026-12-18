@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -20,9 +20,9 @@ export const COLOUR_KEY: { tone: Tone; label: string }[] = [
   { tone: 'neutral', label: 'Held or finished' },
 ];
 
-export function ColourKey({ className }: { className?: string }) {
+export function ColourKey({ className, id }: { className?: string; id?: string }) {
   return (
-    <ul className={cn('flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-subtle', className)} aria-label="Colour key">
+    <ul id={id} className={cn('flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-subtle', className)} aria-label="Colour key">
       {COLOUR_KEY.map((k) => (
         <li key={k.tone} className="flex items-center gap-1.5">
           <span aria-hidden="true" className={cn('size-2.5 rounded-full', TONE[k.tone].dot)} />
@@ -30,6 +30,61 @@ export function ColourKey({ className }: { className?: string }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** How long a dashboard shows its colour key before folding it into a dot. */
+export const KEY_SHOWN_MS = 3000;
+
+// The key's own colours round a wheel, so the folded dot hints at what it opens.
+const KEY_WHEEL =
+  'conic-gradient(hsl(var(--warning-mark)), hsl(var(--success-mark)), hsl(var(--primary)), hsl(var(--destructive)), hsl(var(--muted-foreground)), hsl(var(--warning-mark)))';
+
+/**
+ * The dashboards' colour key. It shows for a few seconds, then folds into a rainbow dot; clicking the dot
+ * opens it again, and clicking the open key folds it. It stays open while the pointer is on it, and once
+ * someone has opened or folded it themselves it no longer folds on its own.
+ */
+export function FoldingColourKey({ className }: { className?: string }) {
+  const [open, setOpen] = useState(true);
+  const [chosen, setChosen] = useState(false);
+  const [hovering, setHovering] = useState(false);
+  const list = useId();
+
+  useEffect(() => {
+    if (!open || chosen || hovering) return undefined;
+    const timer = window.setTimeout(() => setOpen(false), KEY_SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, chosen, hovering]);
+
+  // The whole pill takes the click; the button inside is what a keyboard reaches, and its click bubbles here.
+  const toggle = () => {
+    setChosen(true);
+    setOpen((was) => !was);
+  };
+
+  return (
+    <div
+      onClick={toggle}
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+      className={cn(
+        'cursor-pointer items-center gap-3 rounded-full border border-button-edge/40 bg-card shadow-neu-xs transition-[padding] duration-300 motion-reduce:transition-none',
+        open ? 'py-2 pl-2 pr-4' : 'p-2',
+        className,
+      )}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={list}
+        aria-label={open ? 'Hide the colour key' : 'Show the colour key'}
+        className="flex size-5 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        <span aria-hidden="true" className="size-4 rounded-full shadow-neu-xs" style={{ background: KEY_WHEEL }} />
+      </button>
+      <ColourKey className={cn('animate-in fade-in-0 motion-reduce:animate-none', !open && 'hidden')} id={list} />
+    </div>
   );
 }
 
@@ -109,7 +164,7 @@ interface PanelProps {
 export function Panel({ title, icon: Icon, tone, count, action, children, className }: PanelProps) {
   const id = `panel-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`;
   return (
-    <section className={cn('flex min-w-0 flex-col gap-2.5', className)} aria-labelledby={id}>
+    <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-labelledby={id}>
       <div className="flex min-h-9 items-center justify-between gap-3">
         <h2 id={id} className="flex items-center gap-2 text-[17px] font-bold">
           <span className={cn('flex size-7 items-center justify-center rounded-lg', TONE[tone].soft, TONE[tone].text)}>
@@ -136,7 +191,7 @@ export function RowList({ children }: { children: ReactNode }) {
   );
 }
 
-const ROW = 'relative flex items-center gap-3 py-3 pl-5 pr-4 before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-r-full';
+const ROW = 'relative flex items-center gap-3 py-3.5 pl-5 pr-4 before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-r-full';
 
 /**
  * One row: a coloured bar on the left in the row's tone, and a tinted background when the row

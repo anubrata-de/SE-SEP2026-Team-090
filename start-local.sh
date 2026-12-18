@@ -144,7 +144,7 @@ start() {
   disown %%
 }
 
-say "Starting the backend on $backend_url and the frontend on $frontend_url…"
+say "Starting the backend on $backend_url and the frontend on ${frontend_url}…"
 start "[backend]  " sh -c 'cd "$1" && exec .venv/bin/python -m app' sh "$backend"
 start "[frontend] " sh -c 'cd "$1" && exec npm run dev' sh "$frontend"
 

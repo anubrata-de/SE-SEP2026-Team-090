@@ -11,6 +11,8 @@ from app.modules.requests.constants import (
     ALREADY_TRIED_MAX,
     ALREADY_TRIED_MIN,
     DECLINE_NOTE_MAX,
+    CoachTipCode,
+    FitLevel,
     QUESTION_STORED_MAX,
     DeclineReason,
     RequestStatus,
@@ -26,6 +28,39 @@ class CreateRequestIn(Model):
     # From question_min_chars to question_max_chars (D-06), checked against the current rules.
     question: str = Field(max_length=QUESTION_STORED_MAX)
     mode: Mode
+
+
+class CoachIn(Model):
+    """A draft request, for the coach. Nothing is saved, so the fields can be incomplete."""
+
+    mentor_id: int
+    decision_tag_id: int | None = None
+    already_tried: str = Field(default="", max_length=ALREADY_TRIED_MAX)
+    question: str = Field(default="", max_length=QUESTION_STORED_MAX)
+
+
+class CoachTip(Model):
+    code: CoachTipCode
+    message: str
+
+
+class CoachMentor(Model):
+    id: int
+    name: str
+    current_role: str
+
+
+class CoachFit(Model):
+    level: FitLevel
+    message: str
+    # Open mentors whose experience is closer to the question, when the fit is weak.
+    better: list[CoachMentor]
+
+
+class CoachOut(Model):
+    tips: list[CoachTip]
+    # None when the draft is too short to judge, or names nothing to compare without the text model.
+    fit: CoachFit | None
 
 
 class DeclineRequestIn(Model):

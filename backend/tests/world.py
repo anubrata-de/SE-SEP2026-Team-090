@@ -107,12 +107,16 @@ class World:
         assert response.status_code == 201, response.text
         return response.json()["id"]
 
-    def held(self, student: TestClient, mentor: TestClient, mentorship_id: int, *, missed: bool = False) -> int:
-        """The id of an agreed session whose time has passed, marked complete, or missed. Takes two hours."""
+    def held(
+        self, student: TestClient, mentor: TestClient, mentorship_id: int, *, missed: bool = False, missed_by: str = "STUDENT"
+    ) -> int:
+        """The id of an agreed session whose time has passed, marked complete, or missed (by the student unless told
+        otherwise), by the mentor. Takes two hours."""
         session_id = self.proposed(student, mentorship_id, hours=1)
         assert mentor.post(f"/api/v1/sessions/{session_id}/confirm", json={}).status_code == 200
         clock.advance(hours=2)
-        marked = student.post(f"/api/v1/sessions/{session_id}/{'missed' if missed else 'complete'}", json={})
+        path = f"/api/v1/sessions/{session_id}/{'missed' if missed else 'complete'}"
+        marked = mentor.post(path, json={"missed_by": missed_by} if missed else {})
         assert marked.status_code == 200, marked.text
         return session_id
 

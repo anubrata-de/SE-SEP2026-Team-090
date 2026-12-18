@@ -12,6 +12,8 @@ def main() -> None:
         host="127.0.0.1",
         port=settings.port,
         reload=settings.app_env == "development",
+        # The app ends its notification streams when told to stop. This is the limit for anything else still open.
+        timeout_graceful_shutdown=2,
     )
 
 

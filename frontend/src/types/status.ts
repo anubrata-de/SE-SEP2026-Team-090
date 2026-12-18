@@ -33,6 +33,10 @@ export const SESSION_STATUSES = [
 ] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
+/** Who the mentor says missed a MISSED session. Only the student's misses count against them. */
+export const MISSED_BY = ['STUDENT', 'MENTOR', 'BOTH'] as const;
+export type MissedBy = (typeof MISSED_BY)[number];
+
 export const REPORT_STATUSES = ['OPEN', 'RESOLVED'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 
@@ -61,6 +65,14 @@ export type CareerKind = (typeof CAREER_KINDS)[number];
 /** How an admin insight rates a mentor or student. Derived from counts, never stored. */
 export const PERFORMANCE_BANDS = ['HIGH', 'STEADY', 'LOW', 'NEW'] as const;
 export type PerformanceBand = (typeof PERFORMANCE_BANDS)[number];
+
+/** A student's weekly activity now, against 4 weeks ago (the Progress Index). */
+export const TRENDS = ['UP', 'FLAT', 'DOWN'] as const;
+export type Trend = (typeof TRENDS)[number];
+
+/** Needs-help signals from the Progress Index. Any one makes a student LOW, whatever the index. */
+export const PROGRESS_FLAGS = ['OVERDUE_SESSION', 'ACTIVITY_DROPPING', 'ATTENDANCE_CONCERN', 'RATING_CONCERN'] as const;
+export type ProgressFlag = (typeof PROGRESS_FLAGS)[number];
 
 /** Whether a mentor can take a new request right now (R5). Not a status: derived. */
 export type Availability = 'OPEN' | 'FULL' | 'NOT_ACCEPTING';

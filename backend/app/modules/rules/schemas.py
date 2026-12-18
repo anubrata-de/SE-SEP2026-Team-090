@@ -1,4 +1,4 @@
-from pydantic import ConfigDict, StrictInt, field_validator
+from pydantic import ConfigDict, StrictBool, StrictInt, field_validator
 
 from app.common.schemas import Model
 from app.modules.rules.constants import RULE_VALUE_MAX, RULE_VALUE_MIN
@@ -25,10 +25,13 @@ class RulesUpdateIn(Model):
     rating_min_count: RuleValue = None
     inactivity_nudge_days: RuleValue = None
     stale_flag_days: RuleValue = None
+    auto_verify_students: StrictBool | None = None  # A switch: true or false (D-17).
 
     @field_validator("*")
     @classmethod
-    def _in_range(cls, value: int | None) -> int | None:
+    def _in_range(cls, value: int | bool | None) -> int | bool | None:
+        if isinstance(value, bool):
+            return value
         if value is not None and not RULE_VALUE_MIN <= value <= RULE_VALUE_MAX:
             raise ValueError(f"Every setting must be a whole number from {RULE_VALUE_MIN} to {RULE_VALUE_MAX}.")
         return value

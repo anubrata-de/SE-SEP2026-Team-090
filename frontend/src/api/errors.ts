@@ -31,6 +31,7 @@ export type ErrorCode =
   | 'FEEDBACK_EXISTS'
   | 'THREAD_CLOSED'
   | 'NO_EDIT_SINCE_REJECTION'
+  | 'TAG_INACTIVE'
   | 'TAG_EXISTS'
   | 'NETWORK';
 

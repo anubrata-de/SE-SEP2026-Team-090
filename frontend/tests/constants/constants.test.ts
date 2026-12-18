@@ -10,7 +10,7 @@ import {
 } from '@/constants/iitmEmail';
 import * as labels from '@/constants/labels';
 import { RULES } from '@/constants/rules';
-import { BAND_LABEL, BAND_TONE, TONE, TONE_MEANING, toneEdge, type Tone } from '@/constants/tone';
+import { BAND_LABEL, BAND_TONE, COUNT_TONE, TONE, TONE_MEANING, deadlineTone, toneEdge, type Tone } from '@/constants/tone';
 import { MENTORSHIP_STATUSES, REQUEST_STATUSES, SESSION_STATUSES } from '@/types';
 
 const TONES = Object.keys(TONE_MEANING) as Tone[];
@@ -32,6 +32,15 @@ describe('the colour key (DESIGN.md)', () => {
     expect(edge).toContain('before:w-1');
     expect(edge).toContain('before:left-0');
     expect(edge).toContain('before:bg-warning-mark');
+  });
+
+  it('turns a deadline amber within 2 days and red on its last day', () => {
+    expect([7, 3, 2, 1, 0, -1].map(deadlineTone)).toEqual(['default', 'default', 'warning', 'destructive', 'destructive', 'destructive']);
+  });
+
+  it('makes alert counts red and attention counts amber, both with white text', () => {
+    expect(COUNT_TONE.alert).toBe('bg-destructive text-white');
+    expect(COUNT_TONE.attention).toBe('bg-warning text-white');
   });
 
   it('gives every performance band a tone and a word', () => {
@@ -78,6 +87,8 @@ describe('status labels', () => {
       labels.ADMIN_ACTION_LABEL,
       labels.ROLE_LABEL,
       labels.TAG_TYPE_LABEL,
+      labels.PROGRESS_FLAG_LABEL,
+      labels.TREND_LABEL,
     ];
     for (const map of maps) {
       for (const value of Object.values(map)) {

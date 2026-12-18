@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, notifyManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage, isApiError } from '@/api';
 
@@ -25,6 +25,14 @@ export const queryClient = new QueryClient({
   },
 });
 
+/**
+ * Resolves once components have heard of the latest cache changes. TanStack Query tells them a tick after
+ * the cache changes, so a page navigated to any sooner renders with the old user and its guards send it back.
+ */
+export function cacheChangesSeen(): Promise<void> {
+  return new Promise((resolve) => notifyManager.schedule(resolve));
+}
+
 interface ActionOptions<TData, TVars> {
   /** Toast shown on success. */
   success?: string | ((data: TData, vars: TVars) => string);
@@ -47,6 +55,7 @@ export function useAction<TVars = void, TData = unknown>(
     onSuccess: async (data, vars) => {
       await client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
       await client.invalidateQueries({ queryKey: ['me'] });
+      await cacheChangesSeen(); // so a page onSuccess navigates to sees the new user
       const message = typeof options.success === 'function' ? options.success(data, vars) : options.success;
       if (message) toast.success(message);
       options.onSuccess?.(data, vars);

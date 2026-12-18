@@ -42,6 +42,20 @@ export function toneEdge(tone: Tone): string {
   return `relative before:absolute before:inset-y-6 before:left-0 before:w-1 before:rounded-r-full ${TONE[tone].edge}`;
 }
 
+/**
+ * The tone of a deadline that needs someone to act: blue while there's time, amber within 2 days,
+ * red on the last day, so the most urgent item on a page is the one that stands out.
+ */
+export function deadlineTone(daysLeft: number): Tone {
+  return daysLeft <= 1 ? 'destructive' : daysLeft <= 2 ? 'warning' : 'default';
+}
+
+/** Solid count bubbles in the navigation: red for open safety reports, amber for a queue waiting on you. */
+export const COUNT_TONE = {
+  alert: 'bg-destructive text-white',
+  attention: 'bg-warning text-white',
+} as const;
+
 /** Bands on the admin performance table. */
 export const BAND_TONE: Record<PerformanceBand, Tone> = {
   HIGH: 'success',

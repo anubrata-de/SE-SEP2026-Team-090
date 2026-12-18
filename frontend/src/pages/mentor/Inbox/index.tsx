@@ -13,7 +13,7 @@ import { SessionSummary } from '@/components/SessionSummary';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CapacityPanel } from '@/pages/mentor/components/CapacityPanel';
 import { DeclineDialog } from '@/pages/mentor/Inbox/components/DeclineDialog';
-import { StudentDialog } from '@/pages/mentor/Inbox/components/StudentDialog';
+import { StudentDialog } from '@/components/StudentDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,7 +23,7 @@ import { daysUntil, formatDay } from '@/utils/format';
 import { DECLINE_REASON_LABEL, LEVEL_LABEL, MODE_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { RULES } from '@/constants/rules';
-import { toneEdge } from '@/constants/tone';
+import { deadlineTone, toneEdge } from '@/constants/tone';
 import { useTitle } from '@/hooks/useTitle';
 import type { MentoringRequest, MentorProfile } from '@/types';
 
@@ -44,7 +44,7 @@ function PendingCard({ request, profile }: { request: MentoringRequest; profile:
   });
 
   return (
-    <Card className={`flex flex-col gap-4 px-5 py-5 sm:px-6 ${toneEdge(days <= 2 ? 'warning' : 'default')}`}>
+    <Card className={`flex flex-col gap-4 px-5 py-5 sm:px-6 ${toneEdge(deadlineTone(days))}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <PersonAvatar name={request.student.name} />
@@ -63,7 +63,7 @@ function PendingCard({ request, profile }: { request: MentoringRequest; profile:
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge variant="neutral">{MODE_LABEL[request.mode]}</Badge>
-          <Badge variant={days <= 2 ? 'warning' : 'default'}>{days <= 1 ? 'Expires within a day' : `Expires in ${days} days`}</Badge>
+          <Badge variant={deadlineTone(days)}>{days <= 1 ? 'Expires within a day' : `Expires in ${days} days`}</Badge>
         </div>
       </div>
       <div className="flex flex-col gap-1.5">

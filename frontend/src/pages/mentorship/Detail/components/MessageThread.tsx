@@ -23,7 +23,7 @@ function closedReason(m: Mentorship): string | null {
 
 /** US-06: an asynchronous thread (not live chat), the only channel besides session links (R7). */
 export function MessageThread({ mentorship, viewerId }: { mentorship: Mentorship; viewerId: number }) {
-  const messages = useQuery({ queryKey: ['messages', mentorship.id], queryFn: () => api.listMessages(mentorship.id), refetchInterval: 30_000 });
+  const messages = useQuery({ queryKey: ['messages', mentorship.id], queryFn: () => api.listMessages(mentorship.id) });
   const [body, setBody] = useState('');
   const send = useAction((text: string) => api.postMessage(mentorship.id, text), { onSuccess: () => setBody('') });
   const listRef = useRef<HTMLOListElement>(null);

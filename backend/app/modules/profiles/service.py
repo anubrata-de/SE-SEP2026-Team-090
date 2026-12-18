@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 from app.common.clock import utcnow
 from app.common.locks import get_for_update
 from app.errors import ApiError, forbidden, not_found
-from app.modules.accounts.constants import Role, UserAuditAction
+from app.modules.accounts import verification
+from app.modules.accounts.constants import AUTO_VERIFY_REASON, Role, UserAuditAction, VerificationStatus
 from app.modules.accounts.models import User
 from app.modules.audit import service as audit
 from app.modules.audit.constants import AuditEntity
@@ -61,12 +62,16 @@ def filled_in(db: Session, user_ids: Iterable[int]) -> set[int]:
     return {
         user_id
         for user_id, chosen in tags_by_user(db, user_ids).items()
-        if FILLED_IN_TAG_TYPES <= {tag.type for tag in chosen}
+        if _is_filled_in(chosen)
     }
 
 
 def _tags_of(db: Session, user_id: int) -> list[Tag]:
     return tags_by_user(db, [user_id])[user_id]
+
+
+def _is_filled_in(chosen: Iterable[Tag]) -> bool:
+    return FILLED_IN_TAG_TYPES <= {tag.type for tag in chosen}
 
 
 def _replace_tags(db: Session, user_id: int, chosen: Sequence[Tag]) -> None:
@@ -145,7 +150,8 @@ def update_student_profile(db: Session, user: User, body: StudentProfileIn) -> S
     profile = get_for_update(db, StudentProfile, _student_profile(user).user_id)
     assert profile is not None
     chosen = tags.resolve_for_profile(db, body.tag_ids)
-    current_tags = _ids(_tags_of(db, user.id))
+    previous_tags = _tags_of(db, user.id)
+    current_tags = _ids(previous_tags)
     current_career = _career(profile)
     before = (profile.level, profile.expected_graduation, profile.summary, current_career, _links(profile), current_tags)
 
@@ -161,9 +167,26 @@ def update_student_profile(db: Session, user: User, body: StudentProfileIn) -> S
 
     if (profile.level, profile.expected_graduation, profile.summary, career, _links(profile), _ids(chosen)) != before:
         _mark_edited(user)
+    if not _is_filled_in(previous_tags) and _is_filled_in(chosen):
+        _verify_new_student(db, user)
     db.commit()
     db.refresh(profile, ["career_steps"])
     return _student_out(db, profile)
+
+
+def _verify_new_student(db: Session, user: User) -> None:
+    """D-17: while the switch is on, a student whose profile is filled in for the first time is verified
+    without waiting for an admin. Their IITM Google Workspace sign-in already shows they're a student.
+
+    Students already in the queue when it was switched on, and anyone an admin has rejected, still wait
+    for an admin. Mentors always do (D-10, D-11).
+    """
+    if not get_rules(db).auto_verify_students:
+        return
+    locked = get_for_update(db, User, user.id)
+    assert locked is not None
+    if locked.verification_status == VerificationStatus.PENDING and locked.rejected_at is None:
+        verification.mark_verified(db, locked, actor_id=None, reason=AUTO_VERIFY_REASON)
 
 
 def student_view(db: Session, viewer: User, student_id: int) -> StudentView:

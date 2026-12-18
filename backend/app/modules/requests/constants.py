@@ -53,6 +53,23 @@ class RequestAuditAction(StrEnum):
     CANCEL = "CANCEL"
 
 
+class CoachTipCode(StrEnum):
+    """What the request coach suggests changing (coach.py)."""
+
+    NO_QUESTION = "NO_QUESTION"
+    TOO_MANY_QUESTIONS = "TOO_MANY_QUESTIONS"
+    VAGUE = "VAGUE"
+    TRIED_THIN = "TRIED_THIN"
+    REPEATS_TRIED = "REPEATS_TRIED"
+    PATHWAY_NOT_OFFERED = "PATHWAY_NOT_OFFERED"
+
+
+class FitLevel(StrEnum):
+    GOOD = "GOOD"
+    PARTIAL = "PARTIAL"
+    WEAK = "WEAK"
+
+
 ALREADY_TRIED_MIN, ALREADY_TRIED_MAX = 10, 1000
 # The question's length is the question_min_chars and question_max_chars rules (D-06); this caps what's stored.
 QUESTION_STORED_MAX = 1000

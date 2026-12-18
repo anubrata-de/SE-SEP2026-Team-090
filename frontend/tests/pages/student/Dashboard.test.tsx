@@ -25,6 +25,27 @@ describe('student dashboard', () => {
     expect(screen.getByRole('link', { name: /Find a mentor/ }).getAttribute('href')).toBe('/mentors');
   });
 
+  it('suggests as many mentors as the student can still ask, coloured by tier and named in words', async () => {
+    await open();
+    const panel = await screen.findByRole('region', { name: 'Suggested mentors' });
+    // Aarav has 2 of 3 pending requests: room for one more, so one suggestion.
+    const rows = await within(panel).findAllByRole('link', { name: /, (strong match|related field)$/ });
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]!).getByText(/^(Strong match|Related field)$/)).toBeTruthy();
+  });
+
+  it('shows no suggestions once every request place is taken', async () => {
+    const db = getDb();
+    const student = aarav();
+    const free = db.users.find((u) => u.name === 'Sana Kapoor')!;
+    const pending = db.requests.find((r) => r.student_id === student && r.status === 'PENDING')!;
+    db.requests.push({ ...pending, id: 9_999, mentor_id: free.id });
+    await open();
+    const panel = await screen.findByRole('region', { name: 'Suggested mentors' });
+    expect(await within(panel).findByText(/You have 3 pending requests, the most at a time/)).toBeTruthy();
+    expect(within(panel).queryAllByRole('link', { name: /, (strong match|related field)$/ })).toHaveLength(0);
+  });
+
   it('counts pending requests and mentorships against the limits', async () => {
     await open();
     await waitFor(() => expect(within(statLabel('Pending requests')).getByText('Waiting for replies')).toBeTruthy());

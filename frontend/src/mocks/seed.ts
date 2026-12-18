@@ -4,6 +4,7 @@ import type {
   DeclineReason,
   Mode,
   ModesOffered,
+  MissedBy,
   NotificationType,
   RequestStatus,
   Role,
@@ -32,11 +33,14 @@ const AARAV_EMAIL = '22f1000101@ds.study.iitm.ac.in';
 const NEHA_EMAIL = '23f1000207@ds.study.iitm.ac.in';
 
 export const DEMO_ACCOUNTS = [
-  { key: 'student', label: 'Student', name: 'Aarav Sen', email: AARAV_EMAIL, note: 'Verified student with requests, two mentorships and sessions' },
-  { key: 'mentor', label: 'Mentor', name: 'Meera Iyer', email: 'meera.iyer@alumni.iitm.ac.in', note: 'Verified mentor with two pending requests and a session to confirm' },
-  { key: 'admin', label: 'Admin', name: 'Program Admin', email: 'mentoring.admin@study.iitm.ac.in', note: 'Program admin: insights, verification, reports, settings' },
-  { key: 'pending', label: 'Pending student', name: 'Neha Bose', email: NEHA_EMAIL, note: 'Waiting for admin verification' },
-  { key: 'rejected', label: 'Rejected mentor', name: 'Tarun Bhat', email: 'tarun.bhat@alumni.iitm.ac.in', note: 'Rejected application: edit the profile, then resubmit' },
+  { key: 'student', label: 'Student', name: 'Aarav Sen', email: AARAV_EMAIL },
+  { key: 'mentor', label: 'Mentor', name: 'Meera Iyer', email: 'meera.iyer@alumni.iitm.ac.in' },
+  { key: 'other-mentor', label: 'Mentor', name: 'Vikram Rao', email: 'vikram.rao@alumni.iitm.ac.in' },
+  { key: 'admin', label: 'Admin', name: 'Program Admin', email: 'mentoring.admin@study.iitm.ac.in' },
+  // Neha starts out waiting for verification and Tarun rejected, but an admin can change that, so they're
+  // labelled by role only, like everyone else.
+  { key: 'pending', label: 'Student', name: 'Neha Bose', email: NEHA_EMAIL },
+  { key: 'rejected', label: 'Mentor', name: 'Tarun Bhat', email: 'tarun.bhat@alumni.iitm.ac.in' },
 ] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -54,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rating_min_count: 3, // D-07
   inactivity_nudge_days: 30, // D-08
   stale_flag_days: 60, // D-08
+  auto_verify_students: false, // D-17
 };
 
 const FIRST_NAMES = [
@@ -179,6 +184,8 @@ export function createSeed(): Db {
     student_profiles: [],
     mentor_profiles: [],
     tags: [],
+    tag_merges: [],
+    tag_dismissals: [],
     requests: [],
     mentorships: [],
     messages: [],
@@ -663,6 +670,8 @@ export function createSeed(): Db {
       meet?: string;
       notes?: string;
       duration?: number;
+      /** Who missed a MISSED session; the student unless told otherwise. */
+      missedBy?: MissedBy;
     },
   ): SessionRow => {
     const completed = spec.status === 'COMPLETED' ? plusDays(spec.scheduled, 1 / 24) : null;
@@ -679,14 +688,16 @@ export function createSeed(): Db {
       confirmed_at: spec.confirmedAt ?? null,
       created_at: spec.createdAt,
       completed_at: completed,
+      missed_by: spec.status === 'MISSED' ? (spec.missedBy ?? 'STUDENT') : null,
     };
     db.sessions.push(row);
     audit(spec.proposedBy, 'SESSION', row.id, 'PROPOSE', null, 'PROPOSED', spec.createdAt);
     const other = spec.proposedBy === ms.student_id ? ms.mentor_id : ms.student_id;
     if (spec.confirmedAt) audit(other, 'SESSION', row.id, 'CONFIRM', 'PROPOSED', 'SCHEDULED', spec.confirmedAt);
     if (spec.status === 'DECLINED') audit(other, 'SESSION', row.id, 'DECLINE', 'PROPOSED', 'DECLINED', plusDays(spec.createdAt, 1));
-    if (spec.status === 'COMPLETED' && completed) audit(spec.proposedBy, 'SESSION', row.id, 'COMPLETE', 'SCHEDULED', 'COMPLETED', completed);
-    if (spec.status === 'MISSED') audit(spec.proposedBy, 'SESSION', row.id, 'MISSED', 'SCHEDULED', 'MISSED', plusDays(spec.scheduled, 1));
+    // Only the mentor marks whether a session happened.
+    if (spec.status === 'COMPLETED' && completed) audit(ms.mentor_id, 'SESSION', row.id, 'COMPLETE', 'SCHEDULED', 'COMPLETED', completed);
+    if (spec.status === 'MISSED') audit(ms.mentor_id, 'SESSION', row.id, 'MISSED', 'SCHEDULED', 'MISSED', plusDays(spec.scheduled, 1));
     return row;
   };
 

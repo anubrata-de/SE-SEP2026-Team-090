@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useAction } from '@/cachingClient/query';
 import { useTitle } from '@/hooks/useTitle';
 import type { Settings } from '@/types';
@@ -17,8 +18,12 @@ import type { Settings } from '@/types';
 interface SettingField {
   key: keyof Settings;
   label: string;
-  unit: string;
   decision: string;
+  /** A number's unit, shown after its box. */
+  unit?: string;
+  /** An on/off switch, with what it does shown under it. */
+  kind?: 'switch';
+  hint?: string;
 }
 
 const GROUPS: { title: string; fields: SettingField[] }[] = [
@@ -56,17 +61,36 @@ const GROUPS: { title: string; fields: SettingField[] }[] = [
       { key: 'stale_flag_days', label: 'Flag as stale after', unit: 'days', decision: 'D-08' },
     ],
   },
+  {
+    title: 'Verification',
+    fields: [
+      {
+        key: 'auto_verify_students',
+        kind: 'switch',
+        label: 'Verify new students automatically',
+        decision: 'D-17',
+        hint: "A new student is verified as soon as their profile is filled in, without waiting in the queue. Students already waiting, students you've rejected, and every mentor still need you.",
+      },
+    ],
+  },
 ];
+
+function asText(settings: Settings): Record<string, string> {
+  return Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)]));
+}
 
 function SettingsForm({ settings }: { settings: Settings }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    setValues(Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)])));
+    setValues(asText(settings));
   }, [settings]);
   const changed = (Object.keys(settings) as (keyof Settings)[]).filter((k) => values[k] !== undefined && values[k] !== String(settings[k]));
   const save = useAction(
-    () => api.updateSettings(Object.fromEntries(changed.map((k) => [k, Number(values[k])])) as Partial<Settings>),
+    () =>
+      api.updateSettings(
+        Object.fromEntries(changed.map((k) => [k, typeof settings[k] === 'boolean' ? values[k] === 'true' : Number(values[k])])) as Partial<Settings>,
+      ),
     { success: `Saved ${changed.length} setting${changed.length === 1 ? '' : 's'}`, toastError: false },
   );
   const submit = (e: FormEvent) => {
@@ -96,18 +120,32 @@ function SettingsForm({ settings }: { settings: Settings }) {
                       {f.decision}
                     </Badge>
                   </Label>
-                  <span className="flex items-center gap-2">
-                    <Input
-                      id={f.key}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      className="h-10 w-24 text-right tabular-nums"
-                      value={values[f.key] ?? ''}
-                      onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-                    />
-                    <span className="w-24 text-sm text-muted-foreground">{f.unit}</span>
-                  </span>
+                  {f.kind === 'switch' ? (
+                    <>
+                      <Switch
+                        id={f.key}
+                        checked={values[f.key] === 'true'}
+                        onCheckedChange={(checked) => setValues((v) => ({ ...v, [f.key]: String(checked) }))}
+                        aria-describedby={`${f.key}-hint`}
+                      />
+                      <span id={`${f.key}-hint`} className="col-span-2 text-sm text-muted-foreground">
+                        {f.hint}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="flex items-center gap-2">
+                      <Input
+                        id={f.key}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        className="h-10 w-24 text-right tabular-nums"
+                        value={values[f.key] ?? ''}
+                        onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                      />
+                      <span className="w-24 text-sm text-muted-foreground">{f.unit}</span>
+                    </span>
+                  )}
                 </div>
               ))}
             </CardContent>
@@ -123,7 +161,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
             type="button"
             variant="ghost"
             disabled={!changed.length}
-            onClick={() => setValues(Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)])))}
+            onClick={() => setValues(asText(settings))}
           >
             <RotateCcw /> Discard
           </Button>
@@ -136,7 +174,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
   );
 }
 
-/** R14, D-09: every number in the rules is an admin-editable setting. */
+/** R14, D-09: every number in the rules is an admin-editable setting, as is the D-17 switch. */
 export function AdminSettingsPage() {
   useTitle('Settings');
   const query = useQuery({ queryKey: ['settings'], queryFn: () => api.getSettings() });
@@ -144,7 +182,7 @@ export function AdminSettingsPage() {
     <>
       <PageHeader
         title="Rule settings"
-        description="Every number in the mentoring rules. Changes apply straight away and are recorded in the audit log. The badges show the decision each value comes from."
+        description="Every number in the mentoring rules, and whether new students are verified automatically. Changes apply straight away and are recorded in the audit log. The badges show the decision each value comes from."
       />
       <QueryView query={query}>{(s) => <SettingsForm settings={s} />}</QueryView>
     </>

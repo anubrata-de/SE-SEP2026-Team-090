@@ -30,7 +30,7 @@ npm install
 npm run dev    # http://localhost:5173
 ```
 
-Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in page (dev sign-in and mock mode), or with "Sign in with Google". Use `localhost`, not `127.0.0.1`, so the backend's session cookie is sent.
+Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in page (dev sign-in and mock mode), or with "Sign in with Google". Use `localhost`, not `127.0.0.1`, so the backend's session cookie is sent. All open tabs share that session: signing in or out in one tab does the same in the others straight away.
 
 | Command | What it does |
 |---|---|
@@ -43,7 +43,7 @@ Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in pa
 
 ## Demo logins
 
-Everyone signs in with an IITM Google account; there are no passwords. In mock mode, "Sign in with Google" opens a pretend account chooser: pick a demo account, or type any IITM email to try signing up. The log-in page also has one-click buttons for each role.
+Everyone signs in with an IITM Google account; there are no passwords. In mock mode, "Sign in with Google" opens a pretend account chooser: pick a demo account, or type any IITM email to try signing up. The log-in page also has one-click buttons for each role; the other demo people are in the account chooser.
 
 The email's structure decides the role. Students use their roll number at their programme's subdomain (`23f1000123@ds.study.iitm.ac.in`, `22ds1000456@es.study.iitm.ac.in`); mentors use their IITM alumni address (`jane.doe@alumni.iitm.ac.in`); admins use a staff address (`@study.iitm.ac.in`) that's on the admin allowlist. Anything else, such as a personal Gmail, is refused.
 
@@ -51,9 +51,10 @@ The email's structure decides the role. Students use their roll number at their 
 |---|---|---|
 | Student | `22f1000101@ds.study.iitm.ac.in` (Aarav Sen) | Pending requests, an ongoing and a one-off mentorship, booked and proposed sessions, feedback to give |
 | Mentor | `meera.iyer@alumni.iitm.ac.in` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
+| Mentor | `vikram.rao@alumni.iitm.ac.in` (Vikram Rao) | An ongoing mentorship, and a one-off one with Aarav Sen |
 | Admin | `mentoring.admin@study.iitm.ac.in` | Insights, 17 accounts to verify, 2 open reports, settings, audit log |
-| Pending student | `23f1000207@ds.study.iitm.ac.in` (Neha Bose) | The "waiting for an admin" page |
-| Rejected mentor | `tarun.bhat@alumni.iitm.ac.in` | The rejection reason, then edit profile and resubmit |
+| Student | `23f1000207@ds.study.iitm.ac.in` (Neha Bose) | The "waiting for an admin" page, until an admin verifies her |
+| Mentor | `tarun.bhat@alumni.iitm.ac.in` (Tarun Bhat) | The rejection reason, then edit profile and resubmit, until an admin verifies him |
 
 With the real backend (`VITE_USE_MOCKS=false`), set `VITE_GOOGLE_CLIENT_ID` to the backend's Google client ID; the page then shows Google's own button.
 
@@ -67,7 +68,7 @@ Your changes are kept in this browser's local storage, so the demo survives a re
 2. **Student:** Open the one-off mentorship with Vikram Rao. His first proposal was declined, so you can propose again; once you do, Propose locks until he replies (D-13).
 3. **Mentor:** Accept, decline with a reason, or refer a request to another mentor. Lower your capacity or switch off "Accepting new requests" and watch the student side change (D-04, R5).
 4. **Admin:** Verify or reject accounts, resolve a report (its mentorship shows only status and agreed-session count), change a rule setting, then find the change in the audit log.
-5. **Rejected mentor:** Resubmit is disabled until you save a profile change (D-11).
+5. **Tarun Bhat (rejected mentor):** Resubmit is disabled until you save a profile change (D-11).
 6. **Student or mentor:** The dashboard calendar marks each session by colour: amber needs you, green is agreed, blue is waiting for the other person, grey was held, red was missed. Pick a day to see its sessions, or use the arrow keys.
 7. **Mentor:** Add a step to **Career path** on your profile. Students see it as a timeline, newest first, ending with your verified BS graduation.
 8. **Admin:** On Insights, the top numbers turn green, amber or red against targets, and **Who's doing well, and who needs support** bands every mentor and student. Filter by band, switch the period, and read the reasons under each name.
@@ -78,7 +79,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 
 | Route | Page | Role |
 |---|---|---|
-| `/`, `/login` | The home page: sign in with Google (with the demo role switcher in mock mode and with the dev sign-in). There's no separate sign-up | Guest |
+| `/`, `/login` | The home page: sign in with Google (in mock mode and with the dev sign-in, the account chooser lists the demo people). There's no separate sign-up | Guest |
 | `/welcome/student`, `/welcome/mentor` | A first sign-in's profile for its role; the name comes from Google. Saving it creates the account and opens the full profile | Guest, straight after a first sign-in |
 | `/pending` | Waiting for verification, or rejected with a reason and Resubmit | Student, mentor |
 | `/student`, `/mentors`, `/mentors/:id`, `/student/requests`, `/student/profile` | Dashboard, search and suggestions, mentor profile with request form, my requests, profile | Student |
@@ -87,7 +88,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 | `/notifications` | Notifications | Any logged-in user |
 | `/admin`, `/admin/verification`, `/admin/users`, `/admin/reports`, `/admin/tags`, `/admin/settings`, `/admin/audit-log` | Insights, verification queue, users, safety reports, tags, rule settings, audit log | Admin |
 
-Unverified students and mentors can only reach the pending, profile and notification pages. A new account goes to its profile first: once that has at least one pathway and one domain, saving it sends the account to the admin's verification queue and opens `/pending`. Each role's pages load on demand.
+Unverified students and mentors can only reach the pending, profile and notification pages. A new account goes to its profile first: once that has at least one pathway and one domain, saving it sends the account to the admin's verification queue and opens `/pending`. While an admin has **Verify new students automatically** on in Settings, that save verifies a new student at once and opens their dashboard instead (D-17). Each role's pages load on demand.
 
 ## How data flows
 
@@ -112,7 +113,7 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1  # the backend's PORT, on localho
 VITE_DEV_SIGN_IN=true                           # sign in without Google (the backend's DEV_FAKE_GOOGLE)
 ```
 
-- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`. With both set, the page shows Google's button and a "Dev sign-in, without Google" button that opens the chooser.
+- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser with the demo people, as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`. With both set, the page shows Google's button and a "Dev sign-in, without Google" button that opens the chooser.
 - **What's built.** Everything: the backend answers every call in `src/api/http.ts`.
 - **Mock mode.** `VITE_USE_MOCKS=true` runs the in-browser mock instead, with no backend. Use it for the mock-mode build.
 - **Times.** Every date and time is shown in IST (`src/utils/format.ts`), whatever the viewer's time zone. The API itself sends UTC.
@@ -172,3 +173,27 @@ The mentor's UI review added two things, both now on the backend:
 
 5. **Career path:** `career` on the mentor profile (`GET`/`PUT /me/mentor-profile`, `GET /mentors/{id}`), stored as up to 8 steps per mentor. The rules are in [src/mocks/README.md](src/mocks/README.md#career-path).
 6. **Performance insight:** `GET /admin/insights/performance`, which bands mentors and students from ratings, replies and attendance. The thresholds are in `src/utils/health.ts` and, with the same values, in `backend/app/modules/insights/constants.py`. Change both together so the page's legend stays true.
+
+
+## Browser tests and frontend load probe
+
+The Python Playwright checks exercise the interactive frontend in mock mode, using Chromium. Start the Vite dev server with the mock API enabled:
+
+```bash
+cd frontend
+python -m pip install -r requirements-e2e.txt
+python -m playwright install chromium
+VITE_USE_MOCKS=true VITE_MOCK_DELAY_MS=0 npm run dev -- --host 127.0.0.1
+```
+
+In another terminal:
+
+```bash
+cd frontend
+FRONTEND_BASE_URL=http://127.0.0.1:5173 python -m pytest -q e2e
+python scripts/playwright_load.py --base-url http://127.0.0.1:5173 --requests 30 --concurrency 5
+```
+
+The end-to-end suite checks Student, Mentor and Admin sign-in/navigation, session persistence, role-based access and guest redirects. CI builds and type-checks the production bundle separately; browser interaction tests use the mock-mode dev server so the mock authentication flow is tested directly. The bounded navigation probe measures browser document-navigation latency and throughput; it is not an API/database load test, a Core Web Vitals audit, or a sustained production load test. Start with the documented low request count and use only a local or staging environment you are authorized to test.
+
+GitHub Actions runs the frontend typecheck, complete Vitest suite with configured coverage thresholds, production build, Chromium end-to-end suite and bounded navigation probe on frontend pull requests. A separate full-stack job runs the same browser suite against the real backend API with development sign-in enabled.

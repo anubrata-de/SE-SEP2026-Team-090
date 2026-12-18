@@ -405,9 +405,19 @@ describe('declining, cancelling and closing a session', () => {
     await as(MEERA);
     session(2).scheduled_at = inDays(2);
     await expectApiError(api.completeSession(2), 409, 'TOO_EARLY');
-    await expectApiError(api.markSessionMissed(2), 409, 'TOO_EARLY');
+    await expectApiError(api.markSessionMissed(2, 'STUDENT'), 409, 'TOO_EARLY');
     await expectApiError(api.completeSession(3), 409, 'INVALID_TRANSITION'); // only proposed
-    await expectApiError(api.markSessionMissed(3), 409, 'INVALID_TRANSITION');
+    await expectApiError(api.markSessionMissed(3, 'STUDENT'), 409, 'INVALID_TRANSITION');
+  });
+
+  it('lets only the mentor say whether a session happened, and who missed it', async () => {
+    session(2).scheduled_at = inDays(-0.1);
+    await as(AARAV);
+    await expectApiError(api.completeSession(2), 403, 'FORBIDDEN');
+    await expectApiError(api.markSessionMissed(2, 'MENTOR'), 403, 'FORBIDDEN');
+    await as(MEERA);
+    await expectApiError(api.markSessionMissed(2, 'NOBODY' as never), 400, 'VALIDATION', 'missed_by');
+    expect(await api.markSessionMissed(2, 'MENTOR')).toMatchObject({ status: 'MISSED', missed_by: 'MENTOR' });
   });
 });
 
@@ -477,6 +487,12 @@ describe('admin settings', () => {
   it('takes whole numbers of at least 1', async () => {
     await expectApiError(api.updateSettings({ pending_request_limit: 0 }), 400, 'VALIDATION', 'pending_request_limit');
     await expectApiError(api.updateSettings({ max_capacity: 2.5 }), 400, 'VALIDATION', 'max_capacity');
+    await expectApiError(api.updateSettings({ max_capacity: true as never }), 400, 'VALIDATION', 'max_capacity');
+  });
+
+  it('takes a switch only as on or off (D-17)', async () => {
+    await expectApiError(api.updateSettings({ auto_verify_students: 1 as never }), 400, 'VALIDATION', 'auto_verify_students');
+    expect(getDb().settings.auto_verify_students).toBe(false);
   });
 
   it('keeps related settings in order', async () => {

@@ -15,8 +15,9 @@ import {
 import type { UpcomingSession } from '@/hooks/useUpcomingSessions';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { StatusBadge, statusTone } from '@/components/StatusBadge';
+import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
-import { MODE_SHORT } from '@/constants/labels';
+import { MODE_SHORT, SUGGESTION_TIER } from '@/constants/labels';
 import { TONE, type Tone } from '@/constants/tone';
 import { daysUntil, formatDay, timeAgo } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -69,7 +70,7 @@ export function FeedbackList({ items, viewerId }: { items: UpcomingSession[]; vi
               <span className="text-sm text-muted-foreground">
                 Held {formatDay(session.scheduled_at)}
                 {closes !== null && (
-                  <span className={cn('font-semibold', TONE.warning.text)}> · closes in {closes} day{closes === 1 ? '' : 's'}</span>
+                  <span className={cn('font-semibold', TONE[closes <= 1 ? 'destructive' : 'warning'].text)}> · closes in {closes} day{closes === 1 ? '' : 's'}</span>
                 )}
               </span>
             </span>
@@ -88,14 +89,17 @@ export function SuggestionList({ mentors }: { mentors: MentorSuggestion[] }) {
   return (
     <RowList>
       {mentors.map((m) => {
-        const tone = statusTone({ kind: 'availability', status: m.availability });
+        // Every suggested mentor is open, so the colour and badge show the tier instead.
+        const tier = SUGGESTION_TIER[m.tier];
         return (
-          <Row key={m.id} tone={tone} to={`/mentors/${m.id}`} label={`${m.name}, ${m.current_role}`}>
+          <Row key={m.id} tone={tier.tone} to={`/mentors/${m.id}`} label={`${m.name}, ${m.current_role}, ${tier.label.toLowerCase()}`}>
             <PersonAvatar name={m.name} size="sm" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold">{m.name}</span>
-                <StatusBadge kind="availability" status={m.availability} className="px-2 py-1 text-xs" />
+                <Badge variant={tier.tone} className="px-2 py-1 text-xs" title={tier.hint}>
+                  {tier.label}
+                </Badge>
               </span>
               <span className="truncate text-sm text-muted-foreground">
                 {m.reasons[0] && <span className={cn('font-semibold', TONE.default.text)}>{m.reasons[0]} · </span>}

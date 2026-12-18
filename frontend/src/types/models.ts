@@ -8,14 +8,17 @@ import type {
   Mode,
   ModesOffered,
   MentorshipStatus,
+  MissedBy,
   NotificationType,
   PerformanceBand,
+  ProgressFlag,
   ReportStatus,
   RequestStatus,
   Role,
   SessionStatus,
   StudentLevel,
   TagType,
+  Trend,
   VerificationStatus,
 } from '@/types/status';
 
@@ -62,6 +65,37 @@ export interface Tag {
   type: TagType;
   name: string;
   active: boolean;
+}
+
+/** Existing tags for what a student is typing (GET /tags/matches), best first. */
+export interface TermMatches {
+  /** The name adding the text would save, or null when it can't be a tag. */
+  term: string | null;
+  /** False when a tag already has this term (it comes first in suggestions) or the term was retired. */
+  can_add: boolean;
+  suggestions: Tag[];
+}
+
+/** Why two tags are listed as possible duplicates (backend app/modules/tags/duplicates.py). */
+export type DuplicateSignal = 'SAME_TERM' | 'INITIALS' | 'SHORTENED' | 'SPELLING' | 'MEANING';
+
+export interface TagUsage extends Tag {
+  /** Profiles with the tag. */
+  uses: number;
+}
+
+/** Two active tags of one type that may name the same thing. The more used one comes first. */
+export interface PossibleDuplicate {
+  tags: [TagUsage, TagUsage];
+  signal: DuplicateSignal;
+  score: number;
+}
+
+export interface TagMergeResult {
+  kept: Tag;
+  /** Now switched off. */
+  merged: Tag;
+  profiles_moved: number;
 }
 
 export interface TagGroups {
@@ -168,9 +202,14 @@ export interface MentorCard extends TagGroups {
   relationship: MentorRelationship | null;
 }
 
+/** STRONG: shares the student's pathway, with close tags. RELATED: something in common, shared or related. */
+export type SuggestionTier = 'STRONG' | 'RELATED';
+
 export interface MentorSuggestion extends MentorCard {
   score: number;
   reasons: string[];
+  /** Strong matches come first, then related fields. */
+  tier: SuggestionTier;
 }
 
 export interface RatingSummary {
@@ -240,6 +279,41 @@ export interface CreateRequestInput {
   mode: Mode;
 }
 
+/** A draft request, for the request coach. Nothing is saved. */
+export interface CoachInput {
+  mentor_id: number;
+  decision_tag_id?: number | null;
+  already_tried: string;
+  question: string;
+}
+
+export type CoachTipCode = 'NO_QUESTION' | 'TOO_MANY_QUESTIONS' | 'VAGUE' | 'TRIED_THIN' | 'REPEATS_TRIED' | 'PATHWAY_NOT_OFFERED';
+export type FitLevel = 'GOOD' | 'PARTIAL' | 'WEAK';
+
+export interface CoachTip {
+  code: CoachTipCode;
+  message: string;
+}
+
+export interface CoachMentor {
+  id: number;
+  name: string;
+  current_role: string;
+}
+
+export interface CoachFit {
+  level: FitLevel;
+  message: string;
+  /** Open mentors whose experience is closer to the question, when the fit is weak. */
+  better: CoachMentor[];
+}
+
+export interface CoachResult {
+  tips: CoachTip[];
+  /** Null when the draft is too short to judge, or (without the text model) names no field. */
+  fit: CoachFit | null;
+}
+
 export interface DeclineRequestInput {
   reason: DeclineReason;
   note?: string;
@@ -265,6 +339,8 @@ export interface Session {
   confirmed_at: IsoDate | null;
   created_at: IsoDate;
   completed_at: IsoDate | null;
+  /** Who the mentor said missed it. Null unless MISSED, and for sessions marked before this was asked. */
+  missed_by: MissedBy | null;
   feedback: {
     open: boolean;
     closes_at: IsoDate | null;
@@ -397,7 +473,7 @@ export interface AuditSearchParams {
   page_size?: number;
 }
 
-/** Admin-editable rule values (R14, D-09). */
+/** Admin-editable rule values (R14, D-09), and one on/off switch (D-17). */
 export interface Settings {
   pending_request_limit: number;
   request_expiry_days: number;
@@ -413,6 +489,8 @@ export interface Settings {
   rating_min_count: number;
   inactivity_nudge_days: number;
   stale_flag_days: number;
+  /** D-17: a new student whose profile is filled in is verified without waiting for an admin. */
+  auto_verify_students: boolean;
 }
 
 export interface FunnelInsight {
@@ -474,10 +552,28 @@ export interface MentorPerformanceRow {
 }
 
 /** A student's results for the period. Counts only (D-12). */
+/** The Progress Index (PROGRESS-TRACKING.md), as of now: from all of a student's history, whatever the period. */
+export interface StudentProgress {
+  /** 0 to 100; null with no data yet. */
+  index: number | null;
+  /** Null until there are 5 complete weeks of activity. */
+  trend: Trend | null;
+  flags: ProgressFlag[];
+  /** The parts of the index, each 0 to 1, null without data. */
+  attendance: number | null;
+  rating: number | null;
+  engagement: number | null;
+  /** The share of agreed sessions the student proposed. */
+  initiative: number | null;
+}
+
 export interface StudentPerformanceRow {
   student: PersonSummary;
+  /** From the Progress Index: 75+ HIGH, 50 to 74 STEADY, under 50 or any flag LOW, too little evidence NEW. */
   band: PerformanceBand;
+  /** The facts behind the index, the ones behind a flag first. */
   reasons: string[];
+  progress: StudentProgress;
   sessions_completed: number;
   sessions_missed: number;
   /** completed / (completed + missed); null before any agreed session has happened. */

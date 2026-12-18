@@ -14,7 +14,7 @@ from app.common.clock import utcnow
 from app.modules.accounts.schemas import PersonSummary
 from app.modules.rules.service import get_rules
 from app.modules.sessions.constants import SessionStatus
-from app.modules.sessions.models import Feedback, MentoringSession
+from app.modules.sessions.models import Feedback, MentoringSession, SessionMiss
 from app.modules.sessions.schemas import FeedbackGiven, SessionFeedback, SessionOut
 
 
@@ -26,6 +26,8 @@ def session_views(db: Session, sessions: Sequence[MentoringSession], viewer_id: 
     now = utcnow()
     given = select(Feedback).where(Feedback.session_id.in_([s.id for s in sessions]), Feedback.given_by_id == viewer_id)
     mine = {feedback.session_id: feedback for feedback in db.scalars(given)}
+    missed = [s.id for s in sessions if s.status == SessionStatus.MISSED]
+    missed_by = {miss.session_id: miss.missed_by for miss in db.scalars(select(SessionMiss).where(SessionMiss.session_id.in_(missed)))}
 
     views = []
     for session in sessions:
@@ -45,6 +47,7 @@ def session_views(db: Session, sessions: Sequence[MentoringSession], viewer_id: 
                 confirmed_at=session.confirmed_at,
                 created_at=session.created_at,
                 completed_at=session.completed_at,
+                missed_by=missed_by.get(session.id),
                 feedback=SessionFeedback(
                     open=session.status == SessionStatus.COMPLETED and own is None and closes_at is not None and closes_at > now,
                     closes_at=closes_at,

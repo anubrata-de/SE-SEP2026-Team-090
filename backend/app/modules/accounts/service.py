@@ -23,6 +23,7 @@ from app.modules.accounts.constants import (
     UserAuditAction,
     VerificationStatus,
 )
+from app.modules.accounts import verification
 from app.modules.accounts.models import SignIn, User
 from app.modules.accounts.schemas import (
     AdminUserRow,
@@ -37,6 +38,7 @@ from app.modules.audit.constants import AuditEntity
 from app.modules.mentorships import service as mentorships
 from app.modules.notifications import service as notifications
 from app.modules.notifications.constants import NotificationType
+from app.modules.notifications.live import announce
 from app.modules.profiles.constants import MODES_OFFERED_LABEL
 from app.modules.profiles.models import MentorProfile, StudentProfile
 from app.modules.profiles.service import filled_in, starting_career
@@ -225,21 +227,7 @@ def _lock_for_review(db: Session, user_id: int, target: VerificationStatus) -> U
 def verify(db: Session, admin: User, user_id: int) -> None:
     """PENDING → VERIFIED. Notifies the user."""
     user = _lock_for_review(db, user_id, VerificationStatus.VERIFIED)
-    previous = user.verification_status
-    user.verification_status = VerificationStatus.VERIFIED
-    user.verified_at = utcnow()
-    user.verified_by_id = admin.id
-    _audit_user(db, admin.id, user, UserAuditAction.VERIFY, previous, user.verification_status)
-
-    is_student = user.role == Role.STUDENT
-    notifications.notify(
-        db,
-        user.id,
-        NotificationType.ACCOUNT_VERIFIED,
-        "Your account is verified",
-        "You can now send mentoring requests." if is_student else "Students can now find you and send requests.",
-        link="/mentors" if is_student else "/mentor",
-    )
+    verification.mark_verified(db, user, actor_id=admin.id)
     db.commit()
 
 
@@ -323,6 +311,7 @@ def suspend_locked(db: Session, admin: User, user: User) -> None:
     _audit_user(db, admin.id, user, UserAuditAction.SUSPEND, previous, user.account_status)
     requests.cancel_pending_of(db, user.id)
     mentorships.suspend_all_for(db, admin.id, user.id)
+    announce(db.connection(), user.id)  # Their open pages ask again, get a 401 and sign out.
 
 
 def suspend(db: Session, admin: User, user_id: int) -> None:

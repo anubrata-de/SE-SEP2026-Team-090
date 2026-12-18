@@ -5,7 +5,7 @@ import { api } from '@/api';
 import { useMe } from '@/context/AuthProvider';
 import {
   ActivityList,
-  ColourKey,
+  FoldingColourKey,
   MentorshipList,
   Panel,
   PanelEmpty,
@@ -25,7 +25,7 @@ import { useMentorshipSessions, useUpcomingSessions } from '@/hooks/useUpcomingS
 import { daysUntil, greeting } from '@/utils/format';
 import { HEALTH, higherIsBetter } from '@/utils/health';
 import { MODE_SHORT } from '@/constants/labels';
-import { TONE, type Tone } from '@/constants/tone';
+import { TONE, deadlineTone, type Tone } from '@/constants/tone';
 import { useTitle } from '@/hooks/useTitle';
 import { cn } from '@/utils/cn';
 
@@ -65,7 +65,7 @@ export function MentorDashboard() {
   const unread = notifications.data?.filter((n) => !n.read_at).length ?? 0;
 
   return (
-    <div className="-mt-2 flex flex-col gap-5">
+    <div className="-mt-2 flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-[26px] font-bold leading-tight sm:text-[28px]">{`${greeting()}, ${me.name.split(' ')[0]}`}</h1>
@@ -76,7 +76,7 @@ export function MentorDashboard() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <ColourKey className="rounded-full border border-button-edge/40 bg-card px-4 py-2 shadow-neu-xs" />
+          <FoldingColourKey className="hidden sm:flex" />
           <Button asChild>
             <Link to="/mentor/requests">
               <Inbox /> Review requests{pending.length ? ` (${pending.length})` : ''}
@@ -97,7 +97,7 @@ export function MentorDashboard() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <StatTile
           label="Places used"
           icon={Users}
@@ -156,12 +156,12 @@ export function MentorDashboard() {
 
       <div
         className={cn(
-          'grid gap-5',
+          'grid gap-6',
           'lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:[grid-template-areas:"a_c"_"b_c"]',
           'xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_340px] xl:grid-rows-1 xl:[grid-template-areas:"a_b_c"]',
         )}
       >
-        <div className="flex min-w-0 flex-col gap-5 lg:[grid-area:a]">
+        <div className="flex min-w-0 flex-col gap-7 lg:[grid-area:a]">
           <Panel
             title="Requests waiting"
             icon={Inbox}
@@ -182,7 +182,7 @@ export function MentorDashboard() {
                 {pending.slice(0, 4).map((r) => {
                   // Same rounding as the tile above, so "2d left" and "Expiring soon" always agree.
                   const left = Math.max(1, daysUntil(r.expires_at));
-                  const tone: Tone = left <= 2 ? 'warning' : 'default';
+                  const tone: Tone = deadlineTone(left);
                   return (
                     <Row key={r.id} tone={tone} highlight={left <= 2} to="/mentor/requests" label={`Request from ${r.student.name}, ${left} days left`}>
                       <PersonAvatar name={r.student.name} size="sm" />
@@ -228,7 +228,7 @@ export function MentorDashboard() {
           </Panel>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-5 lg:[grid-area:b]">
+        <div className="flex min-w-0 flex-col gap-7 lg:[grid-area:b]">
           <Panel
             title="Upcoming sessions"
             icon={CalendarClock}

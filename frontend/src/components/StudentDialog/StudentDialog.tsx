@@ -7,7 +7,10 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { LEVEL_LABEL } from '@/constants/labels';
 
-/** The limited student profile a mentor may see (permission matrix: students who requested them). */
+/**
+ * The limited student profile a mentor may see: students who requested them, and their own mentees,
+ * whatever state the mentorship is in (permission matrix). Never any contact details.
+ */
 export function StudentDialog({ studentId, open, onOpenChange }: { studentId: number; open: boolean; onOpenChange: (o: boolean) => void }) {
   const query = useQuery({ queryKey: ['student', studentId], queryFn: () => api.getStudent(studentId), enabled: open });
   return (

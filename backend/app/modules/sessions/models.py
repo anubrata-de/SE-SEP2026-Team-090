@@ -21,7 +21,9 @@ from app.modules.sessions.constants import (
     MEET_LINK_MAX,
     RATING_MAX,
     RATING_MIN,
+    SESSION_MISSES_TABLE,
     SESSIONS_TABLE,
+    MissedBy,
     SessionStatus,
 )
 
@@ -72,3 +74,13 @@ class Feedback(Base):
     rating: Mapped[int]
     comment: Mapped[str] = mapped_column(String(COMMENT_MAX), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class SessionMiss(Base):
+    """Who missed a MISSED session, as the mentor marked it. Its own table so existing databases get it without a
+    migration. A MISSED session without a row was marked before this was asked, and counts against the student."""
+
+    __tablename__ = SESSION_MISSES_TABLE
+
+    session_id: Mapped[int] = mapped_column(fk(SESSIONS_TABLE), primary_key=True)
+    missed_by: Mapped[MissedBy] = mapped_column(enum_column(MissedBy, "missed_by"))

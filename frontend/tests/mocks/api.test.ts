@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
 import { mockApi as api } from '@/mocks/api';
 import { clock } from '@/mocks/clock';
-import { SIGN_IN_KEEP_DAYS, getDb, resetDb } from '@/mocks/core';
+import { SIGN_IN_KEEP_DAYS, getDb, placesUsed, resetDb } from '@/mocks/core';
 import { mockGoogleCredential, type MockGoogleAccount } from '@/mocks/google';
 import { DEMO_ACCOUNTS } from '@/mocks/seed';
 
@@ -179,6 +179,8 @@ describe('one-off sessions (D-13)', () => {
 
     clock.advanceDays(4);
     await as(AARAV);
+    await expectApiError(api.completeSession(b.id), 403, 'FORBIDDEN'); // Only the mentor says it happened.
+    await as(imranEmail);
     await api.completeSession(b.id);
 
     const sessions = await api.listSessions(mentorshipId);
@@ -217,7 +219,7 @@ describe('one-off sessions (D-13)', () => {
     await as(imranEmail);
     await api.confirmSession(b.id);
     clock.advanceDays(2);
-    await api.markSessionMissed(b.id);
+    expect(await api.markSessionMissed(b.id, 'STUDENT')).toMatchObject({ status: 'MISSED', missed_by: 'STUDENT' });
     await as(AARAV);
     await expectApiError(api.proposeSession(mentorshipId, { scheduled_at: inDays(3), duration_min: 30, agenda: 'Retry' }), 409, 'ONE_OFF_USED');
   });
@@ -353,6 +355,67 @@ describe('verification retry (D-11)', () => {
   });
 });
 
+describe('automatic verification of new students (D-17)', () => {
+  const NEW_STUDENT = '24f1009998@ds.study.iitm.ac.in';
+  const FORM = { level: 'DIPLOMA', expected_graduation: '2027', summary: '' } as const;
+  const tagOf = (type: string) => getDb().tags.find((t) => t.type === type && t.active)!.id;
+  const fillIn = () => api.updateStudentProfile({ ...FORM, tag_ids: [tagOf('PATHWAY'), tagOf('DOMAIN')] });
+  const verifications = () => getDb().audit.filter((a) => a.action === 'VERIFY');
+  async function switchTo(on: boolean) {
+    await as(ADMIN);
+    await api.updateSettings({ auto_verify_students: on });
+  }
+
+  it('is off by default, and each switch is audited as on or off', async () => {
+    await as(ADMIN);
+    expect((await api.getSettings()).auto_verify_students).toBe(false);
+    await switchTo(true);
+    await switchTo(false);
+    const rows = getDb().audit.filter((a) => a.action === 'SET auto_verify_students');
+    expect(rows.map((a) => [a.from_status, a.to_status])).toEqual([
+      ['off', 'on'],
+      ['on', 'off'],
+    ]);
+  });
+
+  it('verifies a new student, as the system, once their profile is filled in', async () => {
+    await switchTo(true);
+    const signup = await startSignup({ email: NEW_STUDENT, name: 'Asha Rao' });
+    const me = await api.register({ google_signup_token: signup.signup_token, ...FORM });
+    await api.updateStudentProfile({ ...FORM, tag_ids: [tagOf('PATHWAY')] });
+    expect((await api.getMe()).verification_status).toBe('PENDING'); // a pathway alone isn't filled in
+
+    await fillIn();
+    expect((await api.getMe()).verification_status).toBe('VERIFIED');
+    expect(verifications().at(-1)).toMatchObject({ actor_id: null, entity_id: me.id, reason: expect.stringContaining('D-17') });
+    expect((await api.listNotifications())[0]).toMatchObject({ type: 'ACCOUNT_VERIFIED', link: '/mentors' });
+  });
+
+  it('leaves new students to an admin while it is off', async () => {
+    const signup = await startSignup({ email: NEW_STUDENT, name: 'Asha Rao' });
+    await api.register({ google_signup_token: signup.signup_token, ...FORM });
+    await fillIn();
+    expect((await api.getMe()).verification_status).toBe('PENDING');
+  });
+
+  it('leaves students already in the queue, and rejected ones, to an admin', async () => {
+    await switchTo(true);
+    const before = verifications().length;
+
+    await as(demoEmail('pending')); // Neha, filled in and queued before the switch went on
+    const neha = await api.getStudentProfile();
+    await api.updateStudentProfile({ ...FORM, tag_ids: [...neha.pathways, ...neha.domains].map((t) => t.id) });
+    expect((await api.getMe()).verification_status).toBe('PENDING');
+
+    await asName('Diya Reddy'); // rejected: emptied, resubmitted and filled in again
+    await api.updateStudentProfile({ ...FORM, tag_ids: [] });
+    await api.resubmitVerification();
+    await fillIn();
+    expect((await api.getMe()).verification_status).toBe('PENDING');
+    expect(verifications()).toHaveLength(before);
+  });
+});
+
 describe('admin privacy (R9, D-12)', () => {
   it('returns only mentorship_status and agreed_session_count', async () => {
     const m1 = getDb().mentorships.find((m) => m.student_id === idOf(AARAV) && m.mentor_id === idOf(MEERA))!.id;
@@ -390,6 +453,60 @@ describe('mentors looking up mentors (D-15)', () => {
       await asName(name);
       await expectApiError(api.listMentors(), 403, 'NOT_VERIFIED');
     }
+  });
+});
+
+describe('mentor suggestions (US-10)', () => {
+  it('uses cosine similarity to order equal overlaps and keeps directory ordering', async () => {
+    const student = await as(AARAV);
+    const db = getDb();
+    const tagId = (name: string) => db.tags.find((tag) => tag.name === name)!.id;
+    const matches = ['Job', 'Data science', 'Python'].map(tagId);
+    const tagsByMentor = new Map([
+      [idByName('Ananya Pillai'), [...matches, tagId('Finance')]],
+      [idByName('Sana Kapoor'), matches],
+      [idByName('Imran Qureshi'), matches],
+    ]);
+    db.student_profiles.find((profile) => profile.user_id === student.id)!.tag_ids = matches;
+    for (const profile of db.mentor_profiles) {
+      profile.tag_ids = tagsByMentor.get(profile.user_id) ?? [];
+      if (tagsByMentor.has(profile.user_id)) profile.capacity = placesUsed(db, profile.user_id) + 1;
+    }
+
+    const suggestions = await api.getMentorSuggestions();
+    expect(suggestions.slice(0, 3).map(({ name, score, tier }) => [name, score, tier])).toEqual([
+      ['Imran Qureshi', 6, 'STRONG'], ['Sana Kapoor', 6, 'STRONG'], ['Ananya Pillai', 6, 'STRONG'],
+    ]);
+    // The other open mentors share no tag; some come in through their job title, as related fields.
+    expect(suggestions.length).toBeLessThanOrEqual(10);
+    expect(new Set(suggestions.slice(3).map((s) => s.tier))).toEqual(new Set(['RELATED']));
+    const directory = await api.listMentors({ sort: 'best' });
+    expect(directory.items.slice(0, 3).map(({ name }) => name)).toEqual(['Ananya Pillai', 'Imran Qureshi', 'Sana Kapoor']);
+  });
+
+  it('uses newly added tags and drops a suggestion when its only shared tag is retired', async () => {
+    await as(ADMIN);
+    const tag = await api.createTag({ type: 'DOMAIN', name: 'Applied computing' });
+    await asName('Imran Qureshi');
+    const mentor = await api.getMentorProfile();
+    await api.updateMentorProfile({ ...mentor, tag_ids: [tag.id] });
+    await as(AARAV);
+    const student = await api.getStudentProfile();
+    await api.updateStudentProfile({ ...student, tag_ids: [tag.id] });
+
+    expect(await api.getMentorSuggestions()).toMatchObject([
+      { name: 'Imran Qureshi', score: 2, reasons: ['Same domain: Applied computing'] },
+    ]);
+
+    await as(ADMIN);
+    await api.updateTag(tag.id, { name: 'Computing' });
+    await as(AARAV);
+    expect((await api.getMentorSuggestions())[0]?.reasons).toEqual(['Same domain: Computing']);
+
+    await as(ADMIN);
+    await api.updateTag(tag.id, { active: false });
+    await as(AARAV);
+    expect(await api.getMentorSuggestions()).toEqual([]);
   });
 });
 
@@ -514,15 +631,39 @@ describe('admin performance insights', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it('bands students on attendance and mentor ratings', async () => {
+  it('bands students by their Progress Index, with its reasons', async () => {
     await as(ADMIN);
     const { students } = await api.getPerformance();
-    // Rohan's mentee held one session and missed one.
+    const row = (name: string) => students.find((r) => r.student.name === name)!;
+    // 3 of 3 sessions, all proposed by her mentor, and three 5s from mentors, more active lately.
+    expect(row('Nandini Reddy')).toMatchObject({ band: 'HIGH', progress: { index: 82, trend: 'UP', flags: [] } });
+    expect(row('Nandini Reddy').reasons).toEqual([
+      'Attended 3 of 3 agreed sessions',
+      'Mentors rate them 5.0 on average (3 ratings)',
+      'Proposed 0 of 3 agreed sessions',
+      'More active than a month ago',
+    ]);
+    // One session and one mentor rating are too little to judge, whatever the index.
+    expect(row('Aarav Sen')).toMatchObject({ band: 'NEW', progress: { index: 56 }, sessions_completed: 1, feedback_given: 0 });
+    expect(row('Devika Rajan')).toMatchObject({ band: 'NEW', progress: { index: null, trend: null } });
+    // A held and a missed session, and weeks of little else.
     expect(students.find((r) => r.sessions_completed === 1 && r.sessions_missed === 1)).toMatchObject({ band: 'LOW', attendance: 0.5 });
-    expect(students.find((r) => r.student.name === 'Aarav Sen')).toMatchObject({ band: 'NEW', sessions_completed: 1, feedback_given: 0 });
-    const high = students.filter((r) => r.band === 'HIGH');
-    expect(high.length).toBeGreaterThan(0);
-    expect(high.every((r) => r.attendance === 1)).toBe(true);
+    const order = students.map((r) => ORDER[r.band]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('follows students as weeks pass, but not once their mentorship has finished', async () => {
+    await as(ADMIN);
+    const row = async (name: string) => (await api.getPerformance()).students.find((r) => r.student.name === name)!;
+    expect(await row('Pallavi Naidu')).toMatchObject({ band: 'HIGH', progress: { index: 79 } });
+    clock.advanceDays(70); // Ten silent weeks.
+    const quiet = await row('Pallavi Naidu');
+    expect(quiet).toMatchObject({ band: 'LOW', progress: { index: 43, trend: 'DOWN', engagement: 0.039 } }); // The EWMA decays towards 0.
+    expect(quiet.reasons[0]).toBe('Little activity in recent weeks');
+    // Nandini's mentorship is complete, so her weeks stop where it ended.
+    expect(await row('Nandini Reddy')).toMatchObject({ band: 'HIGH', progress: { index: 82, flags: [] } });
+    const lines = (await api.exportInsightsCsv()).split('\n');
+    expect(lines).toContain('student progress index,Pallavi Naidu,43');
   });
 
   it('narrows to the period', async () => {
@@ -711,5 +852,133 @@ describe('profile links', () => {
     await as(MEERA);
     const seen = await api.getStudent(me.id);
     expect([seen.linkedin_url, seen.github_url]).toEqual(['https://www.linkedin.com/in/aarav-sen', null]);
+  });
+});
+
+describe('possible duplicate tags', () => {
+  const tagNamed = (name: string) => getDb().tags.find((t) => t.name === name)!;
+  const uses = (id: number) =>
+    [...getDb().student_profiles, ...getDb().mentor_profiles].filter((p) => p.tag_ids.includes(id)).length;
+
+  it('lists pairs by type with their uses, the more used first', async () => {
+    await as(ADMIN);
+    expect(await api.listTagDuplicates()).toEqual([]); // The demo tags have none.
+    const python = tagNamed('Python');
+    const pythons = await api.createTag({ type: 'SKILL', name: 'Pythons' });
+    await api.createTag({ type: 'DOMAIN', name: 'Pythons' }); // Another type: never paired with the skill.
+    const sqls = await api.createTag({ type: 'SKILL', name: 'SQLs' });
+    await api.updateTag(sqls.id, { active: false }); // Inactive tags aren't listed.
+    expect(await api.listTagDuplicates()).toEqual([
+      {
+        tags: [{ ...python, uses: uses(python.id) }, { ...pythons, uses: 0 }],
+        signal: 'SAME_TERM',
+        score: 1,
+      },
+    ]);
+  });
+
+  it('leaves out a pair marked as not the same', async () => {
+    await as(ADMIN);
+    const java = await api.createTag({ type: 'SKILL', name: 'Java' });
+    const javascript = await api.createTag({ type: 'SKILL', name: 'JavaScript' });
+    expect((await api.listTagDuplicates()).map((d) => d.signal)).toEqual(['SHORTENED']);
+    await api.dismissTagDuplicate([javascript.id, java.id]);
+    await api.dismissTagDuplicate([java.id, javascript.id]); // Saying it twice is fine.
+    expect(getDb().tag_dismissals).toHaveLength(1);
+    expect(await api.listTagDuplicates()).toEqual([]);
+    await expectApiError(api.dismissTagDuplicate([java.id, java.id]), 400, 'VALIDATION');
+    await expectApiError(api.dismissTagDuplicate([java.id, tagNamed('Job').id]), 400, 'VALIDATION');
+    await expectApiError(api.dismissTagDuplicate([java.id, 9999]), 404, 'NOT_FOUND');
+  });
+
+  it('merges a tag: profiles and requests move, and the merged tag is switched off and audited', async () => {
+    await as(ADMIN);
+    const job = tagNamed('Job');
+    const jobs = await api.createTag({ type: 'PATHWAY', name: 'Jobs' });
+    const aarav = getDb().student_profiles.find((p) => p.user_id === idOf(AARAV))!;
+    const meera = getDb().mentor_profiles.find((p) => p.user_id === idOf(MEERA))!;
+    aarav.tag_ids = [...aarav.tag_ids.filter((id) => id !== job.id), jobs.id];
+    meera.tag_ids = [...new Set([...meera.tag_ids, job.id, jobs.id])];
+    const request = getDb().requests[0]!;
+    request.decision_tag_id = jobs.id;
+
+    const result = await api.mergeTag(jobs.id, job.id);
+    expect(result).toEqual({ kept: job, merged: { ...jobs, active: false }, profiles_moved: 1 });
+    expect(aarav.tag_ids.filter((id) => id === job.id || id === jobs.id)).toEqual([job.id]);
+    expect(meera.tag_ids.filter((id) => id === job.id || id === jobs.id)).toEqual([job.id]);
+    expect(request.decision_tag_id).toBe(job.id);
+    expect(getDb().audit.at(-1)).toMatchObject({
+      entity_id: jobs.id, action: 'MERGE', from_status: 'Jobs', to_status: 'Job', reason: `Merged into tag ${job.id}; 1 profiles moved.`,
+    });
+  });
+
+  it('leads a student who types a merged term to the kept tag, until the merged tag is switched back on', async () => {
+    await as(ADMIN);
+    const golang = await api.createTag({ type: 'SKILL', name: 'Golang' });
+    const go = await api.createTag({ type: 'SKILL', name: 'Go' });
+    await api.mergeTag(golang.id, go.id);
+    // Merging Go on into a third tag carries Golang with it.
+    const goLanguage = await api.createTag({ type: 'SKILL', name: 'Go language' });
+    await api.mergeTag(go.id, goLanguage.id);
+    await as(AARAV);
+    expect((await api.addStudentTerm({ type: 'SKILL', name: 'golang' })).id).toBe(goLanguage.id);
+
+    await as(ADMIN);
+    await api.updateTag(golang.id, { active: true });
+    await as(AARAV);
+    expect((await api.addStudentTerm({ type: 'SKILL', name: 'golang' })).id).toBe(golang.id);
+  });
+
+  it('merges only two tags of one type into an active one, and only for admins', async () => {
+    await as(ADMIN);
+    const python = tagNamed('Python');
+    const sql = tagNamed('SQL');
+    await expectApiError(api.mergeTag(python.id, python.id), 400, 'VALIDATION');
+    await expectApiError(api.mergeTag(python.id, tagNamed('Job').id), 400, 'VALIDATION');
+    await expectApiError(api.mergeTag(python.id, 9999), 404, 'NOT_FOUND');
+    await api.updateTag(sql.id, { active: false });
+    await expectApiError(api.mergeTag(python.id, sql.id), 409, 'TAG_INACTIVE');
+    await as(AARAV);
+    await expectApiError(api.listTagDuplicates(), 403, 'FORBIDDEN');
+    await expectApiError(api.mergeTag(python.id, sql.id), 403, 'FORBIDDEN');
+    await expectApiError(api.dismissTagDuplicate([python.id, sql.id]), 403, 'FORBIDDEN');
+  });
+});
+
+describe('matching a term a student types', () => {
+  const matches = async (q: string, type: 'DOMAIN' | 'SKILL' = 'SKILL') => {
+    const { term, can_add, suggestions } = await api.matchStudentTerm({ type, q });
+    return [term, can_add, suggestions.map((t) => t.name)];
+  };
+
+  it('ranks the same term, then names and words that start with the text, then lookalikes', async () => {
+    await as(AARAV);
+    expect(await matches('ml')).toEqual(['Machine learning', false, ['Machine learning']]);
+    expect(await matches('s')).toEqual([null, false, ['SQL', 'Statistics', 'System design']]);
+    expect(await matches('des')).toEqual(['Des', true, ['System design']]);
+    expect(await matches('Machne learning')).toEqual(['Machne learning', true, ['Machine learning']]);
+    expect(await matches('interview preparation')).toEqual(['Interview preparation', true, ['Interview prep']]);
+    expect(await matches('golang')).toEqual(['Golang', true, []]);
+    expect(await matches('   ')).toEqual([null, false, []]);
+    expect(await matches('python', 'DOMAIN')).toEqual(['Python', true, []]);
+  });
+
+  it('neither offers nor adds a retired term, and leads a merged one to the kept tag', async () => {
+    await as(AARAV);
+    expect(await matches('blockchain', 'DOMAIN')).toEqual(['Blockchain', false, []]);
+    await as(ADMIN);
+    const golang = await api.createTag({ type: 'SKILL', name: 'Golang' });
+    const go = await api.createTag({ type: 'SKILL', name: 'Go' });
+    await api.mergeTag(golang.id, go.id);
+    await as(AARAV);
+    expect(await matches('golang')).toEqual(['Golang', false, ['Go']]);
+  });
+
+  it('is for students, about interests and skills', async () => {
+    await as(AARAV);
+    await expectApiError(api.matchStudentTerm({ type: 'PATHWAY' as 'SKILL', q: 'job' }), 400, 'VALIDATION');
+    await expectApiError(api.matchStudentTerm({ type: 'SKILL', q: 'x'.repeat(161) }), 400, 'VALIDATION');
+    await as(MEERA);
+    await expectApiError(api.matchStudentTerm({ type: 'SKILL', q: 'py' }), 403, 'FORBIDDEN');
   });
 });
