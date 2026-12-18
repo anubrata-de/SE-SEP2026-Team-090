@@ -35,7 +35,9 @@ def sign_in(page: Page, role: str, expected_path: str) -> None:
     response = page.goto(f"{BASE_URL}/login", wait_until="domcontentloaded")
     assert response is not None and response.status == 200
     page.get_by_role("button", name="Sign in with Google").click()
-    page.get_by_role("list", name="Demo accounts").get_by_text(DEMO_PEOPLE[role], exact=True).click()
+    # Each account reads "<name> · <role>", so match the name at the start of that line.
+    person = re.compile(rf"^{re.escape(DEMO_PEOPLE[role])} · ")
+    page.get_by_role("list", name="Demo accounts").get_by_text(person).click()
     page.wait_for_url(re.compile(re.escape(expected_path) + r"/?$"))
     assert page.locator("body").inner_text().strip()
 
