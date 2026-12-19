@@ -91,6 +91,15 @@ describe('the data grid', () => {
     expect(window.localStorage.getItem('mentor-connect.grid.people')).toBeNull();
   });
 
+  it('moves a column down, but not past the end', async () => {
+    const user = grid();
+    await waitFor(() => expect(headers()).toEqual(['Name', 'Role', 'Score']));
+    await user.click(screen.getByRole('button', { name: 'Columns' }));
+    await user.click(screen.getByRole('button', { name: 'Move Name down' }));
+    await waitFor(() => expect(headers()).toEqual(['Role', 'Name', 'Score']));
+    expect((screen.getByRole('button', { name: 'Move Notes down' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('starts from a saved layout, and ignores a broken one', async () => {
     window.localStorage.setItem('mentor-connect.grid.people', JSON.stringify([{ colId: 'role' }, { colId: 'name' }, { colId: 'score', hide: true }]));
     const { unmount } = render(<DataGrid rows={PEOPLE} columns={COLUMNS} label="People" noun="people" getRowId={(p) => String(p.id)} storageKey="people" />);

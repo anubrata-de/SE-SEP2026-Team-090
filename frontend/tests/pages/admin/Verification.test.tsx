@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { getDb } from '@/mocks/core';
 import { choose, heading, renderApp, seedUser } from '../../setup/render';
-import { gridRowOf } from '../../setup/grid';
+import { gridRowOf, gridRows } from '../../setup/grid';
 
 // Seed: 11 students and 2 mentors (Kabir Shah, Riya Thomas) are in the queue. Other pending accounts
 // have no pathway or domain on their profile yet, so they wait outside it.
@@ -124,10 +124,25 @@ describe('rejecting', () => {
     expect(seedUser('Neha Bose').rejection_reason).toBe('Roll number not found');
   });
 
-  it('closes without rejecting on Cancel', async () => {
+  it('finds accounts by how long they have waited, and sorts by it', async () => {
+    const neha = getDb().users.find((u) => u.id === seedUser('Neha Bose').id)!;
+    neha.submitted_at = new Date(Date.now() - 97 * 86_400_000).toISOString();
+    const { user } = await open();
+    const names = () => gridRows().map((r) => r.querySelector('[col-id="name"]')!.textContent!);
+    await user.click(screen.getByText('Waiting', { selector: '.ag-header-cell-text' }));
+    await waitFor(() => expect(names()[0]).toContain('Neha Bose')); // Longest first
+    await user.click(screen.getByText('Waiting', { selector: '.ag-header-cell-text' }));
+    await waitFor(() => expect(names().at(-1)).toContain('Neha Bose'));
+    const waited = within(row('Neha Bose')).getAllByRole('gridcell').find((cell) => cell.getAttribute('col-id') === 'waiting')!.textContent!;
+    await user.type(screen.getByRole('searchbox'), waited); // A date, once it's over a month
+    await waitFor(() => expect(names()).toHaveLength(1));
+    expect(names()[0]).toContain('Neha Bose');
+  });
+
+  it.each(['Cancel', 'Close'])('closes without rejecting on %s', async (button) => {
     const { user } = await open();
     await user.click(within(row('Neha Bose')).getByRole('button', { name: 'Reject' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: button }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(seedUser('Neha Bose').verification_status).toBe('PENDING');
   });

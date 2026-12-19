@@ -421,6 +421,65 @@ describe("who's doing well, and who needs support", () => {
   });
 });
 
+describe('the performance columns', () => {
+  afterEach(() => window.localStorage.clear()); // Each grid keeps its columns in this browser.
+
+  /** The text of one column, from the top row down. */
+  const column = (id: string) => gridRows(screen.getByRole('tabpanel')).map((row) => row.querySelector(`[col-id="${id}"]`)?.textContent);
+
+  it('sorts mentors by band, the highlighted ones first', async () => {
+    const { user } = await open();
+    await user.click(await screen.findByRole('tab', { name: /^Mentors/ }));
+    await user.click(await screen.findByText('Band', { selector: '.ag-header-cell-text' }));
+    await waitFor(() => expect(column('band')).toEqual([...Array(4).fill('High'), ...Array(2).fill('Needs support'), ...Array(2).fill('Steady')]));
+    await user.click(screen.getByText('Band', { selector: '.ag-header-cell-text' }));
+    await waitFor(() => expect(new Set(column('band'))).toEqual(new Set(['Not enough data'])));
+  });
+
+  it('keeps more detail in columns that start hidden', async () => {
+    await signIn('admin');
+    const base = await real.getPerformance({ period: 'all' });
+    const [m, s] = [base.mentors[0]!, base.students[0]!];
+    const none = { attendance: 0.6, rating: null, engagement: null, initiative: null };
+    vi.spyOn(mockApi, 'getPerformance').mockResolvedValue({
+      ...base,
+      mentors: [
+        { ...m, median_reply_days: 2.44 },
+        { ...m, mentor: { ...m.mentor, id: -2, name: 'Mentor New' }, median_reply_days: null },
+      ],
+      students: [
+        { ...s, band: 'LOW', progress: { index: 42, trend: 'DOWN', flags: [], ...none, engagement: 0.254, initiative: 0.5 } },
+        { ...s, student: { ...s.student, id: -2, name: 'Student New' }, band: 'NEW', progress: { index: 60, trend: null, flags: [], ...none } },
+      ],
+    });
+    const { user } = await open();
+    const show = async (...names: string[]) => {
+      await user.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Columns' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Columns' });
+      for (const name of names) await user.click(within(dialog).getByRole('checkbox', { name }));
+      await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    };
+    await screen.findByText('Student New');
+    await show('Trend', 'Engagement', 'Initiative');
+    await waitFor(() => expect(column('trend')).toEqual(['Less active than a month ago', '']));
+    expect(column('engagement')).toEqual(['25%', '–']);
+    expect(column('initiative')).toEqual(['50%', '–']);
+
+    // Under 50 is enough for Needs support, with nothing flagged. Too little to judge says what it takes.
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${s.student.name}: 42 out of 100`) }));
+    expect(within(await screen.findByRole('dialog')).getByText('Needs support: under 50.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: /^Student New: 60 out of 100/ }));
+    expect(within(await screen.findByRole('dialog')).getByText(/^An early number, not judged yet\. That takes 4 due sessions/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await user.click(screen.getByRole('tab', { name: /^Mentors/ }));
+    await screen.findByText('Mentor New');
+    await show('Median reply (days)');
+    await waitFor(() => expect(column('median_reply_days')).toEqual(['2.4', '–']));
+  });
+});
+
 describe('activity (D-16)', () => {
   const dayAt = (i: number) => new Date(Date.UTC(2026, 10, 13 + i)).toISOString().slice(0, 10); // 13 Nov to 12 Dec
   const ACTIVITY: ActivityInsight = {
