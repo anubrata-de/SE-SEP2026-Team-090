@@ -38,6 +38,7 @@ Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in pa
 | `npm run build` | Type-check, then build to `dist/` (must pass with no TypeScript errors before zipping) |
 | `npm run preview` | Serve the built `dist/` locally, on the same port |
 | `npm run typecheck` | Type-check only |
+| `npm run lint` | ESLint: TypeScript, React hooks and fast-refresh rules (`lint:fix` fixes what it can) |
 | `npm test` | Run all the tests (Vitest) |
 | `npm run test:coverage` | Run the tests and report coverage; fails if coverage drops below the thresholds in `vite.config.ts` |
 
@@ -51,6 +52,7 @@ The email's structure decides the role. Students use their roll number at their 
 |---|---|---|
 | Student | `22f1000101@ds.study.iitm.ac.in` (Aarav Sen) | Pending requests, an ongoing and a one-off mentorship, booked and proposed sessions, feedback to give |
 | Mentor | `meera.iyer@alumni.iitm.ac.in` | Two waiting requests, a session to confirm, capacity 1 of 2, average rating 4.6 |
+| Mentor | `vikram.rao@alumni.iitm.ac.in` (Vikram Rao) | An ongoing mentorship, and a one-off one with Aarav Sen |
 | Admin | `mentoring.admin@study.iitm.ac.in` | Insights, 17 accounts to verify, 2 open reports, settings, audit log |
 | Student | `23f1000207@ds.study.iitm.ac.in` (Neha Bose) | The "waiting for an admin" page, until an admin verifies her |
 | Mentor | `tarun.bhat@alumni.iitm.ac.in` (Tarun Bhat) | The rejection reason, then edit profile and resubmit, until an admin verifies him |
@@ -70,7 +72,7 @@ Your changes are kept in this browser's local storage, so the demo survives a re
 5. **Tarun Bhat (rejected mentor):** Resubmit is disabled until you save a profile change (D-11).
 6. **Student or mentor:** The dashboard calendar marks each session by colour: amber needs you, green is agreed, blue is waiting for the other person, grey was held, red was missed. Pick a day to see its sessions, or use the arrow keys.
 7. **Mentor:** Add a step to **Career path** on your profile. Students see it as a timeline, newest first, ending with your verified BS graduation.
-8. **Admin:** On Insights, the top numbers turn green, amber or red against targets, and **Who's doing well, and who needs support** bands every mentor and student. Filter by band, switch the period, and read the reasons under each name.
+8. **Admin:** On Insights, the top numbers turn green, amber or red against targets, and **Who's doing well, and who needs support** bands every mentor and student. Filter by band, switch the period, and select a student's score to see how it was worked out.
 
 ## Pages
 
@@ -78,7 +80,7 @@ All 22 routes from `frontend/DESIGN.md` are built, plus a mentorship list and a 
 
 | Route | Page | Role |
 |---|---|---|
-| `/`, `/login` | The home page: sign in with Google (with the demo role switcher in mock mode and with the dev sign-in). There's no separate sign-up | Guest |
+| `/`, `/login` | The home page: sign in with Google (in mock mode and with the dev sign-in, the account chooser lists the demo people). There's no separate sign-up | Guest |
 | `/welcome/student`, `/welcome/mentor` | A first sign-in's profile for its role; the name comes from Google. Saving it creates the account and opens the full profile | Guest, straight after a first sign-in |
 | `/pending` | Waiting for verification, or rejected with a reason and Resubmit | Student, mentor |
 | `/student`, `/mentors`, `/mentors/:id`, `/student/requests`, `/student/profile` | Dashboard, search and suggestions, mentor profile with request form, my requests, profile | Student |
@@ -112,7 +114,7 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1  # the backend's PORT, on localho
 VITE_DEV_SIGN_IN=true                           # sign in without Google (the backend's DEV_FAKE_GOOGLE)
 ```
 
-- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser, and the demo shortcuts on the login page work as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`. With both set, the page shows Google's button and a "Dev sign-in, without Google" button that opens the chooser.
+- **Signing in.** With `VITE_DEV_SIGN_IN=true`, "Sign in with Google" opens the account chooser with the demo people, as in mock mode. It's `npm run dev` only, so a build never contains it. Without it, the page shows Google's real button, which needs `VITE_GOOGLE_CLIENT_ID`. With both set, the page shows Google's button and a "Dev sign-in, without Google" button that opens the chooser.
 - **What's built.** Everything: the backend answers every call in `src/api/http.ts`.
 - **Mock mode.** `VITE_USE_MOCKS=true` runs the in-browser mock instead, with no backend. Use it for the mock-mode build.
 - **Times.** Every date and time is shown in IST (`src/utils/format.ts`), whatever the viewer's time zone. The API itself sends UTC.
@@ -195,4 +197,4 @@ python scripts/playwright_load.py --base-url http://127.0.0.1:5173 --requests 30
 
 The end-to-end suite checks Student, Mentor and Admin sign-in/navigation, session persistence, role-based access and guest redirects. CI builds and type-checks the production bundle separately; browser interaction tests use the mock-mode dev server so the mock authentication flow is tested directly. The bounded navigation probe measures browser document-navigation latency and throughput; it is not an API/database load test, a Core Web Vitals audit, or a sustained production load test. Start with the documented low request count and use only a local or staging environment you are authorized to test.
 
-GitHub Actions runs the frontend typecheck, complete Vitest suite with configured coverage thresholds, production build, Chromium end-to-end suite and bounded navigation probe on frontend pull requests. A separate full-stack job runs the same browser suite against the real backend API with development sign-in enabled.
+GitHub Actions runs the frontend typecheck, lint, complete Vitest suite with configured coverage thresholds, production build, Chromium end-to-end suite and bounded navigation probe on frontend pull requests. A separate full-stack job runs the same browser suite against the real backend API with development sign-in enabled.

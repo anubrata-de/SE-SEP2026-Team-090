@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter, status
 
-from app.deps import DbDep, DueJobs
+from app.deps import DbDep, DueJobs, SettingsDep
 from app.middlewares.auth import AnyRole, MentorUser, StudentOrMentor, StudentUser
+from app.modules.requests import coach
 from app.modules.requests import service as requests
 from app.modules.requests.constants import RequestStatus
-from app.modules.requests.schemas import CreateRequestIn, DeclineRequestIn, MentoringRequestOut
+from app.modules.requests.schemas import CoachIn, CoachOut, CreateRequestIn, DeclineRequestIn, MentoringRequestOut
 
 router = APIRouter(prefix="/requests", tags=["requests"], dependencies=[DueJobs])
 
@@ -18,6 +19,15 @@ def create_request(body: CreateRequestIn, student: StudentUser, db: DbDep) -> Me
     `request_eligibility` gives on the mentor's page, or ONGOING_LIMIT for an ongoing request (R4).
     Expires after request_expiry_days. Notifies the mentor."""
     return requests.create(db, student, body)
+
+
+@router.post("/coach")
+def coach_request(body: CoachIn, student: StudentUser, db: DbDep, settings: SettingsDep) -> CoachOut:
+    """Tips on a draft request before it's sent: whether the question is clear and specific, whether "what
+    I've tried" says enough, and how close the question is to the mentor's experience, naming up to two open
+    mentors who are closer when it isn't. Saves nothing and never blocks sending. 404 for a mentor the student
+    can't see."""
+    return coach.coach(db, body, settings.embedding_model_dir)
 
 
 @router.get("")

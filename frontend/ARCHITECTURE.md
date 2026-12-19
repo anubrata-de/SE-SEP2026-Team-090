@@ -59,6 +59,8 @@ api/
 ├── contract.ts           The Api interface: one typed function per backend capability
 ├── http.ts               The real client (fetch with cookies). Holds the method and path of every function
 ├── errors.ts             ApiError and the list of error codes, shared with the backend
+├── live.ts               watchServer(): the notification stream (server-sent events), connected only while the tab
+│                         is visible. watchMock(): a 30-second timer instead, in mock mode
 └── index.ts              Picks mockApi or httpApi by VITE_USE_MOCKS and re-exports every function
 ```
 
@@ -80,6 +82,9 @@ mocks/
 ├── core.ts               The store, handle(), the scheduled-job sweep, auth checks, the view builders
 ├── db.ts                 Row types for each table, local-storage saving, id sequences
 ├── seed.ts               Sample data and demo accounts, generated from a fixed random seed
+├── semantics.ts          How close two terms are, for suggestions; relatedFields.json is a copy of the backend's table
+├── terms.ts              One spelling for the terms students add; terms.json is a copy of the backend's word lists
+├── coach.ts              Tips on a draft request; coach.json is a copy of the backend's word lists
 ├── clock.ts              The mock's "now", which tests move forward
 └── google.ts             A pretend Google sign-in: builds a credential from an email
 ```
@@ -172,7 +177,7 @@ components/
 ├── QueryState/           Loading, error and data states for one query; spinners
 ├── StatusBadge/          A status shown in the colour key
 ├── StatCard/  SessionSummary/  MentorshipRow/  SessionCalendar/  CareerTimeline/
-├── TagPicker/            Toggle chips for admin-managed tags
+├── TagPicker/            Toggle chips for picking tags
 ├── AccountCard/          Name, email, deactivate.   VerificationBanner/   Resubmit after a rejection
 └── Field/  PageHeader/  EmptyState/  ConfirmButton/  PersonAvatar/  Logo/
 ```
@@ -184,6 +189,7 @@ Each shared component is a folder holding `<Name>.tsx` and an `index.ts` that re
 ```
 hooks/
 ├── useUpcomingSessions.ts   Every session across a user's mentorships, for dashboards and the calendar
+├── useLiveNotifications.ts  Refreshes notifications and open message threads when the server says something is new
 └── useTitle.ts           Sets the browser tab title per page
 
 utils/

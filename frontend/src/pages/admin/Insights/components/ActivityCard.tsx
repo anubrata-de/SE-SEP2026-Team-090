@@ -7,15 +7,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ColumnChart } from '@/pages/admin/Insights/components/ColumnChart';
 import { LineSparkline } from '@/pages/admin/Insights/components/LineSparkline';
 import type { ActivityInsight, ActivityWeek } from '@/types';
-import { TIME_ZONE, formatDay } from '@/utils/format';
+import { formatDay, formatWeekday } from '@/utils/format';
 
 const DESCRIPTION =
   'Always the last 30 days and the last 12 weeks, whatever the period above. Days are India time; sign-ins are counted, never listed (D-16).';
 
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: TIME_ZONE });
 
 /** "Fri 12 Dec" for an India-time day sent as YYYY-MM-DD. */
-const dayLabel = (date: string) => `${weekday.format(new Date(date))} ${formatDay(date)}`;
 
 const WEEKLY: { key: Exclude<keyof ActivityWeek, 'week_start'>; title: string; unit: string }[] = [
   { key: 'sign_ups', title: 'Sign-ups', unit: 'sign-up' },
@@ -75,7 +73,7 @@ function ActivityTables({ data }: { data: ActivityInsight }) {
           <TableBody>
             {data.student_sign_ins.map((d) => (
               <TableRow key={d.date}>
-                <TableCell className="whitespace-nowrap">{dayLabel(d.date)}</TableCell>
+                <TableCell className="whitespace-nowrap">{formatWeekday(d.date)}</TableCell>
                 <TableCell className="text-right tabular-nums">{d.count}</TableCell>
               </TableRow>
             ))}
@@ -108,7 +106,7 @@ export function ActivityCard({ query }: { query: UseQueryResult<ActivityInsight>
                   title="Students signing in each day"
                   unit="student"
                   height={140}
-                  data={days.map((d) => ({ label: dayLabel(d.date), value: d.count }))}
+                  data={days.map((d) => ({ label: formatWeekday(d.date), value: d.count }))}
                   xLabels={[days[0], days.at(-1)].flatMap((d) => (d ? [formatDay(d.date)] : []))}
                 />
                 <div className="grid gap-4 sm:grid-cols-2">

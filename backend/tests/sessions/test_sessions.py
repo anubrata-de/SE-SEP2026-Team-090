@@ -56,8 +56,9 @@ def one_off(world: World) -> Pair:
     return _pair(world, "ONE_OFF")
 
 
-def _act(client: TestClient, session_id: int, action: str):  # type: ignore[no-untyped-def]
-    return client.post(f"/api/v1/sessions/{session_id}/{action}", json={})
+def _act(client: TestClient, session_id: int, action: str, missed_by: str = "STUDENT"):  # type: ignore[no-untyped-def]
+    body = {"missed_by": missed_by} if action == "missed" else {}
+    return client.post(f"/api/v1/sessions/{session_id}/{action}", json=body)
 
 
 def _notes(client: TestClient, kind: str) -> list[tuple]:
@@ -149,9 +150,7 @@ ALLOWED = {
     ("PROPOSED", "cancel", "proposer"): "CANCELLED",
     ("SCHEDULED", "cancel", "proposer"): "CANCELLED",
     ("SCHEDULED", "cancel", "other"): "CANCELLED",
-    ("SCHEDULED", "complete", "proposer"): "COMPLETED",
-    ("SCHEDULED", "complete", "other"): "COMPLETED",
-    ("SCHEDULED", "missed", "proposer"): "MISSED",
+    ("SCHEDULED", "complete", "other"): "COMPLETED",  # The other participant here is the mentor...
     ("SCHEDULED", "missed", "other"): "MISSED",
 }
 # The right status, but the other participant's decision to make.
@@ -178,8 +177,9 @@ def test_every_status_allows_only_the_listed_changes(ongoing: Pair, action: str)
                 assert response.json()["status"] == target
                 assert world.audit("SESSION")[rows:] == [(user_id, session_id, AUDIT_ACTION[action], status, target, None)]
                 continue
-            # A final status is 409 for either person, except that your own proposal was never yours to answer.
-            mine = who == "proposer" and action in ("confirm", "decline")
+            # A final status is 409 for either person, except that your own proposal was never yours to answer, and
+            # only the mentor says whether a session happened (the proposer here is the student).
+            mine = who == "proposer" and action in ("confirm", "decline", "complete", "missed")
             if (status, action, who) in NOT_YOURS or mine:
                 expect_error(response, 403, "FORBIDDEN")
             else:
@@ -207,14 +207,50 @@ def test_what_can_happen_depends_on_whether_the_time_has_passed(ongoing: Pair) -
     world = ongoing.world
     booked, unanswered = (world.proposed(ongoing.student, ongoing.id, hours=2) for _ in range(2))
     _act(ongoing.mentor, booked, "confirm")
-    expect_error(_act(ongoing.student, booked, "complete"), 409, "TOO_EARLY")
-    expect_error(_act(ongoing.student, booked, "missed"), 409, "TOO_EARLY")
+    expect_error(_act(ongoing.mentor, booked, "complete"), 409, "TOO_EARLY")
+    expect_error(_act(ongoing.mentor, booked, "missed"), 409, "TOO_EARLY")
 
     clock.advance(hours=3)
     expect_error(_act(ongoing.student, booked, "cancel"), 409, "TOO_LATE")
     expect_error(_act(ongoing.mentor, unanswered, "confirm"), 409, "TOO_LATE")
     assert _act(ongoing.mentor, unanswered, "decline").status_code == 200
-    assert _act(ongoing.student, booked, "complete").json()["completed_at"] is not None
+    assert _act(ongoing.mentor, booked, "complete").json()["completed_at"] is not None
+
+
+def test_only_the_mentor_says_whether_a_session_happened(ongoing: Pair) -> None:
+    world = ongoing.world
+    booked = world.proposed(ongoing.student, ongoing.id, hours=1)
+    _act(ongoing.mentor, booked, "confirm")
+    clock.advance(hours=2)
+    for action in ("complete", "missed"):
+        expect_error(_act(ongoing.student, booked, action), 403, "FORBIDDEN")
+    # So the student can't rate it either until the mentor says it happened.
+    expect_error(ongoing.student.post(f"/api/v1/sessions/{booked}/feedback", json={"rating": 5}), 409, "INVALID_TRANSITION")
+    assert ongoing.sessions()[0]["status"] == "SCHEDULED"
+    assert _act(ongoing.mentor, booked, "complete").status_code == 200
+    assert ongoing.student.post(f"/api/v1/sessions/{booked}/feedback", json={"rating": 5}).status_code == 201
+
+
+@pytest.mark.parametrize("missed_by", ["STUDENT", "MENTOR", "BOTH"])
+def test_the_mentor_says_who_missed_a_session(ongoing: Pair, missed_by: str) -> None:
+    world = ongoing.world
+    booked = world.proposed(ongoing.student, ongoing.id, hours=1)
+    _act(ongoing.mentor, booked, "confirm")
+    clock.advance(hours=2)
+    response = _act(ongoing.mentor, booked, "missed", missed_by)
+    assert (response.json()["status"], response.json()["missed_by"]) == ("MISSED", missed_by)
+    assert ongoing.sessions()[0]["missed_by"] == missed_by  # The student sees it too.
+
+
+def test_marking_a_session_missed_needs_who_missed_it(ongoing: Pair) -> None:
+    world = ongoing.world
+    booked = world.proposed(ongoing.student, ongoing.id, hours=1)
+    _act(ongoing.mentor, booked, "confirm")
+    clock.advance(hours=2)
+    path = f"/api/v1/sessions/{booked}/missed"
+    expect_error(ongoing.mentor.post(path, json={}), 400, "VALIDATION", "missed_by")
+    expect_error(ongoing.mentor.post(path, json={"missed_by": "NOBODY"}), 400, "VALIDATION", "missed_by")
+    assert ongoing.sessions()[0]["status"] == "SCHEDULED"
 
 
 def test_another_pair_cannot_tell_a_session_exists(ongoing: Pair) -> None:
@@ -293,7 +329,8 @@ def test_a_one_off_stays_used_after_its_session_is_cancelled_or_missed(one_off: 
     _act(one_off.mentor, session_id, "confirm")
     if action == "missed":
         clock.advance(hours=49)
-    assert _act(one_off.student, session_id, action).json()["confirmed_at"] is not None
+    by = one_off.mentor if action == "missed" else one_off.student  # Either can cancel; only the mentor marks.
+    assert _act(by, session_id, action).json()["confirmed_at"] is not None
     expect_error(one_off.world.propose(one_off.student, one_off.id), 409, "ONE_OFF_USED")
     view = one_off.view()
     assert (view["status"], view["agreed_session_count"], view["one_off_used"]) == ("ACTIVE", 1, True)
@@ -314,7 +351,7 @@ def test_completing_the_call_completes_a_one_off_mentorship(one_off: Pair, statu
     _act(one_off.mentor, session_id, "confirm")
     clock.advance(hours=49)
     world.set_row(Mentorship, one_off.id, status=MentorshipStatus(status))
-    assert _act(one_off.student, session_id, "complete").status_code == 200
+    assert _act(one_off.mentor, session_id, "complete").status_code == 200
 
     view = one_off.view()
     if status == "SUSPENDED":  # An admin is reviewing it, and only they can move it on.

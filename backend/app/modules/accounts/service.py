@@ -38,6 +38,7 @@ from app.modules.audit.constants import AuditEntity
 from app.modules.mentorships import service as mentorships
 from app.modules.notifications import service as notifications
 from app.modules.notifications.constants import NotificationType
+from app.modules.notifications.live import announce
 from app.modules.profiles.constants import MODES_OFFERED_LABEL
 from app.modules.profiles.models import MentorProfile, StudentProfile
 from app.modules.profiles.service import filled_in, starting_career
@@ -310,6 +311,7 @@ def suspend_locked(db: Session, admin: User, user: User) -> None:
     _audit_user(db, admin.id, user, UserAuditAction.SUSPEND, previous, user.account_status)
     requests.cancel_pending_of(db, user.id)
     mentorships.suspend_all_for(db, admin.id, user.id)
+    announce(db.connection(), user.id)  # Their open pages ask again, get a 401 and sign out.
 
 
 def suspend(db: Session, admin: User, user_id: int) -> None:

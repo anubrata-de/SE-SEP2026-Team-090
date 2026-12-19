@@ -214,6 +214,31 @@ CREATE TABLE blocks (
 
 CREATE INDEX ix_blocks_blocked_id ON blocks (blocked_id);
 
+CREATE TABLE tag_merges (
+	tag_id INTEGER NOT NULL,
+	into_tag_id INTEGER NOT NULL,
+	merged_by INTEGER NOT NULL,
+	merged_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	CONSTRAINT pk_tag_merges PRIMARY KEY (tag_id),
+	CONSTRAINT fk_tag_merges_tag_id_tags FOREIGN KEY(tag_id) REFERENCES tags (id),
+	CONSTRAINT fk_tag_merges_into_tag_id_tags FOREIGN KEY(into_tag_id) REFERENCES tags (id),
+	CONSTRAINT fk_tag_merges_merged_by_users FOREIGN KEY(merged_by) REFERENCES users (id)
+);
+
+CREATE INDEX ix_tag_merges_into_tag_id ON tag_merges (into_tag_id);
+
+CREATE TABLE tag_pair_dismissals (
+	tag_id INTEGER NOT NULL,
+	other_tag_id INTEGER NOT NULL,
+	dismissed_by INTEGER NOT NULL,
+	dismissed_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	CONSTRAINT pk_tag_pair_dismissals PRIMARY KEY (tag_id, other_tag_id),
+	CONSTRAINT ck_tag_pair_dismissals_ordered CHECK (tag_id < other_tag_id),
+	CONSTRAINT fk_tag_pair_dismissals_tag_id_tags FOREIGN KEY(tag_id) REFERENCES tags (id),
+	CONSTRAINT fk_tag_pair_dismissals_other_tag_id_tags FOREIGN KEY(other_tag_id) REFERENCES tags (id),
+	CONSTRAINT fk_tag_pair_dismissals_dismissed_by_users FOREIGN KEY(dismissed_by) REFERENCES users (id)
+);
+
 CREATE TABLE mentorships (
 	id SERIAL NOT NULL,
 	request_id INTEGER NOT NULL,
@@ -313,4 +338,12 @@ CREATE TABLE feedback (
 	CONSTRAINT ck_feedback_rating_range CHECK (rating BETWEEN 1 AND 5),
 	CONSTRAINT fk_feedback_session_id_sessions FOREIGN KEY(session_id) REFERENCES sessions (id),
 	CONSTRAINT fk_feedback_given_by_id_users FOREIGN KEY(given_by_id) REFERENCES users (id)
+);
+
+CREATE TABLE session_misses (
+	session_id INTEGER NOT NULL,
+	missed_by VARCHAR(32) NOT NULL,
+	CONSTRAINT pk_session_misses PRIMARY KEY (session_id),
+	CONSTRAINT fk_session_misses_session_id_sessions FOREIGN KEY(session_id) REFERENCES sessions (id),
+	CONSTRAINT ck_session_misses_missed_by CHECK (missed_by IN ('STUDENT', 'MENTOR', 'BOTH'))
 );

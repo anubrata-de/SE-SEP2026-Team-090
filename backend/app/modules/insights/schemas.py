@@ -6,7 +6,7 @@ from app.common.schemas import Model
 from app.modules.accounts.schemas import PersonSummary
 from app.modules.discovery.constants import Availability
 from app.modules.discovery.schemas import RatingSummary
-from app.modules.insights.constants import PerformanceBand
+from app.modules.insights.constants import PerformanceBand, ProgressFlag, Trend
 from app.modules.requests.constants import RequestStatus
 from app.modules.tags.schemas import TagOut
 
@@ -82,10 +82,37 @@ class MentorPerformanceRow(Model):
     sessions_missed: int
 
 
+class DayCount(Model):
+    # A day in India time.
+    date: dt.date
+    count: int
+
+
+class StudentProgress(Model):
+    """The Progress Index (PROGRESS-TRACKING.md), as of now: it uses all of a student's history, whatever the period."""
+
+    # 0 to 100; null until an agreed session is due.
+    index: int | None
+    # The weekly activity EWMA against 4 weeks ago; null until there are 5 complete weeks.
+    trend: Trend | None
+    # Needs-help signals. Any one makes the band LOW, whatever the index.
+    flags: list[ProgressFlag]
+    # The parts of the index, each from 0 to 1, null without data: attendance as the centre of its Wilson interval
+    # (only sessions the student missed count against them), mentors' Bayesian-averaged rating (only from min_count
+    # ratings, D-07), activity against their usual, and the Wilson centre of the agreed sessions they proposed.
+    attendance: float | None
+    rating: float | None
+    engagement: float | None
+    initiative: float | None
+
+
 class StudentPerformanceRow(Model):
     student: PersonSummary
+    # From the Progress Index: 75+ HIGH, 50 to 74 STEADY, under 50 or any flag LOW, no data NEW.
     band: PerformanceBand
+    # The facts behind the index in plain words, the ones behind a flag first.
     reasons: list[str]
+    progress: StudentProgress
     sessions_completed: int
     sessions_missed: int
     # completed / (completed + missed); null before any agreed session was due.
@@ -94,6 +121,9 @@ class StudentPerformanceRow(Model):
     rating: RatingSummary
     # Completed sessions this student has rated.
     feedback_given: int
+    # What they did on each of the last 30 days, oldest first and today last, whatever the period: sessions held,
+    # messages sent (counted, never read) and feedback given. Sign-ins aren't in it (D-16).
+    recent_activity: list[DayCount]
 
 
 class PerformanceInsight(Model):
@@ -101,12 +131,6 @@ class PerformanceInsight(Model):
     students: list[StudentPerformanceRow]
     # Verified students left out because they have no mentorship yet.
     students_without_mentorship: int
-
-
-class DayCount(Model):
-    # A day in India time (D-16).
-    date: dt.date
-    count: int
 
 
 class ActivityWeek(Model):

@@ -2,7 +2,7 @@ import type { Api } from '@/api/contract';
 import { ApiError, type ErrorCode } from '@/api/errors';
 
 // In `npm run dev` the backend runs on its own port; Vite has no proxy, so a relative path would reach Vite.
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1');
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1');
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 
@@ -75,6 +75,8 @@ export const httpApi: Api = {
   updateMentorProfile: (input) => put('/me/mentor-profile', input),
   updateAvailability: (input) => patch('/me/mentor-profile/availability', input),
   getStudent: (id) => get(`/students/${id}`),
+  addStudentTerm: (input) => post('/tags', input),
+  matchStudentTerm: (params) => get('/tags/matches', params),
   listTags: (params) => get('/tags', params),
 
   listMentors: (params) => get('/mentors', params as Query),
@@ -82,6 +84,7 @@ export const httpApi: Api = {
   getMentorSuggestions: () => get('/mentors/suggestions'),
 
   createRequest: (input) => post('/requests', input),
+  coachRequest: (input) => post('/requests/coach', input),
   listRequests: (params) => get('/requests', params),
   getRequest: (id) => get(`/requests/${id}`),
   acceptRequest: (id) => post(`/requests/${id}/accept`),
@@ -103,7 +106,7 @@ export const httpApi: Api = {
   declineSession: (id) => post(`/sessions/${id}/decline`),
   cancelSession: (id) => post(`/sessions/${id}/cancel`),
   completeSession: (id) => post(`/sessions/${id}/complete`),
-  markSessionMissed: (id) => post(`/sessions/${id}/missed`),
+  markSessionMissed: (id, missedBy) => post(`/sessions/${id}/missed`, { missed_by: missedBy }),
   updateSession: (id, input) => patch(`/sessions/${id}`, input),
   giveFeedback: (id, input) => post(`/sessions/${id}/feedback`, input),
   getFeedbackSummary: () => get('/me/feedback-summary'),
@@ -125,6 +128,9 @@ export const httpApi: Api = {
   listAdminTags: () => get('/admin/tags'),
   createTag: (input) => post('/admin/tags', input),
   updateTag: (id, input) => patch(`/admin/tags/${id}`, input),
+  listTagDuplicates: () => get('/admin/tags/duplicates'),
+  dismissTagDuplicate: (tagIds) => post('/admin/tags/duplicates/dismissals', { tag_ids: tagIds }),
+  mergeTag: (id, intoId) => post(`/admin/tags/${id}/merge`, { into_id: intoId }),
   getSettings: () => get('/admin/settings'),
   updateSettings: (input) => put('/admin/settings', input),
   getFunnel: (params) => get('/admin/insights/funnel', params),

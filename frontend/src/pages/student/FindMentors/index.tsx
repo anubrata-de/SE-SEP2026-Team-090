@@ -1,12 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Search, SearchX, Sparkles, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, SearchX, Sparkles, UserRoundSearch, X } from 'lucide-react';
 import { api } from '@/api';
-import { EmptyState } from '@/components/EmptyState';
-import { PageHeader, SectionHeader } from '@/components/PageHeader';
-import { LoadingBlock, QueryView } from '@/components/QueryState';
+import { Panel, PanelEmpty, PanelLoading } from '@/components/Dashboard';
+import { QueryView } from '@/components/QueryState';
 import { MentorCard } from '@/pages/student/components/MentorCard';
+import { SuggestionCarousel, TierKey } from '@/pages/student/components/SuggestionCarousel';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,43 +15,38 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTitle } from '@/hooks/useTitle';
 import { cn } from '@/utils/cn';
-import type { Mode, MentorSearchParams, Tag } from '@/types';
+import type { MentorSearchParams, Tag } from '@/types';
 
 const ANY = 'any';
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 12; // fills whole rows of two, three or four cards
 
+type Filters = Omit<MentorSearchParams, 'page_size'>;
+
+/**
+ * The filters live in the history entry, not the URL: the address stays /mentors, while a refresh or
+ * coming back from a mentor's profile still finds them. Changing one keeps the scroll position, so only
+ * the cards change.
+ */
 function useFilters() {
-  const [params, setParams] = useSearchParams();
-  const num = (key: string) => (params.get(key) ? Number(params.get(key)) : undefined);
-  const filters: MentorSearchParams = {
-    q: params.get('q') ?? undefined,
-    pathway: num('pathway'),
-    domain: num('domain'),
-    skill: num('skill'),
-    mode: (params.get('mode') as Mode | null) ?? undefined,
-    sort: (params.get('sort') as MentorSearchParams['sort']) ?? 'best',
-    page: num('page') ?? 1,
-    page_size: PAGE_SIZE,
-  };
-  const update = (patch: Record<string, string | number | undefined>) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === undefined || value === '' || value === ANY) next.delete(key);
-      else next.set(key, String(value));
-    }
-    if (!('page' in patch)) next.delete('page');
-    setParams(next, { replace: true });
-  };
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const chosen = (state as { filters?: Filters } | null)?.filters ?? {};
+  const filters: MentorSearchParams = { sort: 'best', page: 1, ...chosen, page_size: PAGE_SIZE };
+  const save = (next: Filters) => navigate('/mentors', { replace: true, preventScrollReset: true, state: { filters: next } });
+  // Any change but a page change starts again from page 1.
+  const update = (patch: Filters) => save({ ...chosen, page: 1, ...patch });
   const active = Boolean(filters.q || filters.pathway || filters.domain || filters.skill || filters.mode);
-  return { filters, update, active, clear: () => setParams(new URLSearchParams(), { replace: true }) };
+  return { filters, update, active, clear: () => save({}) };
 }
 
-function TagSelect({ id, label, tags, value, onChange }: { id: string; label: string; tags: Tag[]; value?: number; onChange: (v: string) => void }) {
+function TagSelect({ id, label, tags, value, onChange }: { id: string; label: string; tags: Tag[]; value?: number; onChange: (id: number | undefined) => void }) {
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Select value={value ? String(value) : ANY} onValueChange={onChange}>
-        <SelectTrigger id={id}>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id} className="text-xs">
+        {label}
+      </Label>
+      <Select value={value ? String(value) : ANY} onValueChange={(v) => onChange(v === ANY ? undefined : Number(v))}>
+        <SelectTrigger id={id} className="h-10">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -86,59 +81,51 @@ export function FindMentorsPage() {
     e.preventDefault();
     update({ q: q.trim() || undefined });
   };
+  const results = useRef<HTMLDivElement>(null);
+  const goToPage = (page: number) => {
+    update({ page });
+    // The page buttons sit below the cards: show the new ones from the top.
+    results.current?.scrollIntoView({ block: 'start' });
+  };
   const totalPages = mentors.data ? Math.max(1, Math.ceil(mentors.data.total / PAGE_SIZE)) : 1;
 
   return (
-    <>
-      <PageHeader
-        title="Find a mentor"
-        description="Every mentor is a verified IITM BS graduate. Mentors who are full or paused still appear, but you can't send them a request until they have room."
-      />
+    <div className="-mt-2 flex flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-[26px] font-bold leading-tight sm:text-[28px]">Find a mentor</h1>
+        <p className="text-[15px] text-muted-foreground">
+          Every mentor is a verified IITM BS graduate. Full or paused mentors can't take requests until they have room.
+        </p>
+      </div>
 
-      <Card className="flex flex-col gap-5 p-5 sm:p-6">
-        <form role="search" onSubmit={submit} className="flex flex-col gap-2">
-          <Label htmlFor="q">Search by role, company type, university country or name</Label>
-          <div className="flex gap-2">
-            <Input id="q" type="search" placeholder="e.g. data analyst, MS in Germany" value={q} onChange={(e) => setQ(e.target.value)} />
-            <Button type="submit" aria-label="Search">
-              <Search />
-              <span className="hidden sm:inline">Search</span>
-            </Button>
-          </div>
-        </form>
-
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-semibold">Pathway</legend>
-          <div className="flex flex-wrap gap-2">
-            {tags.isPending
-              ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-10 w-28 rounded-full" />)
-              : byType('PATHWAY').map((t) => {
-                  const on = filters.pathway === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => update({ pathway: on ? undefined : t.id })}
-                      className={cn(
-                        'h-10 rounded-full bg-background px-4 text-[15px] transition-[color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                        on ? 'font-semibold text-primary shadow-neu-inset-xs' : 'font-medium shadow-neu-xs hover:text-primary',
-                      )}
-                    >
-                      {t.name}
-                    </button>
-                  );
-                })}
-          </div>
-        </fieldset>
-
-        <div className="grid gap-4 sm:grid-cols-3">
+      <Card className="flex flex-col gap-3.5 border border-button-edge/40 p-4 shadow-neu-sm sm:px-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-[minmax(0,1.8fr)_repeat(3,minmax(0,1fr))]">
+          <form role="search" onSubmit={submit} className="col-span-2 flex flex-col gap-1.5 sm:col-span-3 xl:col-span-1">
+            <Label htmlFor="q" className="text-xs">
+              Search
+            </Label>
+            <div className="flex gap-2">
+              <Input
+                id="q"
+                type="search"
+                placeholder="Role, company type, country or name"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className="h-10"
+              />
+              <Button type="submit" aria-label="Search" size="icon" className="size-10 shrink-0">
+                <Search />
+              </Button>
+            </div>
+          </form>
           <TagSelect id="domain" label="Domain" tags={byType('DOMAIN')} value={filters.domain} onChange={(v) => update({ domain: v })} />
           <TagSelect id="skill" label="Skill" tags={byType('SKILL')} value={filters.skill} onChange={(v) => update({ skill: v })} />
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="mode">Mode</Label>
-            <Select value={filters.mode ?? ANY} onValueChange={(v) => update({ mode: v })}>
-              <SelectTrigger id="mode">
+          <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
+            <Label htmlFor="mode" className="text-xs">
+              Mode
+            </Label>
+            <Select value={filters.mode ?? ANY} onValueChange={(v) => update({ mode: v === ANY ? undefined : (v as Filters['mode']) })}>
+              <SelectTrigger id="mode" className="h-10">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -149,126 +136,161 @@ export function FindMentorsPage() {
             </Select>
           </div>
         </div>
-        {active && (
-          <Button variant="ghost" size="sm" onClick={clear} className="w-fit">
-            <X /> Clear filters
-          </Button>
-        )}
+
+        {/* The clear button shares the pathway row, so turning a filter on doesn't push the cards down. */}
+        <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+          <div role="group" aria-labelledby="pathway-label" className="flex flex-wrap items-center gap-2">
+            <span id="pathway-label" className="mr-1 text-xs font-semibold">
+              Pathway
+            </span>
+            {tags.isPending
+              ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-9 w-24 rounded-full" />)
+              : byType('PATHWAY').map((t) => {
+                  const on = filters.pathway === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => update({ pathway: on ? undefined : t.id })}
+                      className={cn(
+                        'h-9 rounded-full bg-background px-3.5 text-sm transition-[color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                        on ? 'font-semibold text-primary shadow-neu-inset-xs' : 'font-medium shadow-neu-xs hover:text-primary',
+                      )}
+                    >
+                      {t.name}
+                    </button>
+                  );
+                })}
+          </div>
+          {active && (
+            <Button variant="ghost" size="sm" onClick={clear} className="ml-auto">
+              <X /> Clear filters
+            </Button>
+          )}
+        </div>
       </Card>
 
       {!active && (
-        <section className="flex flex-col gap-4" aria-labelledby="suggested-heading">
-          <SectionHeader title={<span id="suggested-heading">Suggested for you</span>} />
-          <QueryView query={suggestions} loading={<LoadingBlock rows={1} />}>
+        <Panel
+          title="Suggested for you"
+          icon={Sparkles}
+          tone="default"
+          action={suggestions.data?.length ? <TierKey mentors={suggestions.data} /> : undefined}
+        >
+          <QueryView query={suggestions} loading={<PanelLoading />}>
             {(items) =>
               items.length ? (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {items.map((m) => (
-                    <MentorCard key={m.id} mentor={m} suggestion />
-                  ))}
-                </div>
+                <SuggestionCarousel mentors={items} />
               ) : (
-                <EmptyState
+                <PanelEmpty
                   icon={Sparkles}
-                  title="No suggestions yet"
-                  description="Suggestions come from the pathways, domains and skills on your profile, and leave out mentors who are full."
                   action={
-                    <Button asChild variant="outline">
+                    <Button asChild variant="outline" size="sm">
                       <Link to="/student/profile">Update your profile</Link>
                     </Button>
                   }
-                />
+                >
+                  <strong className="block text-foreground">No suggestions yet</strong>
+                  Suggestions come from the pathways, domains and skills on your profile, and leave out mentors who are full.
+                </PanelEmpty>
               )
             }
           </QueryView>
-        </section>
+        </Panel>
       )}
 
-      <section className="flex flex-col gap-4" aria-labelledby="all-heading">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="all-heading" className="text-xl font-bold">
-            {active ? 'Results' : 'All mentors'}
-            {mentors.data && (
-              <span className="ml-1.5 text-base font-medium text-muted-foreground" aria-live="polite">
-                · {mentors.data.total} match{mentors.data.total === 1 ? '' : 'es'}
-              </span>
-            )}
-          </h2>
-          <div className="flex items-center gap-2">
-            <Label htmlFor="sort" className="font-normal text-muted-foreground">
-              Sort
-            </Label>
-            <Select value={filters.sort ?? 'best'} onValueChange={(v) => update({ sort: v === 'best' ? undefined : v })}>
-              <SelectTrigger id="sort" className="h-10 w-[190px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="best">Best match</SelectItem>
-                <SelectItem value="free">Available first</SelectItem>
-                <SelectItem value="recent">Recently graduated</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <QueryView query={mentors} loading={<LoadingBlock rows={2} />}>
-          {(page) =>
-            page.items.length ? (
-              <>
-                <div className={cn('grid gap-4 md:grid-cols-2 lg:grid-cols-3', mentors.isFetching && 'opacity-70')}>
-                  {page.items.map((m) => (
-                    <MentorCard key={m.id} mentor={m} />
-                  ))}
-                </div>
-                {totalPages > 1 && (
-                  <nav aria-label="Pages" className="flex items-center justify-center gap-2 pt-2">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label="Previous page"
-                      disabled={page.page <= 1}
-                      onClick={() => update({ page: page.page - 1 })}
-                    >
-                      <ChevronLeft />
-                    </Button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                      <Button
-                        key={n}
-                        variant={n === page.page ? 'default' : 'outline'}
-                        size="icon"
-                        aria-current={n === page.page ? 'page' : undefined}
-                        aria-label={`Page ${n}`}
-                        onClick={() => update({ page: n })}
-                      >
-                        {n}
-                      </Button>
-                    ))}
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label="Next page"
-                      disabled={page.page >= totalPages}
-                      onClick={() => update({ page: page.page + 1 })}
-                    >
-                      <ChevronRight />
-                    </Button>
-                  </nav>
-                )}
-              </>
-            ) : (
-              <EmptyState
-                icon={SearchX}
-                title="No mentors match"
-                description="Try fewer filters, or a broader search."
-                action={
-                  <Button variant="outline" onClick={clear}>
-                    Clear filters
-                  </Button>
-                }
-              />
-            )
+      <div ref={results} className="scroll-mt-28">
+        <Panel
+          title={active ? 'Results' : 'All mentors'}
+          icon={UserRoundSearch}
+          tone="default"
+          count={mentors.data?.total}
+          action={
+            <div className="flex items-center gap-2">
+              <Label htmlFor="sort" className="sr-only font-normal text-muted-foreground sm:not-sr-only">
+                Sort
+              </Label>
+              <Select value={filters.sort ?? 'best'} onValueChange={(v) => update({ sort: v as Filters['sort'] })}>
+                <SelectTrigger id="sort" className="h-9 w-[140px] text-sm sm:w-[168px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="best">Best match</SelectItem>
+                  <SelectItem value="free">Available first</SelectItem>
+                  <SelectItem value="recent">Recently graduated</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           }
-        </QueryView>
-      </section>
-    </>
+        >
+          <span className="sr-only" aria-live="polite">
+            {mentors.data && `${mentors.data.total} match${mentors.data.total === 1 ? '' : 'es'}`}
+          </span>
+          <QueryView query={mentors} loading={<PanelLoading rows={4} />}>
+            {(page) =>
+              page.items.length ? (
+                <>
+                  <div className={cn('grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4', mentors.isFetching && 'opacity-70')}>
+                    {page.items.map((m) => (
+                      <MentorCard key={m.id} mentor={m} />
+                    ))}
+                  </div>
+                  {totalPages > 1 && (
+                    <nav aria-label="Pages" className="flex items-center justify-center gap-2 pt-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="size-9"
+                        aria-label="Previous page"
+                        disabled={page.page <= 1}
+                        onClick={() => goToPage(page.page - 1)}
+                      >
+                        <ChevronLeft />
+                      </Button>
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                        <Button
+                          key={n}
+                          variant={n === page.page ? 'default' : 'outline'}
+                          size="icon"
+                          className="size-9"
+                          aria-current={n === page.page ? 'page' : undefined}
+                          aria-label={`Page ${n}`}
+                          onClick={() => goToPage(n)}
+                        >
+                          {n}
+                        </Button>
+                      ))}
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="size-9"
+                        aria-label="Next page"
+                        disabled={page.page >= totalPages}
+                        onClick={() => goToPage(page.page + 1)}
+                      >
+                        <ChevronRight />
+                      </Button>
+                    </nav>
+                  )}
+                </>
+              ) : (
+                <PanelEmpty
+                  icon={SearchX}
+                  action={
+                    <Button variant="outline" size="sm" onClick={clear}>
+                      Clear filters
+                    </Button>
+                  }
+                >
+                  <strong className="block text-foreground">No mentors match</strong>
+                  Try fewer filters, or a broader search.
+                </PanelEmpty>
+              )
+            }
+          </QueryView>
+        </Panel>
+      </div>
+    </div>
   );
 }

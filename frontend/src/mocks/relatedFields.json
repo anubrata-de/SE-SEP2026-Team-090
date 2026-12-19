@@ -1,0 +1,47 @@
+{
+  "same_field": 0.8,
+  "fields": {
+    "data science": ["data science", "data scientist", "data mining", "predictive modelling", "predictive modeling"],
+    "ai": [
+      "ai", "artificial intelligence", "machine learning", "ml", "mlops", "deep learning", "neural network", "neural networks",
+      "nlp", "computer vision", "generative ai", "llm", "llms", "reinforcement learning", "pytorch", "tensorflow", "keras"
+    ],
+    "analytics": [
+      "analytics", "data analysis", "data analyst", "business analyst", "business analysis", "business intelligence",
+      "product analyst", "data visualization", "data visualisation", "power bi", "tableau"
+    ],
+    "data engineering": ["data engineering", "data engineer", "data pipeline", "data warehouse", "etl", "big data", "spark", "airflow"],
+    "statistics": ["statistics", "statistician", "probability", "econometrics", "biostatistics"],
+    "software": [
+      "software engineering", "software engineer", "software development", "software developer", "backend", "frontend",
+      "full stack", "web development", "web developer", "app development", "mobile development", "system design",
+      "distributed system", "distributed systems"
+    ],
+    "cloud": ["cloud", "cloud computing", "devops", "site reliability", "sre", "aws", "azure", "gcp", "docker", "kubernetes"],
+    "security": ["cybersecurity", "cyber security", "information security", "security engineer", "ethical hacking"],
+    "finance": ["finance", "financial", "investment", "banking", "accounting", "fintech"],
+    "quant": ["quantitative finance", "quant", "quantitative analyst", "quantitative researcher", "algorithmic trading"],
+    "product": ["product management", "product manager", "product owner", "product strategy"],
+    "startup": ["entrepreneurship", "entrepreneur", "founder", "co founder", "cofounder", "startup", "startups", "fundraising", "venture capital"],
+    "design": ["ui", "ux", "ui ux", "product design", "product designer", "graphic design", "user research"],
+    "policy": ["public policy", "policy", "governance"]
+  },
+  "related": [
+    ["data science", "ai", 0.8],
+    ["data science", "analytics", 0.7],
+    ["data science", "statistics", 0.7],
+    ["data science", "data engineering", 0.6],
+    ["ai", "statistics", 0.5],
+    ["analytics", "statistics", 0.6],
+    ["analytics", "data engineering", 0.5],
+    ["data engineering", "software", 0.6],
+    ["data engineering", "cloud", 0.5],
+    ["software", "cloud", 0.6],
+    ["software", "security", 0.5],
+    ["cloud", "security", 0.5],
+    ["finance", "quant", 0.7],
+    ["quant", "statistics", 0.6],
+    ["product", "design", 0.5],
+    ["product", "startup", 0.5]
+  ]
+}

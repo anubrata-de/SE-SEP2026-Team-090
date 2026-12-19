@@ -1,0 +1,11 @@
+{
+  "vague_phrases": [
+    "any advice", "any tips", "any suggestions", "any guidance", "guide me", "help me", "please help", "what should i do",
+    "what to do", "how to start", "where to start", "in general", "anything", "everything"
+  ],
+  "empty_tried": ["nothing", "nothing yet", "not yet", "none", "n/a", "na", "nil", "not much", "no", "google", "googled", "youtube"],
+  "question_words": [
+    "how", "what", "which", "should", "shall", "when", "where", "why", "who", "can", "could", "would", "is", "are", "do", "does",
+    "will", "whether", "am"
+  ]
+}

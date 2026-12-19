@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
+import { DataGrid } from '@/components/DataGrid';
+import { AVAILABILITY } from '@/constants/labels';
 import type { MentorLoadInsight, MentorLoadRow } from '@/types';
 
 /** Rows shown when nothing sits beside the card (below lg). */
@@ -53,6 +56,27 @@ function LoadTable({ rows }: { rows: MentorLoadRow[] }) {
     </div>
   );
 }
+
+const LoadStatus = ({ data }: ICellRendererParams<MentorLoadRow>) => (data ? <StatusBadge kind="availability" status={data.availability} /> : null);
+const LOAD_COLUMNS: ColDef<MentorLoadRow>[] = [
+  { colId: 'name', headerName: 'Mentor', valueGetter: ({ data }) => data?.mentor.name, lockVisible: true, cellClass: 'font-medium', filter: 'agTextColumnFilter' },
+  {
+    colId: 'places',
+    headerName: 'Places used',
+    valueGetter: ({ data }) => data?.places_used,
+    valueFormatter: ({ data }) => (data ? `${data.places_used} of ${data.capacity}` : ''),
+    filter: 'agNumberColumnFilter',
+    cellClass: 'tabular-nums',
+  },
+  { colId: 'capacity', headerName: 'Capacity', field: 'capacity', hide: true, filter: 'agNumberColumnFilter', cellClass: 'tabular-nums' },
+  {
+    colId: 'status',
+    headerName: 'Status',
+    valueGetter: ({ data }) => data && AVAILABILITY[data.availability].label,
+    cellRenderer: LoadStatus,
+    filter: 'agTextColumnFilter',
+  },
+];
 
 /**
  * Each mentor's places used against their capacity. From lg up the card takes the height its column has
@@ -108,12 +132,19 @@ export function MentorLoadCard({ query }: { query: UseQueryResult<MentorLoadInsi
                       </Button>
                     </DialogTrigger>
                   )}
-                  <DialogContent>
+                  <DialogContent className="max-w-3xl">
                     <DialogHeader>
                       <DialogTitle>Mentor load</DialogTitle>
                       <DialogDescription>{DESCRIPTION}</DialogDescription>
                     </DialogHeader>
-                    <LoadTable rows={data.rows} />
+                    <DataGrid
+                      rows={data.rows}
+                      columns={LOAD_COLUMNS}
+                      label="Mentor load"
+                      noun="mentors"
+                      getRowId={(r) => String(r.mentor.id)}
+                      storageKey="insights-mentor-load"
+                    />
                   </DialogContent>
                 </Dialog>
                 <p className="text-sm text-muted-foreground">Full mentors stay searchable but are left out of suggestions.</p>

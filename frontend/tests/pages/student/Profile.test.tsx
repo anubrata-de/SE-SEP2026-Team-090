@@ -66,6 +66,89 @@ describe("the student's profile", () => {
   });
 });
 
+describe('adding an interest or skill (D-18)', () => {
+  const skills = () => within(screen.getByRole('group', { name: 'Skills' }));
+
+  it('tidies the term, selects it, and saves it with the profile', async () => {
+    const { user } = await open();
+    const add = screen.getByRole('button', { name: 'Add skill' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    await user.type(screen.getByRole('combobox', { name: 'New skill' }), 'neural networks');
+    await user.click(add);
+    expect(await screen.findByText('Neural network selected')).toBeTruthy();
+    expect(skills().getByRole('button', { name: 'Neural network' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByRole('combobox', { name: 'New skill' }) as HTMLInputElement).value).toBe('');
+
+    await user.click(screen.getByRole('button', { name: /Save profile/ }));
+    expect(await screen.findByText('Profile saved')).toBeTruthy();
+    expect(profileOf('Aarav Sen').tag_ids).toContain(getDb().tags.find((t) => t.name === 'Neural network')!.id);
+  });
+
+  it('picks the existing tag on Enter, without saving the profile', async () => {
+    const { user } = await open();
+    const before = getDb().tags.length;
+    await user.type(screen.getByRole('combobox', { name: 'New skill' }), 'sql{Enter}');
+    expect(await screen.findByText('SQL selected')).toBeTruthy();
+    expect(skills().getAllByRole('button', { name: 'SQL' })).toHaveLength(1);
+    expect(getDb().tags).toHaveLength(before);
+    expect(screen.queryByText('Profile saved')).toBeNull();
+  });
+
+  it('says why a term was refused', async () => {
+    const { user } = await open();
+    await user.type(screen.getByRole('combobox', { name: 'New interest' }), 'blockchain{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toBe('This term has been retired.');
+  });
+
+  it('suggests existing skills by any word while typing, and picks one with a click', async () => {
+    const { user } = await open();
+    const box = screen.getByRole('combobox', { name: 'New skill' });
+    await user.type(box, 'des');
+    const list = await screen.findByRole('listbox', { name: 'Matching skills' });
+    expect(box.getAttribute('aria-expanded')).toBe('true');
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['System design', 'Add “Des”']);
+    await user.click(within(list).getByRole('option', { name: 'System design' }));
+    expect(await screen.findByText('System design selected')).toBeTruthy();
+    expect(skills().getByRole('button', { name: 'System design' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    // Already on the profile: still offered, marked as selected.
+    await user.type(box, 'system design');
+    await waitFor(() =>
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['System design Selected']),
+    );
+  });
+
+  it('moves through the suggestions with the arrow keys and picks with Enter', async () => {
+    const { user } = await open();
+    const box = screen.getByRole('combobox', { name: 'New skill' });
+    const before = getDb().tags.length;
+    await user.type(box, 'des');
+    await screen.findByRole('listbox', { name: 'Matching skills' });
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    const highlighted = screen.getByRole('option', { selected: true });
+    expect(highlighted.textContent).toBe('System design');
+    expect(box.getAttribute('aria-activedescendant')).toBe(highlighted.id);
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('option', { selected: true }).textContent).toBe('Add “Des”');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(await screen.findByText('System design selected')).toBeTruthy();
+    expect(getDb().tags).toHaveLength(before);
+  });
+
+  it('offers the typed text, tidied, when no skill matches', async () => {
+    const { user } = await open();
+    await user.type(screen.getByRole('combobox', { name: 'New skill' }), 'golangs');
+    const list = await screen.findByRole('listbox', { name: 'Matching skills' });
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Add “Golang”']);
+    await user.click(within(list).getByRole('option', { name: 'Add “Golang”' }));
+    expect(await screen.findByText('Golang selected')).toBeTruthy();
+    expect(getDb().tags.find((t) => t.name === 'Golang')).toMatchObject({ type: 'SKILL', active: true });
+  });
+});
+
 describe('the account card', () => {
   it('saves a new name, and refuses one that is too short', async () => {
     const { user } = await open();

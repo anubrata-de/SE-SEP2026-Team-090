@@ -12,7 +12,7 @@ from app.common.clock import utcnow
 from app.config import Settings
 from app.seed import seed
 from tests.helpers import make_settings, sign_in
-from tests.test_mock_data import MENTOR, STUDENT, write_demo
+from tests.test_mock_data import MENTOR, STUDENT, _user, write_demo
 from tests.world import World
 
 
@@ -85,6 +85,66 @@ def test_the_demo_is_never_added_twice(started: None, settings: Settings) -> Non
     seed(settings)
     with pytest.raises(ValueError, match="3 of the demo accounts are already there, such as mentoring.admin@"):
         seed(settings)
+
+
+def _write(settings: Settings, **tables: list[dict]) -> None:
+    """Adds rows to the demo's files."""
+    for name, rows in tables.items():
+        path = pathlib.Path(settings.mock_data_dir) / f"{name}.json"
+        path.write_text(json.dumps((json.loads(path.read_text()) if path.is_file() else []) + rows))
+
+
+def test_new_people_are_added_to_a_demo_thats_already_there(world: World, settings: Settings) -> None:
+    """The demo gains Zoya, with a finished session with Meera. Nothing already there changes, Aarav's edits included."""
+    _make_room_for_the_demo_admin(world)
+    seed(settings)
+    aarav, meera = _as_demo(world, STUDENT), _as_demo(world, MENTOR)
+    assert aarav.patch("/api/v1/me", json={"name": "Aarav S"}).status_code == 200
+    requests = aarav.get("/api/v1/requests").json()
+
+    then, zoya = "2026-09-02T09:00:00.000Z", "24f2000950@ds.study.iitm.ac.in"
+    audit = {"actor_id": 1, "to_status": "X", "created_at": then}
+    _write(
+        settings,
+        users=[{**_user(4, zoya, "Zoya Rahman", "STUDENT")}],
+        tags=[{"id": 2, "type": "SKILL", "name": "Carpentry", "active": True}, {"id": 3, "type": "SKILL", "name": "Unused", "active": True}],
+        student_profiles=[{"user_id": 4, "level": "DEGREE", "expected_graduation": "2027", "summary": "", "is_hidden": False}],
+        profile_tags=[{"user_id": 4, "tag_id": 1}, {"user_id": 4, "tag_id": 2}],
+        mentoring_requests=[{
+            "id": 2, "student_id": 4, "mentor_id": 2, "decision_tag_id": 1, "already_tried": "Talked to two seniors.",
+            "question": "How should I plan the last two terms around applying abroad?", "mode": "ONGOING", "status": "ACCEPTED",
+            "created_at": then, "expires_at": "2099-01-01T00:00:00.000Z", "decided_at": then, "reminders_sent": 0,
+        }],
+        mentorships=[{
+            "id": 1, "request_id": 2, "student_id": 4, "mentor_id": 2, "mode": "ONGOING", "status": "ACTIVE", "started_at": then,
+            "last_activity_at": then,
+        }],
+        sessions=[{
+            "id": 1, "mentorship_id": 1, "scheduled_at": then, "duration_min": 45, "agenda": "Plan", "shared_notes": "", "status": "MISSED",
+            "proposed_by_id": 2, "confirmed_at": then, "created_at": then,
+        }],
+        session_misses=[{"session_id": 1, "missed_by": "MENTOR"}],
+        audit_log=[{**audit, "id": 2, "entity_type": "SESSION", "entity_id": 1, "action": "MISSED"},
+                   {**audit, "id": 3, "entity_type": "MENTORING_REQUEST", "entity_id": 1, "action": "NOT HERS"}],
+    )  # fmt: skip
+
+    added = seed(settings, new_people=True)
+    assert {name: len(rows) for name, rows in added.items()} == {
+        "tags": 1,  # Not the one nobody new uses.
+        "users": 1, "student_profiles": 1, "profile_tags": 2, "mentoring_requests": 1, "mentorships": 1, "sessions": 1,
+        "session_misses": 1, "audit_log": 1,
+    }  # fmt: skip
+
+    # Her mentor is the Meera who was already there, and everything of hers has the new ids.
+    [mentorship] = _as_demo(world, zoya).get("/api/v1/mentorships").json()
+    assert mentorship["id"] in {m["id"] for m in meera.get("/api/v1/mentorships").json()}
+    [session] = _as_demo(world, zoya).get(f"/api/v1/mentorships/{mentorship['id']}/sessions").json()
+    assert (session["status"], session["missed_by"]) == ("MISSED", "MENTOR")
+    assert [row["entity_id"] for row in added["audit_log"]] == [session["id"]]
+
+    assert aarav.get("/api/v1/me").json()["name"] == "Aarav S"
+    assert aarav.get("/api/v1/requests").json() == requests
+    assert all(not rows for rows in seed(settings, new_people=True).values())  # Nobody's missing now.
 
 
 def test_in_an_empty_database_the_ids_stay_the_same(started: None, settings: Settings) -> None:

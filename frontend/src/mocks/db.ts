@@ -11,6 +11,7 @@ import type {
   ReportStatus,
   RequestStatus,
   Role,
+  MissedBy,
   SessionStatus,
   Settings,
   StudentLevel,
@@ -123,6 +124,8 @@ export interface SessionRow {
   confirmed_at: string | null;
   created_at: string;
   completed_at: string | null;
+  /** Who the mentor said missed it; null unless MISSED. */
+  missed_by: MissedBy | null;
 }
 
 export interface FeedbackRow {
@@ -183,6 +186,22 @@ export interface SignInRow {
   signed_in_at: string;
 }
 
+/** A tag merged into another (backend tag_merges): a student who types its name gets the kept tag. */
+export interface TagMergeRow {
+  tag_id: number;
+  into_tag_id: number;
+  merged_by: number;
+  merged_at: string;
+}
+
+/** Two tags an admin said are not the same (backend tag_pair_dismissals). tag_id is the lower id. */
+export interface TagDismissalRow {
+  tag_id: number;
+  other_tag_id: number;
+  dismissed_by: number;
+  dismissed_at: string;
+}
+
 export interface Db {
   version: number;
   seq: Partial<Record<Table, number>>;
@@ -191,6 +210,8 @@ export interface Db {
   student_profiles: StudentProfileRow[];
   mentor_profiles: MentorProfileRow[];
   tags: Tag[];
+  tag_merges: TagMergeRow[];
+  tag_dismissals: TagDismissalRow[];
   requests: RequestRow[];
   mentorships: MentorshipRow[];
   messages: MessageRow[];
@@ -205,7 +226,7 @@ export interface Db {
 }
 
 // Bump when the shape changes, so a copy saved by an older build is discarded.
-export const DB_VERSION = 8;
+export const DB_VERSION = 11;
 const STORAGE_KEY = 'mentor-connect.mock-db';
 
 function storage(): Storage | null {

@@ -23,6 +23,14 @@ python -m app                                            # http://localhost:8000
 
 Changes last until the backend restarts; see [Mock data](#mock-data). For real data, set up PostgreSQL as below.
 
+**Optional: the local text model.** Matching by meaning and the request coach's fit check use a small model that runs on this machine (bge-small-en-v1.5, about 35 MB). Nothing leaves the server. Without it, both fall back to tags and related fields.
+
+```bash
+python -m app.modules.discovery.embeddings download   # into models/ (gitignored), checked against SHA-256
+python scripts/compare_matching.py                    # how it ranks mentors against the tag-based cosine
+python scripts/calibrate_tag_duplicates.py            # how well the duplicate-tag signals do on known pairs
+```
+
 **With PostgreSQL:**
 
 **1. Start PostgreSQL and create the databases (once).** On macOS with Homebrew:
@@ -99,11 +107,13 @@ How it works:
 To keep your changes between restarts, or to use your own Google account next to the demo people, put the demo into your PostgreSQL database instead. Write the data as in step 1 above, leave `USE_MOCK_DATA` off, and list `mentoring.admin@study.iitm.ac.in` in `ADMIN_EMAILS`. Then, from `backend/`:
 
 ```bash
-python -m app.seed           # adds the demo next to whatever is already there
-python -m app.seed --reset   # empties the database and starts the demo again
+python -m app.seed                # adds the demo next to whatever is already there
+python -m app.seed --new-people   # adds only the demo people who aren't there yet
+python -m app.seed --reset        # empties the database and starts the demo again
 ```
 
-- Nothing already there is changed by the first command. It refuses to add the demo twice.
+- Nothing already there is changed by the first two commands. The first refuses to add the demo twice.
+- `--new-people` is for when the demo has gained people since you added it. It matches people by email, and adds the missing ones with their profiles, mentorships, sessions, messages and history. Export the data again first.
 - `--reset` deletes everything except accounts made through Google. Those keep their profile, but lose their requests, mentorships and history. Accounts made with the dev sign-in are deleted.
 - Loading moves every date forward by the days since the export, so an old export still looks recent.
 - It's refused when `APP_ENV=production`.
@@ -148,6 +158,7 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/me/resubmit-verification` | Student or mentor | REJECTED → PENDING after a profile edit saved since the rejection; clears the reason and returns the account to the admin queue. 409 `INVALID_TRANSITION` if not REJECTED, 409 `NO_EDIT_SINCE_REJECTION` if nothing was saved since |
 | POST | `/api/v1/me/deactivate` | Student or mentor | ACTIVE → DEACTIVATED, then logs out. The account can't sign in again (`ACCOUNT_DEACTIVATED`) |
 | GET | `/api/v1/me/notifications` | Logged in | Your notifications, newest first |
+| GET | `/api/v1/me/notifications/stream` | Logged in | Server-sent events: stays open and sends `change` on connecting and whenever you have something new. Then fetch the list: the event carries no details |
 | POST | `/api/v1/me/notifications/{id}/read` | Logged in | Mark one of yours read (404 for anyone else's) |
 | POST | `/api/v1/me/notifications/read-all` | Logged in | Mark all of yours read |
 | GET, PUT | `/api/v1/me/student-profile` | Student | Level, expected graduation, summary (cut to 600) and active tags, grouped into `pathways`, `domains` and `skills` |
@@ -155,10 +166,13 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | PATCH | `/api/v1/me/mentor-profile/availability` | Mentor | `capacity` from 1 to the `max_capacity` setting, and `accepting_requests` |
 | GET | `/api/v1/students/{id}` | Mentor or admin | A student's profile without contact details. A mentor sees only students who requested them or share a mentorship (403 otherwise) |
 | GET | `/api/v1/tags` | Logged in | Active tags sorted by name (`?type=PATHWAY\|DOMAIN\|SKILL`) |
+| GET | `/api/v1/tags/matches` | Student | Suggestions while typing an interest or skill (`?type=DOMAIN\|SKILL&q=…`): up to 6 active tags, best first (the same term, names that start with the text, names with a word that does, then tags that may be the same thing, using the local model when it's there). `term` is what adding the text would save; `can_add` is false when a tag already has it or it was retired |
+| POST | `/api/v1/tags` | Student | Add an interest (`DOMAIN`) or `SKILL`. The name is tidied first ("neural networks" → "Neural network", "ML" → "Machine learning"), and an existing tag with that name is returned instead of a new one. 409 `TAG_INACTIVE` if it was retired (D-18) |
 | GET | `/api/v1/mentors` | Student, mentor, admin | Verified, active, visible mentors other than you (R5), as `{items, total, page, page_size}`. Filters: `q` (every word must appear in the name, role, organisation, experience, career path or tag names), `pathway`, `domain`, `skill`, `mode`. `sort`: `best` (open first, then match score, then name), `free` or `recent`. 9 per page, at most 100. Mentors can search so they can refer a student |
-| GET | `/api/v1/mentors/suggestions` | Student | Up to 3 open mentors who share tags with you, with a `score` (3 per pathway, 2 per domain, 1 per skill) and up to 4 `reasons`. Leaves out mentors you have a pending request, mentorship, cooldown or block with |
+| GET | `/api/v1/mentors/suggestions` | Student | Up to 10 open mentors who share active tags with you or work in a related field, such as Data science and an AI engineer (D-18), ranked by weighted cosine similarity. Each has a `tier`: `STRONG` shares your pathway with a cosine of at least 0.5, `RELATED` is anything else. Strong matches come first and keep 6 places while related fields can fill the rest. The `score` reports weighted overlap (3 per shared pathway, 2 per domain, 1 per skill), with up to 4 `reasons`. Leaves out mentors you have a pending request, mentorship, cooldown or block with |
 | GET | `/api/v1/mentors/{id}` | Student or admin | The card plus experience, career, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
 | POST | `/api/v1/requests` | Verified student | Ask a discoverable mentor for help: an active PATHWAY decision tag, what you've already tried (10 to 1000), a question of `question_min_chars` to `question_max_chars` (D-06), and a mode the mentor offers. Refused with the code the mentor's `request_eligibility` shows, or `ONGOING_LIMIT` (R4). Expires after `request_expiry_days`. Notifies the mentor |
+| POST | `/api/v1/requests/coach` | Student | Tips on a draft request: is the question clear and specific, does "what I've tried" say enough, does the decision match the mentor's pathways, and how close the question is to the mentor's experience (the local text model, or related fields without it), naming up to 2 open mentors who are closer when it's weak. Saves nothing and never blocks sending |
 | GET | `/api/v1/requests` | Student or mentor | Requests you sent or received, newest first (`?status=`) |
 | GET | `/api/v1/requests/{id}` | Its student, its mentor, admin | 404 for anyone else. Includes `mentorship_id` once accepted and `can_request_again_at` after a decline or expiry |
 | POST | `/api/v1/requests/{id}/accept` | The mentor it was sent to | PENDING → ACCEPTED, starting an ACTIVE mentorship. 409 `MENTOR_FULL` (R3), `ONGOING_LIMIT` (R4) or `ALREADY_MENTORED` (R2). Notifies the student |
@@ -189,14 +203,17 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | POST | `/api/v1/admin/mentorships/{id}/reinstate` | Admin | SUSPENDED → ACTIVE. 409 `MENTOR_FULL` without a free place (R3), or `ONGOING_LIMIT` (R4). Notifies both |
 | POST | `/api/v1/admin/mentorships/{id}/end` | Admin | SUSPENDED → ENDED, with a reason of 5 to 300 that both participants see. Notifies both |
 | GET, POST | `/api/v1/admin/tags` | Admin | Every tag, inactive ones included; or create one (name 2 to 40, unique in its type ignoring case: 409 `TAG_EXISTS`) |
-| PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked |
+| PATCH | `/api/v1/admin/tags/{id}` | Admin | Rename a tag, or switch it off and on. An inactive tag stays on profiles but can't be picked. Switching a merged tag back on makes it its own term again |
+| GET | `/api/v1/admin/tags/duplicates` | Admin | Up to 50 pairs of active tags of one type that may name the same thing, strongest first: each with its `signal` (`SAME_TERM`, `INITIALS`, `SHORTENED`, `SPELLING`, or `MEANING` from the local model when it's there), a `score` and each tag's `uses`, the more used first. Pairs marked as not the same are left out ([docs/TAGS.md](../docs/TAGS.md)) |
+| POST | `/api/v1/admin/tags/duplicates/dismissals` | Admin | `tag_ids`: two tags of one type that are not the same, left out of the list from now on. 204, also when said twice |
+| POST | `/api/v1/admin/tags/{id}/merge` | Admin | Merge the tag into `into_id` of the same type: profiles and request decisions move to the kept tag, the merged one is switched off and audited (`MERGE`), and a student who types its name later gets the kept tag. 409 `TAG_INACTIVE` when the tag to keep is off |
 | GET, PUT | `/api/v1/admin/settings` | Admin | The rule values. PUT takes any subset; values are whole numbers from 1 to 1000 and dependent rules must stay in order, except `auto_verify_students`, which is `true` or `false` (D-17) |
 | GET | `/api/v1/admin/insights/funnel` | Admin | Of the requests sent in the period: how many were accepted, led to a first agreed session and to a second, and how many are in each status |
 | GET | `/api/v1/admin/insights/mentor-load` | Admin | Each mentor students can find, with places used, capacity and availability, fullest first; and the number of open mentorships with no activity for `stale_flag_days`. Always the current state |
 | GET | `/api/v1/admin/insights/response-times` | Admin | Median days to accept or decline, the replies grouped by how long they took, and the requests that expired with no reply |
 | GET | `/api/v1/admin/insights/unmet-demand` | Admin | The pathways and domains that verified students chose but no mentor with a free place covers. Always the current state |
 | GET | `/api/v1/admin/insights/feedback` | Admin | The number of ratings given, their average, and the count of each from 5 to 1. Never the comments |
-| GET | `/api/v1/admin/insights/performance` | Admin | Mentors, and students with a mentorship, banded `HIGH`, `LOW`, `STEADY` or `NEW`, with the counts and reasons. See "Insights" below |
+| GET | `/api/v1/admin/insights/performance` | Admin | Mentors, and students with a mentorship, banded `HIGH`, `LOW`, `STEADY` or `NEW`, with the counts and reasons. Students also get their Progress Index, trend and flags, and how much they did on each of the last 30 days. See "Insights" below |
 | GET | `/api/v1/admin/insights/export` | Admin | Every insight as one CSV (`section,metric,value`) |
 | GET | `/api/v1/admin/audit-log` | Admin | One row per change, newest first, 25 per page. Filters: `entity_type`, `entity_id`. `actor` is null for the system. Read-only (R11) |
 
@@ -212,7 +229,11 @@ Every status change above writes an audit row (R11), and so do hiding a mentor, 
 **Insights (US-09, US-11).** Worked out from the current rows on every read: counts and ratings only, never what anyone wrote (D-12).
 
 - **Period:** `?period=30d`, `term` (the last 120 days) or `all` (the default). Requests count by when they were sent, sessions by when they were due and ratings by when they were given.
-- **Bands:** mentors are judged on students' ratings and on answering requests before they expire, students on attendance and mentors' ratings. The thresholds are in `app/modules/insights/constants.py`. They match `frontend/src/utils/health.ts`, which the page's legend uses, and a test fails if the two drift apart.
+- **Mentors' bands:** judged on students' ratings and on answering requests before they expire. The thresholds are in `app/modules/insights/constants.py`. They match `frontend/src/utils/health.ts`, which the page's legend uses, and a test fails if the two drift apart.
+- **Students' Progress Index** (`app/modules/insights/progress.py`, explained with worked numbers in `docs/PROGRESS-INDEX.md`): a 0–100 index from attendance (the centre of its Wilson interval, 36%), mentors' rating (Bayesian average, only from `rating_min_count` ratings, 27%), weekly activity against their usual (EWMA, 27%) and the share of agreed sessions they proposed (Wilson centre, 10%). A session only the mentor missed doesn't count against the student. It's as of now, from all their history, whatever the period. Weekly activity counts sessions, messages (counted, never read) and feedback; sign-ins aren't used (D-16).
+  - **Flags:** an overdue session (a gap with under a 5% chance at their own rhythm, or 30 days while fewer than two have been held), a sustained drop (CUSUM against their first 8 weeks), an attendance part under 0.60 from 4 due sessions (one miss is never enough), or a rating under 3.5. Only an ACTIVE mentorship raises the first two, and a booked session clears an overdue one.
+  - **Band:** any flag is `LOW`. Otherwise 75+ is `HIGH`, 50–74 `STEADY` and under 50 `LOW`, once there are 4 due sessions, or at least one and a usable rating or 4 weeks of activity; before that it's `NEW`. With no session due yet there's no index (null).
+  - **Matching the mock:** `frontend/tests/fixtures/progress-cases.json` holds cases both `tests/insights/test_progress.py` and the mock's tests check.
 - **CSV:** people choose their own names, so one that a spreadsheet would run as a formula is exported with a leading `'`.
 
 **Suspending and deactivating (R10).** Both log the user out at once and cancel their pending requests, sent and received. The other people are told.
@@ -243,14 +264,14 @@ app/
     auth/            /auth routes; Google token check, email rules, sign-up tokens, sessions
     accounts/        users, sign-up, verification, suspension and deactivation, the admin's user list
     profiles/        student and mentor profiles, profile tags, career path, availability
-    tags/            the admin-managed pathway, domain and skill lists
+    tags/            the pathway, domain and skill lists; admins manage them, students can add domains and skills
     discovery/       mentor search, a mentor's page, suggestions, match scores and request eligibility;
                      links.py gathers what links a student to mentors (requests, mentorships, blocks, ratings)
     requests/        mentoring requests, their limits (R1 to R6), and jobs.py: expiry and reminders
     mentorships/     the mentorship lifecycle and message thread, and jobs.py: the inactivity nudge
     sessions/        sessions both participants agree to, and feedback after them
     safety/          reports, which admins resolve, and blocks between two people
-    insights/        the admin's counts and ratings, performance bands and CSV export
+    insights/        the admin's counts and ratings, performance bands, the Progress Index and CSV export
     audit/           append-only audit log (R11)
     notifications/   in-app notifications
     rules/           admin-editable rule settings (R14)

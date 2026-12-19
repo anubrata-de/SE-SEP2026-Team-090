@@ -40,7 +40,22 @@ class RelationshipKind(StrEnum):
 MENTORS_PAGE_SIZE = 9
 SEARCH_TEXT_MAX = 200
 
-# US-10: a weighted tag overlap, worked out from the current profiles on every call.
+# US-10: tag weights for directory overlap and cosine similarity in suggestions.
 MATCH_WEIGHTS: Mapping[TagType, int] = {TagType.PATHWAY: 3, TagType.DOMAIN: 2, TagType.SKILL: 1}
-SUGGESTION_LIMIT = 3
 SUGGESTION_REASONS_LIMIT = 4
+
+
+class SuggestionTier(StrEnum):
+    """How strong a suggestion is. Strong matches come first, then related fields."""
+
+    STRONG = "STRONG"  # Shares the student's pathway, and the tags are close (STRONG_MATCH_MIN_COSINE).
+    RELATED = "RELATED"  # Any other open mentor with something in common, shared or related.
+
+
+# Up to 10 suggestions: strong matches first, then related fields. Strong matches stop at STRONG_MATCH_LIMIT
+# while there are related fields to show, so the list doesn't hide every other field.
+SUGGESTION_LIMIT = 10
+STRONG_MATCH_LIMIT = 6
+# The cosine (not squared) a strong match needs. On the demo data about half the mentors who share a
+# student's pathway reach it, and every student with tags has at least one.
+STRONG_MATCH_MIN_COSINE = 0.5

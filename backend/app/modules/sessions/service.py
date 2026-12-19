@@ -29,8 +29,8 @@ from app.modules.notifications.constants import NotificationType
 from app.modules.profiles.constants import Mode
 from app.modules.rules.service import get_rules
 from app.modules.sessions.constants import SESSION_TRANSITIONS, SessionAuditAction, SessionStatus
-from app.modules.sessions.models import Feedback, MentoringSession
-from app.modules.sessions.schemas import GiveFeedbackIn, ProposeSessionIn, SessionOut, UpdateSessionIn
+from app.modules.sessions.models import Feedback, MentoringSession, SessionMiss
+from app.modules.sessions.schemas import GiveFeedbackIn, MarkMissedIn, ProposeSessionIn, SessionOut, UpdateSessionIn
 from app.modules.sessions.views import session_views
 
 
@@ -251,9 +251,17 @@ def _require_time_passed(session: MentoringSession, outcome: str) -> None:
         raise conflict("TOO_EARLY", f"You can mark a session {outcome} once its time has passed.")
 
 
+def _require_mentor(user: User, mentorship: Mentorship) -> None:
+    """Only the mentor says whether a session happened, so a student can't mark their own attendance, or rate a
+    session that didn't take place."""
+    if user.id != mentorship.mentor_id:
+        raise forbidden("Only the mentor can mark whether a session happened.")
+
+
 def complete(db: Session, user: User, session_id: int) -> SessionOut:
-    """SCHEDULED → COMPLETED. Opens feedback for both (D-07), and completes a one-off mentorship."""
+    """SCHEDULED → COMPLETED, by the mentor. Opens feedback for both (D-07), and completes a one-off mentorship."""
     session, mentorship = _lock_own(db, user, session_id)
+    _require_mentor(user, mentorship)
     _require(session, SessionStatus.COMPLETED)
     _require_time_passed(session, "complete")
     session.completed_at = utcnow()
@@ -273,12 +281,15 @@ def complete(db: Session, user: User, session_id: int) -> SessionOut:
     return _view(db, session, user)
 
 
-def mark_missed(db: Session, user: User, session_id: int) -> SessionOut:
-    """SCHEDULED → MISSED. It stays an agreed session, so a one-off's allowance stays used."""
+def mark_missed(db: Session, user: User, session_id: int, body: MarkMissedIn) -> SessionOut:
+    """SCHEDULED → MISSED, by the mentor, saying who missed it. It stays an agreed session, so a one-off's allowance
+    stays used."""
     session, mentorship = _lock_own(db, user, session_id)
+    _require_mentor(user, mentorship)
     _require(session, SessionStatus.MISSED)
     _require_time_passed(session, "missed")
     _move(db, session, mentorship, user, SessionStatus.MISSED, SessionAuditAction.MISSED)
+    db.add(SessionMiss(session_id=session.id, missed_by=body.missed_by))
     db.commit()
     return _view(db, session, user)
 

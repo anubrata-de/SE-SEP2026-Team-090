@@ -3,15 +3,19 @@ import type {
   AdminAction,
   Availability,
   DeclineReason,
+  DuplicateSignal,
   Mode,
   ModesOffered,
   MentorshipStatus,
+  ProgressFlag,
   ReportStatus,
   RequestStatus,
   Role,
   SessionStatus,
   StudentLevel,
+  SuggestionTier,
   TagType,
+  Trend,
   VerificationStatus,
 } from '@/types';
 import type { Tone } from '@/constants/tone';
@@ -73,6 +77,12 @@ export const AVAILABILITY: Record<Availability, Display> = {
   NOT_ACCEPTING: { label: 'Not accepting', tone: 'neutral' },
 };
 
+/** Suggestion tiers: green for a strong match, blue for a related field. The label always says which. */
+export const SUGGESTION_TIER: Record<SuggestionTier, Display & { hint: string }> = {
+  STRONG: { label: 'Strong match', tone: 'success', hint: 'Shares your pathway and most of your interests' },
+  RELATED: { label: 'Related field', tone: 'default', hint: 'Shares some of your interests, or works in a related field' },
+};
+
 export const MODE_LABEL: Record<Mode, string> = {
   ONE_OFF: 'One-off call',
   ONGOING: 'Ongoing mentorship',
@@ -118,4 +128,28 @@ export const TAG_TYPE_LABEL: Record<TagType, string> = {
   PATHWAY: 'Pathways',
   DOMAIN: 'Domains',
   SKILL: 'Skills',
+};
+
+/** Why two tags are listed as possible duplicates (docs/TAGS.md). */
+export const DUPLICATE_SIGNAL_LABEL: Record<DuplicateSignal, string> = {
+  SAME_TERM: 'Same term',
+  INITIALS: 'Initials',
+  SHORTENED: 'Shortened form',
+  SPELLING: 'Similar spelling',
+  MEANING: 'Similar meaning',
+};
+
+/** Needs-help flags from a student's Progress Index, on the admin performance table. */
+export const PROGRESS_FLAG_LABEL: Record<ProgressFlag, string> = {
+  OVERDUE_SESSION: 'Overdue session',
+  ACTIVITY_DROPPING: 'Activity dropping',
+  ATTENDANCE_CONCERN: 'Low attendance',
+  RATING_CONCERN: 'Low mentor rating',
+};
+
+/** A student's weekly activity now against 4 weeks ago. */
+export const TREND_LABEL: Record<Trend, string> = {
+  UP: 'More active than a month ago',
+  FLAT: 'About as active as a month ago',
+  DOWN: 'Less active than a month ago',
 };

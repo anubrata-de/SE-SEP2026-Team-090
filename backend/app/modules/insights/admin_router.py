@@ -61,8 +61,10 @@ def get_feedback(_: AdminUser, db: DbDep, period: InsightsPeriod = InsightsPerio
 
 @router.get("/performance", dependencies=[DueJobs])
 def get_performance(_: AdminUser, db: DbDep, period: InsightsPeriod = InsightsPeriod.ALL) -> PerformanceInsight:
-    """Mentors banded on ratings and replies, and students with a mentorship banded on attendance and ratings: `HIGH`,
-    `LOW` (needs support), `STEADY` or `NEW` (not enough data), in that order, with the counts and reasons behind each."""
+    """Mentors banded on ratings and replies, and students with a mentorship banded by their Progress Index: `HIGH`,
+    `LOW` (needs support), `STEADY` or `NEW` (not enough data), in that order, with the counts and reasons behind each.
+    A student's `progress` is as of now, from all their history, whatever the period: a 0–100 index, a trend and
+    needs-help flags (PROGRESS-TRACKING.md). Any flag makes the student `LOW`."""
     return insights.performance(db, period)
 
 

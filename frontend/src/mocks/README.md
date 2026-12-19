@@ -30,6 +30,11 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [core.ts](core.ts) | The store, `handle()`, the scheduled jobs, auth checks, and the view builders that shape responses |
 | [db.ts](db.ts) | Row types for each table, local-storage saving and id sequences |
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
+| [progressCases.ts](progressCases.ts) | The demo students who each show one edge case of the Progress Index |
+| [progress.ts](progress.ts) | Students' Progress Index for the admin performance table: the same formulas as the backend's `insights/progress.py` |
+| [semantics.ts](semantics.ts), [relatedFields.json](relatedFields.json) | How close two terms are, and how similar a student and a mentor are (D-18). The JSON is a copy of the backend's |
+| [terms.ts](terms.ts), [terms.json](terms.json) | One spelling for the terms students add (D-18). The JSON is a copy of the backend's |
+| [coach.ts](coach.ts), [coach.json](coach.json) | Tips on a draft request. The JSON is a copy of the backend's word lists |
 | [clock.ts](clock.ts) | The mock's "now", which tests can move forward |
 | [api.test.ts](../../tests/mocks/api.test.ts) | Acceptance tests (Vitest) |
 | [index.ts](index.ts) | Public exports: `mockApi`, `DEMO_ACCOUNTS`, `mockGoogleCredential`, `clock`, `resetDb` |
@@ -57,7 +62,7 @@ A new account joins the verification queue once its profile has at least one pat
 ### Saved data
 
 - The database is stored under the local-storage key `mentor-connect.mock-db`.
-- `DB_VERSION` in [db.ts](db.ts) is `7` (last raised for the sign-ins behind the activity chart). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
+- `DB_VERSION` in [db.ts](db.ts) is `11` (last raised for the Progress Index edge cases). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
 - **Reset demo data**, in the page footer in mock mode, calls `resetDb()`. It clears the saved copy, rebuilds the seed, empties the query cache and opens the log-in page. From the browser console, `localStorage.removeItem('mentor-connect.mock-db')` followed by a reload does the same.
 - If local storage isn't available (a private window, or the quota is full), the mock runs in memory and starts fresh on every reload.
 - Each tab saves the whole database after every call, and the other open tabs take up that copy, so open tabs share one database and one login, as tabs share the backend's session cookie. Two calls made at the same moment in two tabs can still overwrite each other's changes.
@@ -149,6 +154,7 @@ Screens show `errorMessage(error)`.
 | 409 | `THREAD_CLOSED` | Messaging, or editing a session, in a mentorship that isn't ACTIVE or PAUSED |
 | 409 | `NO_EDIT_SINCE_REJECTION` | Resubmitting for verification without saving a profile change since the rejection (D-11) |
 | 409 | `TAG_EXISTS` | A tag of the same type already has this name |
+| 409 | `TAG_INACTIVE` | A student added a term that an admin has retired (D-18) |
 | 0 | `NETWORK` | HTTP client only: the server couldn't be reached |
 
 `MODE_NOT_OFFERED` is in the code list but not used: the mock returns `VALIDATION` for that case.
@@ -184,6 +190,8 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 | `updateAvailability(input)` | `PATCH /me/mentor-profile/availability` | Mentor | `capacity` from 1 to `max_capacity`, and `accepting_requests`. Capacity may go below the places in use: existing mentorships carry on and the mentor shows as full. Not a profile edit |
 | `getStudent(id)` | `GET /students/{id}` | Mentor, admin | A mentor sees only students who sent them a request or share a mentorship with them (403 otherwise). No email |
 | `listTags(params)` | `GET /tags` | Logged in | Active tags sorted by name, filtered by `type` |
+| `matchStudentTerm(params)` | `GET /tags/matches` | Student | Up to 6 active interests or skills for what's being typed, best first, with the term adding it would save and whether it can be added. Spelling signals only: the demo has no text model ([tagMatches.ts](tagMatches.ts)) |
+| `addStudentTerm(input)` | `POST /tags` | Student | Add an interest (`DOMAIN`) or `SKILL`. The name is put into one spelling first ("neural networks" → "Neural network"), and an existing tag with that name is returned instead of a new one (D-18). A retired term is refused with 409 `TAG_INACTIVE`, unless it was merged: then the kept tag is returned |
 
 ### Discovery and matching (E3)
 
@@ -191,7 +199,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 |---|---|---|---|
 | `listMentors(params)` | `GET /mentors` | Student, admin, mentor | See below |
 | `getMentor(id)` | `GET /mentors/{id}` | Student, admin | The card plus `experience`, `career`, `rating`, `median_reply_days`, `request_eligibility` and `ongoing_limit_reached`. Admins can also open hidden and inactive mentors |
-| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 3 mentors who are accepting requests, have a free place and share at least one tag with the student. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a `score` and up to 4 `reasons` |
+| `getMentorSuggestions()` | `GET /mentors/suggestions` | Student | Up to 10 mentors, each with a `tier` (`STRONG`: shares the student's pathway with a cosine of at least 0.5; `RELATED`: anything else), strong matches first, keeping 6 places while related fields can fill the rest. They are mentors who are accepting requests, have a free place and share at least one active tag with the student or are in a related field (D-18). Weighted cosine similarity sets the order. Mentors the student has a pending request, mentorship, cooldown or block with are left out. Each has a weighted overlap `score` and up to 4 `reasons` |
 
 `listMentors` details:
 
@@ -205,7 +213,7 @@ Every function returns a promise. The HTTP column is what [../api/http.ts](../ap
 
 A mentor's `career` is a list of steps shown as a timeline on their profile, newest first. Each step has `kind` (`WORK` or `STUDY`), `title` (2 to 80), `organisation` (2 to 80), `start_year` (2015 to this year), `end_year` (null while current, otherwise from the start year to this year) and `summary` (0 to 300). `updateMentorProfile` replaces the whole list when `career` is given and leaves it alone when it's left out. More than 8 steps, or any invalid step, returns 400 `VALIDATION` with the field named, such as `career.0.end_year`. The list is stored and returned sorted: current steps first, then by end year, then by start year (`sortCareer` in [../utils/career.ts](../utils/career.ts)). The BS graduation isn't a step; the profile page adds it from `graduation_year`.
 
-The match score is 3 for each shared pathway, 2 for each shared domain and 1 for each shared skill, worked out from the current profiles on every call (US-10).
+Each shared pathway contributes 3 points, each shared domain 2 and each shared skill 1. The directory's `best` sort uses this overlap score. Suggestions divide the active overlap, plus part of the weight for each related pair such as Data science and an AI engineer (D-18, [semantics.ts](semantics.ts)), by the square root of the product of both profiles' total active tag weights. Ties use active overlap, then lowercase name and mentor ID. The suggestion `score` remains the weighted active overlap, and reasons name the shared active tags first, then the related pairs. Both rankings use the current profiles on every call (US-10).
 
 `request_eligibility` tells the request form whether this student can ask this mentor now, and if not, why. It checks, in this order: the student is verified, the account is active, the mentor is available, no pending request, no mentorship, no cooldown, no block, under the pending limit, the mentor is accepting, and the mentor isn't full. The ongoing limit depends on the kind of help, so it is reported separately as `ongoing_limit_reached`, and the form then offers a one-off call only.
 
@@ -213,6 +221,7 @@ The match score is 3 for each shared pathway, 2 for each shared domain and 1 for
 
 | Function | HTTP | Who | What the mock does |
 |---|---|---|---|
+| `coachRequest(input)` | `POST /requests/coach` | Student | The backend's writing checks, word for word. Fit comes from related fields only: the backend also has a local text model that matches by meaning, which the mock doesn't run. A question naming no field gets no fit. Saves nothing |
 | `createRequest(input)` | `POST /requests` | Verified, active student | Checks the decision (an active pathway tag), what was already tried (10 to 1000), the question (50 to 600, D-06) and the mode (one the mentor offers). Then makes the `request_eligibility` checks, and the ongoing limit for an ongoing request. Expires after 7 days. Notifies the mentor |
 | `listRequests(params)` | `GET /requests` | Student, mentor | Sent (student) or received (mentor), newest first, filtered by `status` |
 | `getRequest(id)` | `GET /requests/{id}` | Its student, its mentor, admin | |
@@ -291,7 +300,10 @@ Each session response has a `feedback` object: whether feedback is `open` for th
 | `endMentorshipAsAdmin(id, reason)` | `POST /admin/mentorships/{id}/end` | SUSPENDED to ENDED, with a reason (5 to 300). Notifies both |
 | `listAdminTags()` | `GET /admin/tags` | Every tag, including inactive ones, by type and then name |
 | `createTag(input)` | `POST /admin/tags` | Type and name (2 to 40), unique within the type regardless of case |
-| `updateTag(id, input)` | `PATCH /admin/tags/{id}` | Rename (still unique), or switch active on or off. An inactive tag stays on the profiles that already have it, but it can't be picked, and a profile save that still includes it is refused |
+| `updateTag(id, input)` | `PATCH /admin/tags/{id}` | Rename (still unique), or switch active on or off. An inactive tag stays on the profiles that already have it, but it can't be picked, and a profile save that still includes it is refused. Switching a merged tag back on makes it its own term again |
+| `listTagDuplicates()` | `GET /admin/tags/duplicates` | Pairs of active tags of one type that may name the same thing, with the reason, a score and each tag's uses, the more used first; up to 50, strongest first. The demo has no text model, so only the spelling signals count ([tagDuplicates.ts](tagDuplicates.ts), [docs/TAGS.md](../../../docs/TAGS.md)) |
+| `dismissTagDuplicate(tagIds)` | `POST /admin/tags/duplicates/dismissals` | Two tags are not the same: the pair leaves the list for good |
+| `mergeTag(id, intoId)` | `POST /admin/tags/{id}/merge` | Moves the tag's profiles and request decisions to `intoId` (same type, active), switches it off and audits `MERGE`. A student who types its name later gets the kept tag |
 | `getSettings()` | `GET /admin/settings` | The rule settings above |
 | `updateSettings(input)` | `PUT /admin/settings` | Accepts any subset of the settings; see [Rule settings](#rule-settings) |
 | `getAuditLog(params)` | `GET /admin/audit-log` | Newest first, filtered by `entity_type` and `entity_id`; 25 per page |
@@ -309,16 +321,16 @@ Every admin function returns 403 for any other role. The admin mentorship functi
 | `getResponseTimes(params)` | `GET /admin/insights/response-times` | Median days to accept or decline, and counts under 1 day, 1 to 3 days, 3 days or more, and expired with no reply |
 | `getUnmetDemand(params)` | `GET /admin/insights/unmet-demand` | Pathway and domain tags that verified students chose but where no mentor with that tag has a free place, with the student count. Ignores `period`; it is always the current state |
 | `getFeedbackInsights(params)` | `GET /admin/insights/feedback` | The number of ratings, the average and the count for each rating from 5 to 1, from both students and mentors |
-| `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. See below |
+| `getPerformance(params)` | `GET /admin/insights/performance` | Each verified, not-deactivated mentor and each such student with at least one mentorship, banded `HIGH`, `STEADY`, `LOW` or `NEW`, with the counts behind the band and plain-language `reasons`. Students also get their Progress Index. See below |
 | `getActivity()` | `GET /admin/insights/activity` | Students who signed in on each of the last 30 days (each once a day), how many different students that is out of the active student accounts, and each of the last 12 weeks' sign-ups, verifications, requests and agreed sessions. Days are India time, weeks start on Monday, and it ignores the period (D-16) |
-| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band. Text that a spreadsheet would run as a formula gets a leading `'` |
+| `exportInsightsCsv(params)` | `GET /admin/insights/export` | All of the above as one CSV string with the columns `section,metric,value`; performance rows give each person's band, and students' Progress Index and flags. Text that a spreadsheet would run as a formula gets a leading `'` |
 
 `getPerformance` reads counts and ratings only, never message, note, agenda or feedback-comment text (D-12). It uses the thresholds in [../utils/health.ts](../utils/health.ts), which the insights page also uses for its colours and legend. In the period, it counts requests by when they were sent, sessions by when they were due (only COMPLETED and MISSED ones), and ratings by when they were given. A rating average needs `rating_min_count` ratings (D-07), as everywhere else.
 
 Every mock sign-in and sign-up saves a row in `sign_ins`, user and time only, as the backend does; a refused sign-in saves nothing. The seed adds 45 days of sign-ins for the active accounts, so the activity chart has a history in mock mode. Admins see only the counts (D-12, D-16).
 
 - **Mentors:** `LOW` if students' average is under 3.5, or the mentor answered under 50% of requests before they expired (with at least 2 answered or expired). `HIGH` if the average is 4.5 or more and, once there are 2 or more, at least 80% were answered. `NEW` with neither an average nor 2 answered-or-expired requests. Otherwise `STEADY`.
-- **Students:** `LOW` if they attended under 75% of at least 2 due sessions, or mentors' average for their sessions is under 3.5. `HIGH` if attendance is 90% or more, any mentors' average is 4.5 or more, and there were 3 or more due sessions or such an average. `NEW` with fewer than 2 due sessions and no average. Otherwise `STEADY`. A missed session doesn't say who missed it, so it counts against the student's attendance and is shown, but not banded, for the mentor.
+- **Students:** banded by the Progress Index ([progress.ts](progress.ts), the same as the backend's `insights/progress.py`, explained in `docs/PROGRESS-INDEX.md`). It uses all of a student's history, whatever the period: attendance and the share of agreed sessions they proposed, as the centre of their Wilson intervals (a session only the mentor missed doesn't count), mentors' Bayesian-averaged rating (only from `rating_min_count` ratings), and weekly activity (sessions, messages counted but never read, and feedback; no sign-ins) against their usual, as an EWMA with a trend. Flags: an overdue session (Poisson, or 30 days while fewer than two have been held), a sustained drop (CUSUM), low attendance (under 0.60 from 4 due sessions) or a low rating; any flag is `LOW`. Otherwise 75+ is `HIGH`, 50 to 74 `STEADY` and under 50 `LOW`, once there are 4 due sessions, or at least one and a usable rating or 4 weeks of activity; before that `NEW`. With no session due yet the index is null. Each row's `progress` has the index, trend, flags and the four parts. `tests/fixtures/progress-cases.json` holds cases the backend's tests check too.
 - Rows come highlighted bands first (`HIGH`, then `LOW`), then `STEADY`, then `NEW`. `students_without_mentorship` counts the verified students left out.
 
 ### Notifications
@@ -326,6 +338,7 @@ Every mock sign-in and sign-up saves a row in `sign_ins`, user and time only, as
 | Function | HTTP | What the mock does |
 |---|---|---|
 | `listNotifications()` | `GET /me/notifications` | Your notifications, newest first: `id`, `type`, `title`, `body`, `link`, `created_at`, `read_at` |
+| `watchNotifications(onChange)` | `GET /me/notifications/stream` | Looks again every 30 seconds. The real backend sends an event when something is new. It's in `src/api/live.ts`, apart from the contract, because it's a stream and not a request |
 | `markNotificationRead(id)` | `POST /me/notifications/{id}/read` | Your own notifications only (404 otherwise) |
 | `markAllNotificationsRead()` | `POST /me/notifications/read-all` | Not in the API list yet (gap 2 in [frontend/README.md](../../README.md#notes-for-the-backend)) |
 
@@ -377,7 +390,7 @@ Sign in as anyone in the data by typing their email into the mock Google chooser
 - mentors: `first.last@alumni.iitm.ac.in`
 - the admin: `mentoring.admin@study.iitm.ac.in`
 
-The log-in page has buttons for the five demo accounts in [frontend/README.md](../../README.md#demo-logins).
+The log-in page has buttons for three of the six demo accounts in [frontend/README.md](../../README.md#demo-logins); the account chooser lists all of them.
 
 | Data | Count |
 |---|---|
@@ -427,7 +440,9 @@ The generated mentors leave out the Product management, Quantitative finance and
 | Admin privacy (R7, R9, D-12) | The admin mentorship view has only status and agreed-session count; no response carries another user's email |
 | Request rules | Pending limit (R1), question length (D-06), 30-day cooldown (D-03), capacity and another mentor's request (R3), expiry and accepting an expired request (D-02, R13), rating average hidden below 3 (D-07) |
 | Mentor career path | Saved and shown newest first; kept when left out; end before start and more than 8 steps refused; a new mentor starts with their current role |
-| Admin performance insights | Mentor and student bands on the seed, highlighted bands first, the period filter, admin-only, and no message, note, agenda or feedback text (D-12, R7) |
+| Admin performance insights | Mentor bands and students' Progress Index on the seed, highlighted bands first, the index following students as weeks pass but not after their mentorship finishes, the period filter, admin-only, and no message, note, agenda or feedback text (D-12, R7) |
+| Progress Index edge cases | Each demo student in [progressCases.ts](progressCases.ts) gets the index, band, trend and flags in `docs/PROGRESS-INDEX.md`, on every day of the week |
+| Progress Index | The shared cases match the backend, and the formulas give the hand-worked numbers in `PROGRESS-TRACKING.md` |
 | Sign-ins and activity (D-16) | Every sign-in and sign-up saved with who and when only, a refused one not saved, deleted at 90 days; each student counted once a day by the day in India; weekly counts from Monday; admin-only; the same counts in the CSV |
 
 To write a test, sign in with the `as(email)` helper (mock Google sign-in), move time with `clock.advanceDays(n)`, and check failures by `status` and `code`, as the `expectApiError` helper does.

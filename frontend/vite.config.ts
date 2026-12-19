@@ -19,13 +19,19 @@ export default defineConfig(({ mode }) => {
     server: { port, strictPort: true },
     preview: { port, strictPort: true },
     build: {
+      // AG Grid's chunk is about 1 MB (280 KB gzipped) and loads only on admin pages, so it's allowed to be large.
+      chunkSizeWarningLimit: 1024,
       rollupOptions: {
         output: {
           // Long-lived vendor chunks, so app changes don't invalidate them.
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
-            if (/[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return 'react';
+            // Only the packages themselves: an unanchored match also caught @floating-ui/react-dom, which
+            // put it in 'react' while its dependencies went to 'radix'. The two chunks then imported each
+            // other, and the production build crashed on load ("Cannot access ... before initialization").
+            if (/node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return 'react';
             if (id.includes('@radix-ui') || id.includes('@floating-ui')) return 'radix';
+            if (/node_modules[\\/]ag-grid-(community|react)[\\/]/.test(id)) return 'grid'; // AG Grid: admin pages only
             if (id.includes('@tanstack')) return 'query';
             return 'vendor';
           },

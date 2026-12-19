@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { ColDef, ICellRendererParams, IHeaderParams } from 'ag-grid-community';
 import { Check, CircleCheck, CircleX, RotateCcw, ShieldCheck, X } from 'lucide-react';
 import { api } from '@/api';
+import { DataGrid } from '@/components/DataGrid';
 import { EmptyState } from '@/components/EmptyState';
 import { Field } from '@/components/Field';
 import { PageHeader } from '@/components/PageHeader';
@@ -15,7 +17,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { timeAgo } from '@/utils/format';
 import { ROLE_LABEL } from '@/constants/labels';
@@ -35,7 +36,10 @@ function RejectDialog({ item, onClose }: { item: VerificationQueueItem; onClose:
   const [error, setError] = useState<string | null>(null);
   const first = item.user.name.split(' ')[0];
   const reason = choice === 'Other' ? other.trim() : choice;
-  const reject = useAction(() => api.rejectUser(item.user.id, reason), { success: `${item.user.name} rejected`, onSuccess: onClose });
+  const reject = useAction(() => api.rejectUser(item.user.id, reason), {
+    success: `${item.user.name} rejected`,
+    onSuccess: onClose,
+  });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
@@ -87,20 +91,196 @@ function RejectDialog({ item, onClose }: { item: VerificationQueueItem; onClose:
   );
 }
 
+/** What the queue's cells need from the page. Through context, so the columns stay the same between renders. */
+interface Queue {
+  selected: Set<number>;
+  setSelected: (ids: Set<number>) => void;
+  toggle: (id: number, on: boolean) => void;
+  verify: (id: number) => void;
+  verifying: boolean;
+  reject: (item: VerificationQueueItem) => void;
+}
+const QueueContext = createContext<Queue | null>(null);
+const useQueue = () => useContext(QueueContext)!;
+
+function SelectAll({ api }: IHeaderParams<VerificationQueueItem>) {
+  const { selected, setSelected } = useQueue();
+  // The header doesn't re-render when the rows change (a tab, a search, a filter), so it listens for that itself.
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const changed = () => setVersion((v) => v + 1);
+    api.addEventListener('modelUpdated', changed);
+    return () => {
+      if (!api.isDestroyed()) api.removeEventListener('modelUpdated', changed);
+    };
+  }, [api]);
+  // The rows the grid shows after its search and filters, so "Select all" never picks hidden rows.
+  const shown = () => {
+    const ids: number[] = [];
+    api.forEachNodeAfterFilterAndSort((node) => node.data && ids.push(node.data.user.id));
+    return ids;
+  };
+  const ids = shown();
+  return (
+    <Checkbox
+      aria-label="Select all"
+      checked={ids.length > 0 && ids.every((id) => selected.has(id))}
+      onCheckedChange={(v) => setSelected(v === true ? new Set(shown()) : new Set())}
+    />
+  );
+}
+
+function SelectOne({ data: item }: ICellRendererParams<VerificationQueueItem>) {
+  const { selected, toggle } = useQueue();
+  if (!item) return null;
+  return <Checkbox aria-label={`Select ${item.user.name}`} checked={selected.has(item.user.id)} onCheckedChange={(v) => toggle(item.user.id, v === true)} />;
+}
+
+function NameWithBadge({ data: item }: ICellRendererParams<VerificationQueueItem>) {
+  if (!item) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {item.user.name}
+      {item.resubmitted && (
+        <Badge variant="default">
+          <RotateCcw /> Resubmitted
+        </Badge>
+      )}
+    </span>
+  );
+}
+
+function DetailsToCheck({ data: item }: ICellRendererParams<VerificationQueueItem>) {
+  if (!item) return null;
+  return (
+    <div className="py-1">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {item.user.role === 'STUDENT' && (
+          <span className={item.iitm_email ? 'flex items-center gap-1 text-success' : 'flex items-center gap-1 text-destructive-text'}>
+            {item.iitm_email ? <Check className="size-3.5" aria-hidden="true" /> : <CircleX className="size-3.5" aria-hidden="true" />}
+            {item.iitm_email ? 'IITM email' : 'Not an IITM email'}
+          </span>
+        )}
+        {item.details.join(' · ')}
+      </span>
+      {item.user.role === 'MENTOR' && (
+        <span className="mt-1.5 inline-block rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Check against alumni records</span>
+      )}
+    </div>
+  );
+}
+
+function Actions({ data: item }: ICellRendererParams<VerificationQueueItem>) {
+  const { verify, verifying, reject } = useQueue();
+  if (!item) return null;
+  return (
+    <span className="flex justify-end gap-2">
+      <Button size="sm" onClick={() => verify(item.user.id)} disabled={verifying}>
+        <Check /> Verify
+      </Button>
+      <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => reject(item)}>
+        Reject
+      </Button>
+    </span>
+  );
+}
+
+const COLUMNS: ColDef<VerificationQueueItem>[] = [
+  {
+    colId: 'select',
+    headerName: 'Select',
+    headerComponent: SelectAll,
+    cellRenderer: SelectOne,
+    lockVisible: true,
+    sortable: false,
+    filter: false,
+    resizable: false,
+    flex: 0,
+    width: 64,
+    minWidth: 64,
+  },
+  {
+    colId: 'name',
+    headerName: 'Name',
+    valueGetter: ({ data }) => data?.user.name,
+    cellRenderer: NameWithBadge,
+    cellClass: 'font-semibold',
+    lockVisible: true,
+    filter: 'agTextColumnFilter',
+    flex: 1.2,
+    minWidth: 180,
+  },
+  {
+    colId: 'account',
+    headerName: 'Account',
+    valueGetter: ({ data }) => data && ROLE_LABEL[data.user.role],
+    filter: 'agTextColumnFilter',
+    flex: 0,
+    width: 140,
+    minWidth: 120,
+  },
+  {
+    colId: 'details',
+    headerName: 'Details to check',
+    valueGetter: ({ data }) => data && [data.iitm_email ? 'IITM email' : 'Not an IITM email', ...data.details].join(' '),
+    cellRenderer: DetailsToCheck,
+    cellClass: 'text-sm text-subtle',
+    sortable: false,
+    filter: 'agTextColumnFilter',
+    flex: 2,
+    minWidth: 260,
+  },
+  {
+    colId: 'waiting',
+    headerName: 'Waiting',
+    field: 'submitted_at',
+    // Up is the longest waiting first: the earliest sign-up.
+    comparator: (a: string, b: string) => a.localeCompare(b),
+    valueFormatter: ({ value }) => timeAgo(value as string).replace(' ago', ''),
+    getQuickFilterText: ({ value }) => timeAgo(value as string),
+    filter: false,
+    flex: 0,
+    width: 120,
+    minWidth: 110,
+    cellClass: 'whitespace-nowrap text-sm text-muted-foreground',
+  },
+  {
+    colId: 'action',
+    headerName: 'Action',
+    cellRenderer: Actions,
+    lockVisible: true,
+    sortable: false,
+    filter: false,
+    resizable: false,
+    flex: 0,
+    width: 200,
+    minWidth: 200,
+    headerClass: 'justify-end',
+  },
+];
+
 /** D-11: one queue for students and mentors; nobody sends or receives requests until verified. */
 export function AdminVerificationPage() {
   useTitle('Verification queue');
   const [role, setRole] = useState<'ALL' | 'STUDENT' | 'MENTOR'>('ALL');
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [rejecting, setRejecting] = useState<VerificationQueueItem | null>(null);
-  const query = useQuery({ queryKey: ['verification-queue', {}], queryFn: () => api.getVerificationQueue() });
-  const verify = useAction((id: number) => api.verifyUser(id), { success: 'Verified' });
+  const query = useQuery({
+    queryKey: ['verification-queue', {}],
+    queryFn: () => api.getVerificationQueue(),
+  });
+  const verify = useAction((id: number) => api.verifyUser(id), {
+    success: 'Verified',
+  });
   const verifyMany = useAction(
     async (ids: number[]) => {
       for (const id of ids) await api.verifyUser(id);
       return ids.length;
     },
-    { success: (n) => `Verified ${n} account${n === 1 ? '' : 's'}`, onSuccess: () => setSelected(new Set()) },
+    {
+      success: (n) => `Verified ${n} account${n === 1 ? '' : 's'}`,
+      onSuccess: () => setSelected(new Set()),
+    },
   );
 
   const all = query.data ?? [];
@@ -114,7 +294,6 @@ export function AdminVerificationPage() {
       else next.delete(id);
       return next;
     });
-  const allChecked = items.length > 0 && items.every((i) => selected.has(i.user.id));
 
   return (
     <>
@@ -143,73 +322,28 @@ export function AdminVerificationPage() {
                   Verify {selected.size || ''} selected
                 </Button>
               </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col" className="w-12">
-                      <Checkbox
-                        aria-label="Select all"
-                        checked={allChecked}
-                        onCheckedChange={(v) => setSelected(v === true ? new Set(items.map((i) => i.user.id)) : new Set())}
-                      />
-                    </TableHead>
-                    <TableHead scope="col">Name</TableHead>
-                    <TableHead scope="col">Account</TableHead>
-                    <TableHead scope="col">Details to check</TableHead>
-                    <TableHead scope="col">Waiting</TableHead>
-                    <TableHead scope="col" className="text-right">
-                      Action
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.map((item) => (
-                    <TableRow key={item.user.id} data-state={selected.has(item.user.id) ? 'selected' : undefined}>
-                      <TableCell>
-                        <Checkbox
-                          aria-label={`Select ${item.user.name}`}
-                          checked={selected.has(item.user.id)}
-                          onCheckedChange={(v) => toggle(item.user.id, v === true)}
-                        />
-                      </TableCell>
-                      <TableCell className="font-semibold">
-                        <span className="flex flex-wrap items-center gap-2">
-                          {item.user.name}
-                          {item.resubmitted && (
-                            <Badge variant="default">
-                              <RotateCcw /> Resubmitted
-                            </Badge>
-                          )}
-                        </span>
-                      </TableCell>
-                      <TableCell>{ROLE_LABEL[item.user.role]}</TableCell>
-                      <TableCell className="min-w-[260px] text-sm text-subtle">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {item.user.role === 'STUDENT' && (
-                            <span className={item.iitm_email ? 'flex items-center gap-1 text-success' : 'flex items-center gap-1 text-destructive-text'}>
-                              {item.iitm_email ? <Check className="size-3.5" aria-hidden="true" /> : <CircleX className="size-3.5" aria-hidden="true" />}
-                              {item.iitm_email ? 'IITM email' : 'Not an IITM email'}
-                            </span>
-                          )}
-                          {item.details.join(' · ')}
-                        </span>
-                        {item.user.role === 'MENTOR' && <span className="mt-1 block text-[13px] text-muted-foreground">Check against alumni records.</span>}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm">{timeAgo(item.submitted_at).replace(' ago', '')}</TableCell>
-                      <TableCell>
-                        <span className="flex justify-end gap-2">
-                          <Button size="sm" onClick={() => verify.mutate(item.user.id)} disabled={verify.isPending}>
-                            <Check /> Verify
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={() => setRejecting(item)}>
-                            Reject
-                          </Button>
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <div className="p-5">
+                <QueueContext.Provider
+                  value={{
+                    selected,
+                    setSelected,
+                    toggle,
+                    verify: (id) => verify.mutate(id),
+                    verifying: verify.isPending,
+                    reject: setRejecting,
+                  }}
+                >
+                  <DataGrid
+                    rows={items}
+                    columns={COLUMNS}
+                    label="Verification queue"
+                    noun="accounts"
+                    getRowId={(item) => String(item.user.id)}
+                    storageKey="verification-queue"
+                    showCount={false}
+                  />
+                </QueueContext.Provider>
+              </div>
               <p className="border-t px-5 py-3 text-sm text-muted-foreground">
                 Showing {items.length} of {all.length} · oldest first. Admins never see full email addresses here.
               </p>
