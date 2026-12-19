@@ -9,20 +9,14 @@ coach.json (frontend/src/mocks/coach.json), and judges fit from related fields o
 import json
 import pathlib
 import re
-from collections import defaultdict
-from dataclasses import dataclass
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.errors import not_found
 from app.modules.accounts.models import User
 from app.modules.discovery import embeddings, semantics
-from app.modules.discovery import service as discovery
-from app.modules.discovery.constants import Availability
-from app.modules.discovery.texts import mentor_text
-from app.modules.profiles import service as profiles
-from app.modules.profiles.models import CareerStep, MentorProfile
+from app.modules.requests import candidates
+from app.modules.requests.candidates import Candidate
 from app.modules.requests.constants import CoachTipCode, FitLevel
 from app.modules.requests.schemas import CoachFit, CoachIn, CoachMentor, CoachOut, CoachTip
 from app.modules.tags.constants import TagType
@@ -113,40 +107,11 @@ def _overlap(a: set[str], b: set[str]) -> float:
 # ---- Fit with the mentor -------------------------------------------------------------------
 
 
-@dataclass
-class _Candidate:
-    user: User
-    profile: MentorProfile
-    tags: list[Tag]
-    open: bool
-    text: str
-
-
-def _candidates(db: Session) -> list[_Candidate]:
-    rows = discovery.discoverable_mentors(db)
-    ids = [user.id for user, _ in rows]
-    tags = profiles.tags_by_user(db, ids)
-    places = profiles.places_used_by(db, ids)
-    careers: defaultdict[int, list[CareerStep]] = defaultdict(list)
-    for step in db.scalars(select(CareerStep).where(CareerStep.user_id.in_(ids)).order_by(CareerStep.id)):
-        careers[step.user_id].append(step)
-    return [
-        _Candidate(
-            user=user,
-            profile=profile,
-            tags=tags.get(user.id, []),
-            open=discovery.availability(profile, places.get(user.id, 0)) == Availability.OPEN,
-            text=mentor_text(profile.current_role, profile.organisation, profile.experience, careers[user.id], tags.get(user.id, [])),
-        )
-        for user, profile in rows
-    ]
-
-
-def _ref(candidate: _Candidate) -> CoachMentor:
+def _ref(candidate: Candidate) -> CoachMentor:
     return CoachMentor(id=candidate.user.id, name=candidate.user.name, current_role=candidate.profile.current_role)
 
 
-def fit_by_meaning(model: embeddings.TextModel, draft: str, mentor: _Candidate, others: list[_Candidate]) -> CoachFit:
+def fit_by_meaning(model: embeddings.TextModel, draft: str, mentor: Candidate, others: list[Candidate]) -> CoachFit:
     """Compares how close the mentor's experience is to the draft with the closest other open mentor's."""
     open_others = [c for c in others if c.open]
     vectors = model.embed([draft, mentor.text] + [c.text for c in open_others])
@@ -162,21 +127,16 @@ def fit_by_meaning(model: embeddings.TextModel, draft: str, mentor: _Candidate, 
     return CoachFit(level=FitLevel.PARTIAL, message=f"Partly close to {first}'s experience. Say why you chose {first}.", better=[])
 
 
-def fit_by_fields(draft: str, mentor: _Candidate, others: list[_Candidate]) -> CoachFit | None:
+def fit_by_fields(draft: str, mentor: Candidate, others: list[Candidate]) -> CoachFit | None:
     """Without the model: do the draft and the mentor mention a field in common? None when the draft names none."""
     wanted = semantics.fields_of(draft)
     if not wanted:
         return None
     first, role = _first_name(mentor.user), mentor.profile.current_role
-    if wanted & _fields(mentor):
+    if wanted & candidates.fields(mentor):
         return CoachFit(level=FitLevel.GOOD, message=f"Good fit: this is close to {first}'s experience ({role}).", better=[])
-    better = sorted((c for c in others if c.open and wanted & _fields(c)), key=lambda c: (c.user.name.lower(), c.user.id))
+    better = sorted((c for c in others if c.open and wanted & candidates.fields(c)), key=lambda c: (c.user.name.lower(), c.user.id))
     return CoachFit(level=FitLevel.WEAK, message=_weak_message(first, role), better=[_ref(c) for c in better[:BETTER_MENTORS]])
-
-
-def _fields(candidate: _Candidate) -> frozenset[str]:
-    names = [candidate.profile.current_role, candidate.profile.experience, *(tag.name for tag in candidate.tags)]
-    return frozenset().union(*(semantics.fields_of(name) for name in names))
 
 
 def _weak_message(first: str, role: str) -> str:
@@ -187,11 +147,11 @@ def _weak_message(first: str, role: str) -> str:
 
 
 def coach(db: Session, body: CoachIn, model_dir: str) -> CoachOut:
-    candidates = _candidates(db)
-    mentor = next((c for c in candidates if c.user.id == body.mentor_id), None)
+    mentors = candidates.load(db)
+    mentor = next((c for c in mentors if c.user.id == body.mentor_id), None)
     if mentor is None:
         raise not_found("That mentor")
-    others = [c for c in candidates if c is not mentor]
+    others = [c for c in mentors if c is not mentor]
     first = _first_name(mentor.user)
 
     tips = writing_tips(body.question, body.already_tried, first)

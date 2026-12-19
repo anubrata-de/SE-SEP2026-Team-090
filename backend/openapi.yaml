@@ -1045,6 +1045,59 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       security:
       - session: []
+  /api/v1/requests/{request_id}/referrals:
+    get:
+      tags:
+      - requests
+      summary: Suggest Referrals
+      description: |-
+        Up to 3 mentors to refer this student to, while the request is PENDING: the closest to the student's
+        question first, each with its reasons. Only mentors the student could ask now, for the kind of help they
+        asked for. Saves nothing.
+      operationId: suggest_referrals_api_v1_requests__request_id__referrals_get
+      parameters:
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Request Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReferralSuggestion'
+                title: Response Suggest Referrals Api V1 Requests  Request Id  Referrals Get
+        '400':
+          description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in (`UNAUTHENTICATED`), or the account is suspended or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'Signed in but not allowed: `FORBIDDEN`, `NOT_VERIFIED`, `EMAIL_NOT_ALLOWED` and the like.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not yours to see (`NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security:
+      - session: []
   /api/v1/requests/{request_id}/accept:
     post:
       tags:
@@ -5691,6 +5744,34 @@ components:
       - average
       - min_count
       title: RatingSummary
+    ReferralSuggestion:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        current_role:
+          type: string
+          title: Current Role
+        organisation:
+          type: string
+          title: Organisation
+        reasons:
+          items:
+            type: string
+          type: array
+          title: Reasons
+      type: object
+      required:
+      - id
+      - name
+      - current_role
+      - organisation
+      - reasons
+      title: ReferralSuggestion
+      description: A mentor to refer the student to, for the mentor declining their request.
     RejectIn:
       properties:
         reason:
