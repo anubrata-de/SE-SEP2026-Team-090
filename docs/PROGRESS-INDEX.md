@@ -384,7 +384,7 @@ The index and the columns beside it answer slightly different questions, so they
 
 | Column | Covers | Shows |
 |---|---|---|
-| Progress | All history | The index out of 100, and the band as an icon with its name on hover. Select the index to see how it was worked out: each part's result, weight and points, the reason behind each flag, and the facts |
+| Progress | All history | The index out of 100, and the band as an icon with its name on hover. A flagged student has a warning icon instead, since a high index doesn't clear a flag. Select the index to see how it was worked out: each part's result, weight and points, the reason behind each flag, and the facts |
 | Needs help with | All history | The flags |
 | Activity, last 30 days | The last 30 days | A line with a point a day, and the total. Each day counts sessions held, messages sent and feedback given, one each. It isn't weighted like the engagement part, and each line has its own scale |
 | Attendance | The chosen period | The plain share, such as 80% · 4 of 5 |

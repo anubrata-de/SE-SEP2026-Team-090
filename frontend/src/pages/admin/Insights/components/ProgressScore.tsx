@@ -24,10 +24,11 @@ const MISSING: Record<(typeof PARTS)[number]['key'], string> = {
   initiative: 'No agreed session yet',
 };
 
-const BAND_KEY: [PerformanceBand, string][] = [
+const BAND_KEY: [band: PerformanceBand, meaning: string, flagged?: boolean][] = [
   ['HIGH', `${HIGH} or more`],
   ['STEADY', `${STEADY} to ${HIGH - 1}`],
-  ['LOW', `under ${STEADY}, or anything under "Needs help with"`],
+  ['LOW', `under ${STEADY}`],
+  ['LOW', 'any score, with something under "Needs help with"', true],
   ['NEW', 'too early to tell'],
 ];
 
@@ -41,9 +42,9 @@ export function ProgressGuide() {
         sessions they propose ({percent(WEIGHTS.initiative)}). Select a score to see how it was worked out.
       </p>
       <ul aria-label="What the icons mean" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-        {BAND_KEY.map(([band, meaning]) => (
-          <li key={band} className="flex items-center gap-2">
-            <BandBadge band={band} />
+        {BAND_KEY.map(([band, meaning, flagged]) => (
+          <li key={meaning} className="flex items-center gap-2">
+            <BandBadge band={band} flagged={flagged} />
             {meaning}
           </li>
         ))}
@@ -193,7 +194,7 @@ export function ProgressCell({ row }: { row: StudentPerformanceRow }) {
         </DialogTrigger>
         <ScoreDialog row={row} />
       </Dialog>
-      <BandMark band={row.band} />
+      <BandMark band={row.band} flags={row.progress.flags} />
     </div>
   );
 }

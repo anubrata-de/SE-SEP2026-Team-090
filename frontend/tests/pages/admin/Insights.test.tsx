@@ -382,7 +382,7 @@ describe("who's doing well, and who needs support", () => {
     expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeTruthy();
 
     const flagged = rowOf('Student Flagged');
-    expect(within(flagged).getByRole('img', { name: 'Needs support' })).toBeTruthy(); // An icon, named on hover
+    expect(within(flagged).getByRole('img', { name: 'Needs support: overdue session, activity dropping' })).toBeTruthy(); // An icon, named on hover
     expect(within(flagged).queryByText('Needs support')).toBeNull();
     expect(within(flagged).getByText('58')).toBeTruthy();
     const flags = within(flagged).getByRole('list', { name: 'Needs help with' });
