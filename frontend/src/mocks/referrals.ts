@@ -1,6 +1,6 @@
-import type { ReferralSuggestion, Tag } from '@/types';
+import type { Referrals, Tag } from '@/types';
 import { mentorFields } from '@/mocks/coach';
-import { availability, isBlockedPair, isDiscoverableMentor, mentorProfileRow, relationship, tagById } from '@/mocks/core';
+import { availability, groupTags, isBlockedPair, isDiscoverableMentor, mentorProfileRow, relationship, tagById } from '@/mocks/core';
 import type { Db, RequestRow } from '@/mocks/db';
 import { fieldsOf, relatedReason, similarity } from '@/mocks/semantics';
 
@@ -26,19 +26,22 @@ function tagReasons(decision: Tag, wanted: Tag[], theirs: Set<number>): string[]
   return reasons;
 }
 
-/** Up to 3 mentors the student could ask now, for the kind of help they asked for, best match first. */
-export function suggestReferrals(d: Db, r: RequestRow): ReferralSuggestion[] {
+/** The mentors the student could ask now, for the kind of help they asked for: the best fits, then the others. */
+export function referrals(d: Db, r: RequestRow): Referrals {
   const decision = tagById(d, r.decision_tag_id);
   const mine = d.student_profiles.find((p) => p.user_id === r.student_id)?.tag_ids ?? [];
   const wanted = [decision, ...d.tags.filter((t) => t.active && t.type !== 'PATHWAY' && mine.includes(t.id))];
   const named = fieldsOf(r.question);
 
-  return d.users
+  const able = d.users
     .filter(isDiscoverableMentor)
     .filter((u) => u.id !== r.mentor_id && !relationship(d, r.student_id, u.id) && !isBlockedPair(d, r.student_id, u.id))
-    .flatMap((user) => {
-      const p = mentorProfileRow(d, user.id);
-      if (availability(d, p) !== 'OPEN' || (p.modes_offered !== 'BOTH' && p.modes_offered !== r.mode)) return [];
+    .map((user) => ({ user, p: mentorProfileRow(d, user.id) }))
+    .filter(({ p }) => availability(d, p) === 'OPEN' && (p.modes_offered === 'BOTH' || p.modes_offered === r.mode))
+    .sort((a, b) => a.user.name.toLowerCase().localeCompare(b.user.name.toLowerCase()) || a.user.id - b.user.id);
+
+  const suggestions = able
+    .flatMap(({ user, p }) => {
       const theirs = d.tags.filter((t) => t.active && p.tag_ids.includes(t.id));
       const { rank, related } = similarity(wanted, theirs, p.current_role);
       const inField = [...mentorFields(d, user.id)].some((field) => named.has(field));
@@ -51,9 +54,7 @@ export function suggestReferrals(d: Db, r: RequestRow): ReferralSuggestion[] {
       const tags = Math.sqrt(rank);
       return [{ user, p, tags, score: ((inField ? 1 : 0) + tags) / 2, reasons }];
     })
-    .sort(
-      (a, b) => b.score - a.score || b.tags - a.tags || a.user.name.toLowerCase().localeCompare(b.user.name.toLowerCase()) || a.user.id - b.user.id,
-    )
+    .sort((a, b) => b.score - a.score || b.tags - a.tags) // Ties stay in name order.
     .slice(0, REFERRAL_LIMIT)
     .map(({ user, p, reasons }) => ({
       id: user.id,
@@ -62,4 +63,9 @@ export function suggestReferrals(d: Db, r: RequestRow): ReferralSuggestion[] {
       organisation: p.organisation,
       reasons: reasons.slice(0, REFERRAL_REASONS_LIMIT),
     }));
+
+  const others = able
+    .filter(({ user, p }) => p.tag_ids.includes(decision.id) && !suggestions.some((s) => s.id === user.id))
+    .map(({ user, p }) => ({ id: user.id, name: user.name, pathways: groupTags(d, p.tag_ids).pathways.map((t) => t.name) }));
+  return { suggestions, others };
 }

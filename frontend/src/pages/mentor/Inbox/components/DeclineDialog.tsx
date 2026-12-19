@@ -47,11 +47,6 @@ export function DeclineDialog({
     setReferred('');
     setError(null);
   }, [open, refer]);
-  const mentors = useQuery({
-    queryKey: ['mentors', { referral: request.decision.id }],
-    queryFn: () => api.listMentors({ pathway: request.decision.id, sort: 'free', page_size: 50 }),
-    enabled: open,
-  });
   const decline = useAction(
     () =>
       api.declineRequest(request.id, {
@@ -64,21 +59,21 @@ export function DeclineDialog({
       onSuccess: () => onOpenChange(false),
     },
   );
-  const suggestions = useQuery({
+  const referrals = useQuery({
     queryKey: ['requests', request.id, 'referrals'],
-    queryFn: () => api.getReferralSuggestions(request.id),
+    queryFn: () => api.getReferrals(request.id),
     enabled: open && !decline.isPending, // Once it's declined there's nothing left to refer.
   });
   const pick = (value: string) => {
     setReferred(value);
     setError(null);
   };
-  const suggested = suggestions.data ?? [];
+  // Both hold only mentors this student could ask now, and no one is in both.
+  const suggested = referrals.data?.suggestions ?? [];
+  const others = referrals.data?.others ?? [];
   const picked = suggested.find((m) => String(m.id) === referred);
-  // The suggested mentors are already above, so the list holds only the others.
-  const others = (mentors.data?.items ?? []).filter((m) => m.availability === 'OPEN' && !suggested.some((s) => s.id === m.id));
   // With no one to suggest, a decline can still go through, or the student would wait for the request to expire.
-  const noOne = mentors.isFetched && suggestions.isFetched && !suggested.length && !others.length;
+  const noOne = referrals.isFetched && !suggested.length && !others.length;
   const submit = () => {
     if (!referred && (refer || !noOne)) {
       setError('Choose a mentor to suggest.');
@@ -116,7 +111,7 @@ export function DeclineDialog({
           <ReferralSuggestions
             student={first}
             mentors={suggested}
-            loading={suggestions.isLoading}
+            loading={referrals.isLoading}
             selected={referred ? Number(referred) : null}
             onSelect={(id) => pick(id === null ? '' : String(id))}
           />
@@ -129,7 +124,7 @@ export function DeclineDialog({
               <SelectContent>
                 {others.map((m) => (
                   <SelectItem key={m.id} value={String(m.id)}>
-                    {m.name} · {m.pathways.map((t) => t.name).join(', ')}
+                    {m.name} · {m.pathways.join(', ')}
                   </SelectItem>
                 ))}
               </SelectContent>

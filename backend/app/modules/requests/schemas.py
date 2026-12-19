@@ -73,6 +73,19 @@ class ReferralSuggestion(Model):
     reasons: list[str]
 
 
+class ReferralOption(Model):
+    id: int
+    name: str
+    pathways: list[str]
+
+
+class ReferralsOut(Model):
+    # The best fits, best first.
+    suggestions: list[ReferralSuggestion]
+    # Everyone else on the request's pathway the student could ask now, by name.
+    others: list[ReferralOption]
+
+
 class DeclineRequestIn(Model):
     reason: DeclineReason
     note: str | None = None

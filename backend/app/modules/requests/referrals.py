@@ -1,4 +1,4 @@
-"""Who to refer a student to: up to 3 mentors for a pending request, for the mentor declining it (US-05).
+"""Who to refer a student to, for the mentor declining a pending request (US-05): up to 3 suggestions, and the others.
 
 The order comes from the student's question, compared with each mentor's public profile by the local text model
 (discovery/embeddings.py). Tags order everyone it isn't close to: the decision on the request, with the student's
@@ -23,7 +23,7 @@ from app.modules.requests import candidates
 from app.modules.requests import service as requests
 from app.modules.requests.candidates import Candidate
 from app.modules.requests.models import MentoringRequest
-from app.modules.requests.schemas import ReferralSuggestion
+from app.modules.requests.schemas import ReferralOption, ReferralsOut, ReferralSuggestion
 from app.modules.tags.constants import TagType
 from app.modules.tags.models import Tag
 
@@ -42,7 +42,7 @@ class _Match:
     reasons: list[str]
 
 
-def suggest(db: Session, mentor: User, request_id: int, model_dir: str) -> list[ReferralSuggestion]:
+def suggest(db: Session, mentor: User, request_id: int, model_dir: str) -> ReferralsOut:
     request = requests.pending_for(db, mentor, request_id)
     student_links = links.student_links(db, request.student_id)
     modes = {ModesOffered.BOTH, ModesOffered(request.mode.value)}
@@ -56,9 +56,19 @@ def suggest(db: Session, mentor: User, request_id: int, model_dir: str) -> list[
         and student_links.relationship(c.user.id) is None
         and c.user.id not in student_links.blocked
     ]
-    if not able:
-        return []
+    suggestions = _best(db, request, able, model_dir) if able else []
+    listed = {suggestion.id for suggestion in suggestions}
+    others = [c for c in able if c.user.id not in listed and any(tag.id == request.decision_tag_id for tag in c.tags)]
+    return ReferralsOut(
+        suggestions=suggestions,
+        others=[
+            ReferralOption(id=c.user.id, name=c.user.name, pathways=[tag.name for tag in c.tags if tag.type == TagType.PATHWAY])
+            for c in sorted(others, key=lambda c: (c.user.name.lower(), c.user.id))
+        ],
+    )
 
+
+def _best(db: Session, request: MentoringRequest, able: list[Candidate], model_dir: str) -> list[ReferralSuggestion]:
     model = embeddings.load(model_dir)
     close = _closeness(model, request.question, able) if model else None
     wanted = _wanted_tags(db, request)

@@ -7,7 +7,7 @@ from app.middlewares.auth import AnyRole, MentorUser, StudentOrMentor, StudentUs
 from app.modules.requests import coach, referrals
 from app.modules.requests import service as requests
 from app.modules.requests.constants import RequestStatus
-from app.modules.requests.schemas import CoachIn, CoachOut, CreateRequestIn, DeclineRequestIn, MentoringRequestOut, ReferralSuggestion
+from app.modules.requests.schemas import CoachIn, CoachOut, CreateRequestIn, DeclineRequestIn, MentoringRequestOut, ReferralsOut
 
 router = APIRouter(prefix="/requests", tags=["requests"], dependencies=[DueJobs])
 
@@ -43,10 +43,10 @@ def read_request(request_id: int, viewer: AnyRole, db: DbDep) -> MentoringReques
 
 
 @router.get("/{request_id}/referrals")
-def suggest_referrals(request_id: int, mentor: MentorUser, db: DbDep, settings: SettingsDep) -> list[ReferralSuggestion]:
-    """Up to 3 mentors to refer this student to, while the request is PENDING: the closest to the student's
-    question first, each with its reasons. Only mentors the student could ask now, for the kind of help they
-    asked for. Saves nothing."""
+def suggest_referrals(request_id: int, mentor: MentorUser, db: DbDep, settings: SettingsDep) -> ReferralsOut:
+    """Who to refer this student to, while the request is PENDING. `suggestions` has up to 3 mentors, the closest
+    to the student's question first, each with its reasons. `others` has everyone else on the request's pathway.
+    Both hold only mentors the student could ask now, for the kind of help they asked for. Saves nothing."""
     return referrals.suggest(db, mentor, request_id, settings.embedding_model_dir)
 
 

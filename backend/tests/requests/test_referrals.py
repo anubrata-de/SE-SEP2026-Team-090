@@ -41,10 +41,14 @@ def _teacher(world: World, name: str, **changes: object) -> tuple[TestClient, in
     return world.mentor(name, **{**details, **changes})  # type: ignore[arg-type]
 
 
-def _referrals(mentor: TestClient, request_id: int) -> list[dict]:
+def _page(mentor: TestClient, request_id: int) -> dict:
     response = mentor.get(f"{REQUESTS}/{request_id}/referrals")
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def _referrals(mentor: TestClient, request_id: int) -> list[dict]:
+    return _page(mentor, request_id)["suggestions"]
 
 
 @pytest.mark.usefixtures("without_model")
@@ -101,8 +105,10 @@ def test_at_most_three_are_suggested(world: World) -> None:
     for name in ("Asif Khan", "Bina Roy", "Chitra Nair", "Dev Shah"):
         _teacher(world, name, tags=["Job"])
     student, _ = world.student()
-    found = _referrals(meera_client, world.sent(student, meera)["id"])
-    assert [m["name"] for m in found] == ["Asif Khan", "Bina Roy", "Chitra Nair"]
+    _teacher(world, "Esha Goel", tags=["Research"])  # Not on the request's pathway.
+    page = _page(meera_client, world.sent(student, meera)["id"])
+    assert [m["name"] for m in page["suggestions"]] == ["Asif Khan", "Bina Roy", "Chitra Nair"]
+    assert [(m["name"], m["pathways"]) for m in page["others"]] == [("Dev Shah", ["Job"])]  # No one is in both.
 
 
 @pytest.mark.usefixtures("without_model")
@@ -117,7 +123,7 @@ def test_only_mentors_the_student_could_ask_now(world: World) -> None:
     world.sent(student, asked)
     assert blocker.post(f"/api/v1/blocks/{student_id}").status_code == 204
     sent = world.sent(student, meera)
-    assert _referrals(meera_client, sent["id"]) == []
+    assert _page(meera_client, sent["id"]) == {"suggestions": [], "others": []}
 
     _, free = _teacher(world, "Free Mentor", tags=["Job"])
     assert [m["id"] for m in _referrals(meera_client, sent["id"])] == [free]

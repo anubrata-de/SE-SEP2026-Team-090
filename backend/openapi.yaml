@@ -1051,9 +1051,9 @@ paths:
       - requests
       summary: Suggest Referrals
       description: |-
-        Up to 3 mentors to refer this student to, while the request is PENDING: the closest to the student's
-        question first, each with its reasons. Only mentors the student could ask now, for the kind of help they
-        asked for. Saves nothing.
+        Who to refer this student to, while the request is PENDING. `suggestions` has up to 3 mentors, the closest
+        to the student's question first, each with its reasons. `others` has everyone else on the request's pathway.
+        Both hold only mentors the student could ask now, for the kind of help they asked for. Saves nothing.
       operationId: suggest_referrals_api_v1_requests__request_id__referrals_get
       parameters:
       - name: request_id
@@ -1068,10 +1068,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ReferralSuggestion'
-                title: Response Suggest Referrals Api V1 Requests  Request Id  Referrals Get
+                $ref: '#/components/schemas/ReferralsOut'
         '400':
           description: 'Refused input: `VALIDATION` with `fields`, or another code such as `SIGNUP_EXPIRED`.'
           content:
@@ -5744,6 +5741,25 @@ components:
       - average
       - min_count
       title: RatingSummary
+    ReferralOption:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        pathways:
+          items:
+            type: string
+          type: array
+          title: Pathways
+      type: object
+      required:
+      - id
+      - name
+      - pathways
+      title: ReferralOption
     ReferralSuggestion:
       properties:
         id:
@@ -5772,6 +5788,23 @@ components:
       - reasons
       title: ReferralSuggestion
       description: A mentor to refer the student to, for the mentor declining their request.
+    ReferralsOut:
+      properties:
+        suggestions:
+          items:
+            $ref: '#/components/schemas/ReferralSuggestion'
+          type: array
+          title: Suggestions
+        others:
+          items:
+            $ref: '#/components/schemas/ReferralOption'
+          type: array
+          title: Others
+      type: object
+      required:
+      - suggestions
+      - others
+      title: ReferralsOut
     RejectIn:
       properties:
         reason:

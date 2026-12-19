@@ -288,6 +288,12 @@ export interface ReferralSuggestion {
   reasons: string[];
 }
 
+export interface Referrals {
+  suggestions: ReferralSuggestion[];
+  /** Everyone else on the request's pathway the student could ask now, by name. */
+  others: { id: number; name: string; pathways: string[] }[];
+}
+
 /** A draft request, for the request coach. Nothing is saved. */
 export interface CoachInput {
   mentor_id: number;

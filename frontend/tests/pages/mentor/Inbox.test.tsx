@@ -115,7 +115,7 @@ describe('declining and referring (US-05, D-03)', () => {
     await user.click(within(dialog).getByLabelText(/^Suggest another mentor/));
     const options = (await screen.findAllByRole('option')).map((o) => o.textContent ?? '');
     expect(options.some((o) => o.startsWith('Imran Qureshi'))).toBe(true);
-    for (const m of await mockApi.getReferralSuggestions(pendingFor('Tanvi Rao').id)) {
+    for (const m of (await mockApi.getReferrals(pendingFor('Tanvi Rao').id)).suggestions) {
       expect(options.some((o) => o.startsWith(m.name))).toBe(false); // already in the smart suggestions
     }
     expect(options.some((o) => o.startsWith('Rohan Das'))).toBe(false); // full
@@ -155,7 +155,7 @@ describe('declining and referring (US-05, D-03)', () => {
     expect(within(dialog).getByText('Choose a mentor to suggest.')).toBeTruthy();
 
     const [best] = await within(group).findAllByRole('button');
-    const name = (await mockApi.getReferralSuggestions(pendingFor('Tanvi Rao').id))[0]!.name;
+    const name = (await mockApi.getReferrals(pendingFor('Tanvi Rao').id)).suggestions[0]!.name;
     expect(best!.textContent).toContain(name);
     expect(best!.textContent).toContain('Helps with Higher studies');
     await user.click(best!);
@@ -170,7 +170,7 @@ describe('declining and referring (US-05, D-03)', () => {
     expect(list.textContent).toBe('Choose a mentor');
 
     await user.click(best!);
-    const refetch = vi.spyOn(mockApi, 'getReferralSuggestions');
+    const refetch = vi.spyOn(mockApi, 'getReferrals');
     await user.click(within(dialog).getByRole('button', { name: 'Decline and refer' }));
     expect(await screen.findByText('Declined and suggested another mentor to Tanvi')).toBeTruthy();
     expect(refetch).not.toHaveBeenCalled();
@@ -179,9 +179,12 @@ describe('declining and referring (US-05, D-03)', () => {
   });
 
   it('can pick a suggested mentor who is off the pathway, and leaves the suggestions out when no one fits', async () => {
-    const suggest = vi.spyOn(mockApi, 'getReferralSuggestions');
+    const suggest = vi.spyOn(mockApi, 'getReferrals');
     const other = seedUser('Imran Qureshi');
-    suggest.mockResolvedValueOnce([{ id: other.id, name: 'Off Pathway', current_role: 'Founder', organisation: 'A startup', reasons: ['Shared skill: SQL'] }]);
+    suggest.mockResolvedValueOnce({
+      suggestions: [{ id: other.id, name: 'Off Pathway', current_role: 'Founder', organisation: 'A startup', reasons: ['Shared skill: SQL'] }],
+      others: [],
+    });
     getDb().mentor_profiles.find((p) => p.user_id === other.id)!.tag_ids = [];
     const { user } = await open();
     await user.click(within(card('Tanvi Rao')).getByRole('button', { name: /Decline/ }));
@@ -191,7 +194,7 @@ describe('declining and referring (US-05, D-03)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    suggest.mockResolvedValue([]);
+    suggest.mockResolvedValue({ suggestions: [], others: [] });
     await user.click(within(card('Ishaan Gupta')).getByRole('button', { name: /Decline/ }));
     dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(dialog).queryByRole('group', { name: 'Smart suggestions' })).toBeNull());
@@ -199,7 +202,11 @@ describe('declining and referring (US-05, D-03)', () => {
   });
 
   it('lets a mentor decline without a suggestion only when there is no one to suggest', async () => {
-    for (const p of getDb().mentor_profiles) if (p.user_id !== meera()) p.accepting_requests = false;
+    // The others are open, but every one of them has blocked this student.
+    const tanvi = seedUser('Tanvi Rao').id;
+    for (const p of getDb().mentor_profiles) {
+      if (p.user_id !== meera()) getDb().blocks.push({ blocker_id: p.user_id, blocked_id: tanvi } as ReturnType<typeof getDb>['blocks'][number]);
+    }
     const { user } = await open();
     await user.click(within(card('Tanvi Rao')).getByRole('button', { name: /Decline/ }));
     const dialog = await screen.findByRole('dialog');

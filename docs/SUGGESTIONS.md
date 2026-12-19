@@ -84,7 +84,7 @@ A student has: pathway **Job**, interest **Data science**, skill **Python**.
 
 A mentor who declines a request, or refers it, sees up to **3 smart suggestions** in the dialog, above the full
 list of mentors. Each says why, and one click picks them. The list below holds everyone else on the same pathway
-with a free place, without repeating the suggestions. The mentor has to pick someone, from either, before they can
+whom the student could ask, without repeating the suggestions. The mentor has to pick someone, from either, before they can
 decline. Only when there's no one to suggest can they decline without.
 
 These are ranked differently from a student's own suggestions, because here there is a question to go on:

@@ -3,22 +3,22 @@ import { mockApi as api } from '@/mocks/api';
 import { getDb, resetDb } from '@/mocks/core';
 import { mockGoogleCredential } from '@/mocks/google';
 import { DEMO_ACCOUNTS } from '@/mocks/seed';
-import { suggestReferrals } from '@/mocks/referrals';
+import { referrals } from '@/mocks/referrals';
 
 const signIn = (key: (typeof DEMO_ACCOUNTS)[number]['key']) =>
   api.signInWithGoogle({ credential: mockGoogleCredential({ email: DEMO_ACCOUNTS.find((a) => a.key === key)!.email }) });
 const id = (name: string) => getDb().users.find((u) => u.name === name)!.id;
 const waiting = () => getDb().requests.find((r) => r.status === 'PENDING' && r.student_id === id('Tanvi Rao') && r.mentor_id === id('Meera Iyer'))!;
-const names = () => suggestReferrals(getDb(), waiting()).map((m) => m.name);
-const refused = (requestId: number, status: number, code: string) =>
-  expect(api.getReferralSuggestions(requestId)).rejects.toMatchObject({ status, code });
+const names = () => referrals(getDb(), waiting()).suggestions.map((m) => m.name);
+const others = () => referrals(getDb(), waiting()).others.map((m) => m.name);
+const refused = (requestId: number, status: number, code: string) => expect(api.getReferrals(requestId)).rejects.toMatchObject({ status, code });
 
 beforeEach(() => resetDb());
 
 // The same rules are tested on the backend in tests/requests/test_referrals.py.
 describe('referral suggestions (US-05)', () => {
   it('gives up to three open mentors with reasons, never the one declining', () => {
-    const found = suggestReferrals(getDb(), waiting());
+    const found = referrals(getDb(), waiting()).suggestions;
     expect(found.length).toBeGreaterThan(0);
     expect(found.length).toBeLessThanOrEqual(3);
     expect(found.every((m) => m.reasons.length > 0 && m.reasons.length <= 3)).toBe(true);
@@ -33,7 +33,7 @@ describe('referral suggestions (US-05)', () => {
     waiting().question = 'Which quantitative finance skills should I build before applying?';
     for (const p of d.mentor_profiles) if (p !== target) Object.assign(p, { current_role: 'Teacher', experience: 'Teaching.', tag_ids: [] });
     target.current_role = 'Quant developer';
-    const [best] = suggestReferrals(d, waiting());
+    const [best] = referrals(d, waiting()).suggestions;
     expect(best).toMatchObject({ name: 'Sana Kapoor', reasons: expect.arrayContaining(['Works in a field the question mentions']) });
   });
 
@@ -45,6 +45,16 @@ describe('referral suggestions (US-05)', () => {
     expect(second).not.toBe(first);
     d.mentor_profiles.find((p) => p.user_id === id(second))!.modes_offered = 'ONE_OFF'; // Tanvi asked for ongoing help.
     expect(names()).not.toContain(second);
+  });
+
+  it('lists the others on the pathway once, and only those the student can ask', () => {
+    const before = others();
+    expect(before).toContain('Imran Qureshi');
+    expect(before).toEqual([...before].sort());
+    expect(before.filter((name) => names().includes(name))).toEqual([]);
+    for (const name of ['Meera Iyer', 'Rohan Das', 'Sneha Kulkarni']) expect(before).not.toContain(name);
+    getDb().blocks.push({ blocker_id: id('Imran Qureshi'), blocked_id: id('Tanvi Rao') } as ReturnType<typeof getDb>['blocks'][number]);
+    expect(others()).not.toContain('Imran Qureshi');
   });
 
   it('is only for the mentor it was sent to, while it waits', async () => {

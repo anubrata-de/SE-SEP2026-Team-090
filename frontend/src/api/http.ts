@@ -88,7 +88,7 @@ export const httpApi: Api = {
   listRequests: (params) => get('/requests', params),
   getRequest: (id) => get(`/requests/${id}`),
   acceptRequest: (id) => post(`/requests/${id}/accept`),
-  getReferralSuggestions: (id) => get(`/requests/${id}/referrals`),
+  getReferrals: (id) => get(`/requests/${id}/referrals`),
   declineRequest: (id, input) => post(`/requests/${id}/decline`, input),
   withdrawRequest: (id) => post(`/requests/${id}/withdraw`),
 
