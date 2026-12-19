@@ -10,10 +10,10 @@ const EXPECTED: Record<string, [index: number | null, band: PerformanceBand, tre
   'Devansh Rawat': [87, 'HIGH', 'FLAT', [], 'Attended 6 of 6 agreed sessions'],
   'Ira Menon': [84, 'HIGH', 'UP', [], 'Attended 4 of 4 agreed sessions'], // The mentor missed three more.
   'Zubin Irani': [72, 'STEADY', 'DOWN', [], 'Attended 3 of 4 agreed sessions'], // One missed by both.
-  'Charu Bisht': [49, 'LOW', 'FLAT', ['ATTENDANCE_CONCERN'], 'Attended 1 of 4 agreed sessions'],
+  'Charu Bisht': [49, 'LOW', 'FLAT', ['OVERDUE_SESSION', 'ATTENDANCE_CONCERN'], 'Attended 1 of 4 agreed sessions'],
   'Ojas Kulkarni': [77, 'HIGH', 'FLAT', [], 'Attended 4 of 5 agreed sessions'], // One miss isn't a concern.
   'Mira Joseph': [80, 'HIGH', 'FLAT', [], 'Attended 6 of 7 agreed sessions'],
-  'Hriday Kohli': [66, 'STEADY', 'DOWN', [], 'Attended 1 of 1 agreed session'],
+  'Hriday Kohli': [66, 'LOW', 'DOWN', ['OVERDUE_SESSION'], 'Attended 1 of 1 agreed session'], // One held, over 30 days ago.
   'Parth Solanki': [75, 'LOW', 'FLAT', ['RATING_CONCERN'], 'Mentors rate them 2.5 on average (4 ratings)'],
   'Tara Wadhwa': [82, 'HIGH', 'UP', [], '2 mentor ratings so far, too few to count'],
   'Advait Deshmukh': [53, 'LOW', 'DOWN', ['ACTIVITY_DROPPING'], 'Less active than their usual for several weeks'],

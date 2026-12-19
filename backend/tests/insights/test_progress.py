@@ -187,6 +187,19 @@ def test_a_first_session_is_overdue_after_thirty_days() -> None:
     assert assess(replace(waiting(90), active=False), PLATFORM).flags == []
 
 
+def test_a_second_session_is_overdue_thirty_days_after_the_first() -> None:
+    def waiting(days: float, sessions: int = 1) -> Evidence:
+        overdue = Overdue(sessions=sessions, active_days=days + 7, days_since=days)
+        return replace(NOTHING, completed=sessions, agreed=sessions, overdue=overdue)
+
+    assert assess(waiting(29.9), PLATFORM).flags == []
+    found = assess(waiting(30.5), PLATFORM)
+    assert (found.flags, found.band) == ([ProgressFlag.OVERDUE_SESSION], PerformanceBand.LOW)
+    assert found.reasons[0] == "No second session held yet, 30 days after the first"
+    # From two sessions on, their own rhythm decides.
+    assert assess(waiting(30.5, sessions=2), PLATFORM).flags == []
+
+
 def test_low_attendance_and_a_low_rating_flag_with_their_reason_first() -> None:
     found = assess(replace(NOTHING, completed=1, missed=3, ratings=[2, 2, 3], agreed=4), PLATFORM)
     assert found.flags == [ProgressFlag.ATTENDANCE_CONCERN, ProgressFlag.RATING_CONCERN]

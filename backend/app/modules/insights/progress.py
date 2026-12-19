@@ -7,7 +7,7 @@ Pure functions, so every formula can be checked by hand. service.py gathers each
 - Initiative: the Wilson centre of the agreed sessions the student proposed.
 - Mentors' rating: a Bayesian average, pulled towards the platform mean until there are enough ratings.
 - Engagement: an EWMA of weekly activity against the student's own baseline, with a trend arrow.
-- Needs-help flags: an overdue session (Poisson, or 30 days with none held), a sustained drop (CUSUM), low attendance or a low rating.
+- Needs-help flags: an overdue session (Poisson, or 30 days with under two held), a sustained drop (CUSUM), low attendance or a low rating.
 """
 
 import math
@@ -25,10 +25,10 @@ from app.modules.insights.constants import (
     CUSUM_LIMIT,
     CUSUM_MIN_SD,
     CUSUM_SLACK,
+    EARLY_SESSION_DAYS,
     ENGAGEMENT_LOW,
     ENGAGEMENT_MIN_WEEKS,
     EWMA_ALPHA,
-    FIRST_SESSION_DAYS,
     MIN_DUE_SESSIONS,
     OVERDUE_CHANCE,
     OVERDUE_PRIOR_DAYS,
@@ -38,6 +38,7 @@ from app.modules.insights.constants import (
     PROGRESS_WEIGHTS,
     RATING_CONCERN_BELOW,
     RATING_PRIOR_WEIGHT,
+    RHYTHM_MIN_SESSIONS,
     TREND_CHANGE,
     TREND_WEEKS,
     WILSON_Z,
@@ -226,11 +227,15 @@ def assess(evidence: Evidence, platform: Platform) -> Progress:
     overdue = evidence.overdue
     if overdue is not None and evidence.active:
         rate = session_rate(overdue.sessions, overdue.active_days)
-        if overdue.sessions == 0:
-            # The prior alone never gets there, however long the wait.
-            if overdue.days_since >= FIRST_SESSION_DAYS:
+        if overdue.sessions < RHYTHM_MIN_SESSIONS:
+            if overdue.days_since >= EARLY_SESSION_DAYS:
                 flags.append(ProgressFlag.OVERDUE_SESSION)
-                first.append(f"No session held yet, {math.floor(overdue.days_since)} days after their mentorship began")
+                waited = f"{math.floor(overdue.days_since)} days after"
+                first.append(
+                    f"No second session held yet, {waited} the first"
+                    if overdue.sessions
+                    else f"No session held yet, {waited} their mentorship began"
+                )
         elif gap_chance(rate, overdue.days_since) < OVERDUE_CHANCE:
             flags.append(ProgressFlag.OVERDUE_SESSION)
             first.append(f"No session for {math.floor(overdue.days_since)} days, long for them (usually one every {math.floor(1 / rate + 0.5)} days)")

@@ -26,7 +26,8 @@ const CUSUM_MIN_SD = 0.5;
 const OVERDUE_PRIOR_SESSIONS = 2;
 const OVERDUE_PRIOR_DAYS = 28;
 const OVERDUE_CHANCE = 0.05;
-const FIRST_SESSION_DAYS = 30;
+const RHYTHM_MIN_SESSIONS = 2;
+const EARLY_SESSION_DAYS = 30;
 export const MIN_DUE_SESSIONS = HEALTH.progress.minDue;
 const ATTENDANCE_CONCERN_BELOW = 0.6;
 const RATING_CONCERN_BELOW = 3.5;
@@ -181,11 +182,12 @@ export function assess(evidence: Evidence, platform: Platform): Progress {
   const overdue = evidence.overdue;
   if (overdue && evidence.active) {
     const rate = sessionRate(overdue.sessions, overdue.active_days);
-    if (overdue.sessions === 0) {
-      // The prior alone never gets there, however long the wait.
-      if (overdue.days_since >= FIRST_SESSION_DAYS) {
+    if (overdue.sessions < RHYTHM_MIN_SESSIONS) {
+      // No rhythm to go by yet, and the prior alone never flags, however long the wait.
+      if (overdue.days_since >= EARLY_SESSION_DAYS) {
         flags.push('OVERDUE_SESSION');
-        first.push(`No session held yet, ${Math.floor(overdue.days_since)} days after their mentorship began`);
+        const waited = `${Math.floor(overdue.days_since)} days after`;
+        first.push(overdue.sessions ? `No second session held yet, ${waited} the first` : `No session held yet, ${waited} their mentorship began`);
       }
     } else if (gapChance(rate, overdue.days_since) < OVERDUE_CHANCE) {
       flags.push('OVERDUE_SESSION');

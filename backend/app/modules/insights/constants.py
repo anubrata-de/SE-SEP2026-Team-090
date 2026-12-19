@@ -60,7 +60,7 @@ class Trend(StrEnum):
 class ProgressFlag(StrEnum):
     """Needs-help signals. Any one of them makes the student LOW, whatever the index."""
 
-    OVERDUE_SESSION = "OVERDUE_SESSION"  # Unusually long without a session, for them (Poisson), or none held yet
+    OVERDUE_SESSION = "OVERDUE_SESSION"  # Unusually long without a session, for them (Poisson, or 30 days under two held)
     ACTIVITY_DROPPING = "ACTIVITY_DROPPING"  # Less active than their own baseline for weeks (CUSUM)
     ATTENDANCE_CONCERN = "ATTENDANCE_CONCERN"
     RATING_CONCERN = "RATING_CONCERN"
@@ -86,9 +86,10 @@ CUSUM_MIN_SD = 0.5  # So a perfectly even baseline doesn't flag the first slight
 # Overdue session: sessions arrive at rate λ = (k + a) / (T + b) a day, a prior of 2 sessions in 28 days.
 OVERDUE_PRIOR_SESSIONS, OVERDUE_PRIOR_DAYS = 2, 28
 OVERDUE_CHANCE = 0.05  # Flagged when a gap this long had under a 5% chance.
-# With no session held yet there's no rhythm to go by, so the first is overdue after this many days, as many as before
-# the inactivity nudge (D-08).
-FIRST_SESSION_DAYS = 30
+# Under two held sessions there's no rhythm to go by, and the prior alone never flags. So the first or second session is
+# overdue after this many days, as many as before the inactivity nudge (D-08).
+RHYTHM_MIN_SESSIONS = 2
+EARLY_SESSION_DAYS = 30
 
 # Fewer due sessions than this, with no usable rating or engagement yet, isn't enough to band a student, and no due
 # sessions at all never is. Attendance concerns need this many too.

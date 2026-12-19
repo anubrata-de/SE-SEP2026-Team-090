@@ -251,7 +251,7 @@ No one sees another person's messages, notes or sign-in times (D-12, D-16).
 5. **The weights are now** attendance 36%, mentor rating 27%, engagement 27% and initiative 10%. They were 35, 25, 25 and 15 for follow-through.
 6. **A student with no session due yet is "Not enough data".** On the demo data, a student who wrote every week but had never had a session scored 100 and topped the list. They now have no index at all until a session is due.
 7. **The attendance flag is looser.** It used the Wilson lower bound under 0.5, which flagged 1 miss in 4, 5 or 6. It's now raised when the attendance part is under 0.60, from 4 due sessions. One miss is never flagged, and missing more than about a third is.
-8. **A first session is overdue after 30 days.** The Poisson rate alone could never flag a student with no sessions. An active mentorship with none held and none booked now raises the overdue flag after 30 days.
+8. **A first or second session is overdue after 30 days.** The Poisson rate alone could never flag a student with 0 or 1 sessions. An active mentorship with none booked now raises the overdue flag 30 days after it began, or after its only session. From 2 sessions on, the student's own rhythm decides.
 
 **Other differences from the plan above:**
 
@@ -270,7 +270,6 @@ No one sees another person's messages, notes or sign-in times (D-12, D-16).
 
 **Seen on the demo data, for the team to decide:**
 
-- **The overdue flag can't fire for a student with exactly 1 session**, however long the gap, because of the prior (2 sessions in 28 days).
 - **Other students' activity and ratings move a student's index**, through the platform's median and mean. Adding the edge-case students lowered the index of several students already in the demo.
 
 ## Limits

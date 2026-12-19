@@ -273,17 +273,27 @@ chance   = e^(−λ × t)
 flag when the chance is under 5%, which is when t is more than about 3 / λ
 ```
 
-| Record | One session about every | Flagged after a gap of |
+T includes the gap itself, so the rate falls as the silence goes on:
+
+| Sessions held | Last one on day | Flagged after a gap of |
 |---|---|---|
-| 6 sessions in 84 days | 14 days | 42 days |
-| 2 sessions in 60 days | 22 days | 66 days |
+| 6 | 35 | 38 days |
+| 6 | 70 | 59 days |
+| 4 | 28 | 56 days |
+| 2 | 14 | 126 days |
 
 **By hand, 6 sessions in 91 days, the last 56 days ago:** λ = 8 / 119 = 0.0672. The chance is e^(−0.0672 × 56) =
 0.023, so it's flagged.
 
-**Before the first session** there's no rhythm to go by, so the flag is raised **30 days** after the mentorship began,
-with the reason "No session held yet, 35 days after their mentorship began". A session the mentor missed wasn't held, so
-the wait goes on.
+**With 0 or 1 sessions held** there's no rhythm to go by, and the assumed 2 sessions in 28 days would never flag anyone,
+however long the wait. So the flag is raised after **30 days** instead:
+
+| Sessions held | Counted from | Reason shown |
+|---|---|---|
+| 0 | The start of the mentorship | "No session held yet, 35 days after their mentorship began" |
+| 1 | That session | "No second session held yet, 35 days after the first" |
+
+A session the mentor missed, or hasn't marked yet, wasn't held, so the wait goes on.
 
 The flag is never raised when the student has no active mentorship, or already has a session booked.
 
@@ -448,10 +458,10 @@ The demo has a student for each rule. Search for the name on the admin Insights 
 | Devansh Rawat | A long, steady record | 87 | High |
 | Ira Menon | The **mentor** missed 3 sessions. Attendance is still 4 of 4 | 84 | High |
 | Zubin Irani | A session **both** missed counts as missed: 3 of 4 | 72 | Steady |
-| Charu Bisht | Missed 3 of 4 | 49 | Needs support: low attendance |
+| Charu Bisht | Missed 3 of 4, and the one held was over 30 days ago | 49 | Needs support: overdue session, low attendance |
 | Ojas Kulkarni | 4 of 5: one miss lowers the index, but isn't flagged | 77 | High |
 | Mira Joseph | 6 of 7. The miss is from before we asked who missed it, so it counts | 80 | High |
-| Hriday Kohli | Cancelled and unmarked sessions count for initiative, not attendance | 66 | Steady |
+| Hriday Kohli | Cancelled and unmarked sessions count for initiative, not attendance. Only one was held, over 30 days ago | 66 | Needs support: overdue session |
 | Parth Solanki | Attends everything, but is rated 2, 3, 2, 3 | 75 | Needs support: low mentor rating |
 | Tara Wadhwa | Rated 1 and 2: too few ratings to count | 82 | High |
 | Advait Deshmukh | Went quiet and stayed quiet | 53 | Needs support: activity dropping |
@@ -478,16 +488,16 @@ because the platform's averages differ.
 
 These come from how the formulas work, and are worth knowing before anyone relies on the numbers.
 
-1. **The overdue flag can't fire for a student with exactly 1 session**, however long ago it was. The assumed 2
-   sessions in 28 days thins out as the days pass. Their falling activity still lowers the index, and the 30-day
-   reminder (D-08) still reaches them if the mentorship goes quiet.
-2. **Other people can move a student's index.** The platform's average rating and median activity are part of the
+1. **Other people can move a student's index.** The platform's average rating and median activity are part of the
    formula. A finished student's index can change by a few points as others get busier or go quiet. For the same
    reason, adding the demo students above lowered the index of several students who were already there.
-3. **A student's first 8 weeks set their usual for good.** Someone who started very busy is compared with that
+2. **A student's first 8 weeks set their usual for good.** Someone who started very busy is compared with that
    for as long as they're mentored.
-4. **We only see what happens on the platform.** Pairs who talk elsewhere look quiet.
-5. **The weights are judgement calls.** They haven't been checked against real outcomes.
+3. **We only see what happens on the platform.** Pairs who talk elsewhere look quiet.
+4. **The weights are judgement calls.** They haven't been checked against real outcomes.
+5. **Two sessions are flagged much later than one.** The silent days count towards the student's rhythm, so after only a
+   few sessions a long gap makes them look slow rather than overdue. With 2 sessions in the first 14 days it takes 126
+   days to flag, against 30 with 1 session. With 6 in the first 35 days it takes 38.
 
 The index is a reason to check in with someone. It isn't a grade.
 
@@ -513,7 +523,8 @@ Only the minimum number of ratings is a setting admins can change.
 | `CUSUM_SLACK`, `CUSUM_LIMIT`, `CUSUM_MIN_SD` | 0.5, 4, 0.5 | When a drop is flagged |
 | `OVERDUE_PRIOR_SESSIONS`, `_DAYS` | 2, 28 | The typical rhythm assumed at the start |
 | `OVERDUE_CHANCE` | 5% | How unlikely a gap must be to flag |
-| `FIRST_SESSION_DAYS` | 30 | Days an active mentorship can go without a first session |
+| `RHYTHM_MIN_SESSIONS` | 2 | Held sessions needed before the overdue flag goes by the student's own rhythm |
+| `EARLY_SESSION_DAYS` | 30 | Days an active mentorship can wait for its first or second session |
 | `MIN_DUE_SESSIONS` | 4 | Due sessions that are enough to judge on their own, and that the attendance flag needs |
 | `ATTENDANCE_CONCERN_BELOW` | 0.60 | Limit for the attendance part |
 | `RATING_CONCERN_BELOW` | 3.5 | Limit for the Bayesian average |

@@ -662,6 +662,75 @@
     }
   },
   {
+    "name": "held one, 29 days ago",
+    "evidence": {
+      "completed": 1,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [],
+      "active": true,
+      "agreed": 1,
+      "proposed": 1,
+      "overdue": {
+        "sessions": 1,
+        "active_days": 36,
+        "days_since": 29
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 63,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "Attended 1 of 1 agreed session",
+        "No mentor ratings yet",
+        "Proposed 1 of 1 agreed session"
+      ]
+    }
+  },
+  {
+    "name": "held one, 30 days ago",
+    "evidence": {
+      "completed": 1,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [],
+      "active": true,
+      "agreed": 1,
+      "proposed": 1,
+      "overdue": {
+        "sessions": 1,
+        "active_days": 37,
+        "days_since": 30
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 63,
+      "band": "LOW",
+      "trend": null,
+      "flags": [
+        "OVERDUE_SESSION"
+      ],
+      "reasons": [
+        "No second session held yet, 30 days after the first",
+        "Attended 1 of 1 agreed session",
+        "No mentor ratings yet",
+        "Proposed 1 of 1 agreed session"
+      ]
+    }
+  },
+  {
     "name": "writes a lot, but no session in 29 days",
     "evidence": {
       "completed": 0,
