@@ -88,13 +88,18 @@ describe('declining and referring (US-05, D-03)', () => {
     expect(within(dialog).getByText(new RegExp(`ask you again for ${RULES.cooldownDays} days`))).toBeTruthy();
     await choose(user, /^Reason/, DECLINE_REASON_LABEL.NOT_A_FIT);
     await user.type(within(dialog).getByLabelText(/A short note/), 'Try someone in research.');
+    // Someone has to be suggested, from the smart suggestions or the list.
     await user.click(within(dialog).getByRole('button', { name: 'Decline request' }));
-    expect(await screen.findByText("Declined Tanvi's request")).toBeTruthy();
+    expect(within(dialog).getByText('Choose a mentor to suggest.')).toBeTruthy();
+    expect(pendingFor('Tanvi Rao').status).toBe('PENDING');
+    await user.click(await within(dialog).findByRole('button', { name: /Sana Kapoor/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Decline request' }));
+    expect(await screen.findByText('Declined and suggested another mentor to Tanvi')).toBeTruthy();
     expect(getDb().requests.find((r) => r.student_id === seedUser('Tanvi Rao').id && r.mentor_id === meera())).toMatchObject({
       status: 'DECLINED',
       decline_reason: 'NOT_A_FIT',
       decline_note: 'Try someone in research.',
-      referred_mentor_id: null,
+      referred_mentor_id: seedUser('Sana Kapoor').id,
     });
   });
 
@@ -109,15 +114,18 @@ describe('declining and referring (US-05, D-03)', () => {
 
     await user.click(within(dialog).getByLabelText(/^Suggest another mentor/));
     const options = (await screen.findAllByRole('option')).map((o) => o.textContent ?? '');
-    expect(options.some((o) => o.startsWith('Sana Kapoor'))).toBe(true);
+    expect(options.some((o) => o.startsWith('Imran Qureshi'))).toBe(true);
+    for (const m of (await mockApi.getReferrals(pendingFor('Tanvi Rao').id)).suggestions) {
+      expect(options.some((o) => o.startsWith(m.name))).toBe(false); // already in the smart suggestions
+    }
     expect(options.some((o) => o.startsWith('Rohan Das'))).toBe(false); // full
     expect(options.some((o) => o.startsWith('Sneha Kulkarni'))).toBe(false); // not accepting
-    await user.click(screen.getByRole('option', { name: /^Sana Kapoor ·/ }));
+    await user.click(screen.getByRole('option', { name: /^Imran Qureshi ·/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Decline and refer' }));
     expect(await screen.findByText('Declined and suggested another mentor to Tanvi')).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /^Answered/ }));
-    expect(await screen.findByText(new RegExp(`${DECLINE_REASON_LABEL.OUTSIDE_EXPERIENCE} · referred to Sana Kapoor`))).toBeTruthy();
+    expect(await screen.findByText(new RegExp(`${DECLINE_REASON_LABEL.OUTSIDE_EXPERIENCE} · referred to Imran Qureshi`))).toBeTruthy();
   });
 
   it('does not carry a cancelled referral into a later decline', async () => {
@@ -125,14 +133,84 @@ describe('declining and referring (US-05, D-03)', () => {
     await user.click(within(card('Tanvi Rao')).getByRole('button', { name: /Refer to another mentor/ }));
     let dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByLabelText(/^Suggest another mentor/));
-    await user.click(await screen.findByRole('option', { name: /^Sana Kapoor ·/ }));
+    await user.click(await screen.findByRole('option', { name: /^Imran Qureshi ·/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.click(within(card('Tanvi Rao')).getByRole('button', { name: /Decline/ }));
     dialog = await screen.findByRole('dialog', { name: "Decline Tanvi's request" });
     expect(within(dialog).getByLabelText(/^Reason/).textContent).toBe(DECLINE_REASON_LABEL.NO_TIME);
-    expect(within(dialog).getByLabelText(/^Suggest another mentor/).textContent).toBe('No suggestion');
+    expect(within(dialog).getByLabelText(/^Suggest another mentor/).textContent).toBe('Choose a mentor');
+    await user.click(within(dialog).getByRole('button', { name: 'Decline request' }));
+    expect(within(dialog).getByText('Choose a mentor to suggest.')).toBeTruthy();
+    expect(pendingFor('Tanvi Rao').status).toBe('PENDING');
+  });
+
+  it('suggests mentors who fit the question, and refers to the one picked', async () => {
+    const { user } = await open();
+    await user.click(within(card('Tanvi Rao')).getByRole('button', { name: /Refer to another mentor/ }));
+    const dialog = await screen.findByRole('dialog');
+    const group = await within(dialog).findByRole('group', { name: 'Smart suggestions' });
+    await user.click(within(dialog).getByRole('button', { name: 'Decline and refer' }));
+    expect(within(dialog).getByText('Choose a mentor to suggest.')).toBeTruthy();
+
+    const [best] = await within(group).findAllByRole('button');
+    const name = (await mockApi.getReferrals(pendingFor('Tanvi Rao').id)).suggestions[0]!.name;
+    expect(best!.textContent).toContain(name);
+    expect(best!.textContent).toContain('Helps with Higher studies');
+    await user.click(best!);
+    expect(best!.getAttribute('aria-pressed')).toBe('true');
+    expect(within(dialog).queryByText('Choose a mentor to suggest.')).toBeNull();
+    const list = within(dialog).getByLabelText(/^Suggest another mentor/);
+    expect(list.textContent).toBe(`${name}, picked above`);
+
+    // Picking them again clears it.
+    await user.click(best!);
+    expect(best!.getAttribute('aria-pressed')).toBe('false');
+    expect(list.textContent).toBe('Choose a mentor');
+
+    await user.click(best!);
+    const refetch = vi.spyOn(mockApi, 'getReferrals');
+    await user.click(within(dialog).getByRole('button', { name: 'Decline and refer' }));
+    expect(await screen.findByText('Declined and suggested another mentor to Tanvi')).toBeTruthy();
+    expect(refetch).not.toHaveBeenCalled();
+    refetch.mockRestore();
+    expect(getDb().requests.find((r) => r.student_id === seedUser('Tanvi Rao').id && r.mentor_id === meera())!.referred_mentor_id).toBe(seedUser(name).id);
+  });
+
+  it('can pick a suggested mentor who is off the pathway, and leaves the suggestions out when no one fits', async () => {
+    const suggest = vi.spyOn(mockApi, 'getReferrals');
+    const other = seedUser('Imran Qureshi');
+    suggest.mockResolvedValueOnce({
+      suggestions: [{ id: other.id, name: 'Off Pathway', current_role: 'Founder', organisation: 'A startup', reasons: ['Shared skill: SQL'] }],
+      others: [],
+    });
+    getDb().mentor_profiles.find((p) => p.user_id === other.id)!.tag_ids = [];
+    const { user } = await open();
+    await user.click(within(card('Tanvi Rao')).getByRole('button', { name: /Decline/ }));
+    let dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: /Off Pathway/ }));
+    expect(within(dialog).getByLabelText(/^Suggest another mentor/).textContent).toBe('Off Pathway, picked above');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    suggest.mockResolvedValue({ suggestions: [], others: [] });
+    await user.click(within(card('Ishaan Gupta')).getByRole('button', { name: /Decline/ }));
+    dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(dialog).queryByRole('group', { name: 'Smart suggestions' })).toBeNull());
+    suggest.mockRestore();
+  });
+
+  it('lets a mentor decline without a suggestion only when there is no one to suggest', async () => {
+    // The others are open, but every one of them has blocked this student.
+    const tanvi = seedUser('Tanvi Rao').id;
+    for (const p of getDb().mentor_profiles) {
+      if (p.user_id !== meera()) getDb().blocks.push({ blocker_id: p.user_id, blocked_id: tanvi } as ReturnType<typeof getDb>['blocks'][number]);
+    }
+    const { user } = await open();
+    await user.click(within(card('Tanvi Rao')).getByRole('button', { name: /Decline/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(/You can still decline without one/)).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Decline request' }));
     expect(await screen.findByText("Declined Tanvi's request")).toBeTruthy();
     expect(getDb().requests.find((r) => r.student_id === seedUser('Tanvi Rao').id && r.mentor_id === meera())!.referred_mentor_id).toBeNull();

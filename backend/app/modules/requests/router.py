@@ -4,10 +4,10 @@ from fastapi import APIRouter, status
 
 from app.deps import DbDep, DueJobs, SettingsDep
 from app.middlewares.auth import AnyRole, MentorUser, StudentOrMentor, StudentUser
-from app.modules.requests import coach
+from app.modules.requests import coach, referrals
 from app.modules.requests import service as requests
 from app.modules.requests.constants import RequestStatus
-from app.modules.requests.schemas import CoachIn, CoachOut, CreateRequestIn, DeclineRequestIn, MentoringRequestOut
+from app.modules.requests.schemas import CoachIn, CoachOut, CreateRequestIn, DeclineRequestIn, MentoringRequestOut, ReferralsOut
 
 router = APIRouter(prefix="/requests", tags=["requests"], dependencies=[DueJobs])
 
@@ -40,6 +40,14 @@ def list_requests(user: StudentOrMentor, db: DbDep, status: RequestStatus | None
 def read_request(request_id: int, viewer: AnyRole, db: DbDep) -> MentoringRequestOut:
     """Its student, its mentor, or an admin. 404 for anyone else."""
     return requests.read(db, viewer, request_id)
+
+
+@router.get("/{request_id}/referrals")
+def suggest_referrals(request_id: int, mentor: MentorUser, db: DbDep, settings: SettingsDep) -> ReferralsOut:
+    """Who to refer this student to, while the request is PENDING. `suggestions` has up to 3 mentors, the closest
+    to the student's question first, each with its reasons. `others` has everyone else on the request's pathway.
+    Both hold only mentors the student could ask now, for the kind of help they asked for. Saves nothing."""
+    return referrals.suggest(db, mentor, request_id, settings.embedding_model_dir)
 
 
 @router.post("/{request_id}/accept")

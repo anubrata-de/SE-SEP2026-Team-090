@@ -233,6 +233,14 @@ def _request_for(db: Session, user: User, request_id: int, owner: str) -> Mentor
     return request
 
 
+def pending_for(db: Session, mentor: User, request_id: int) -> MentoringRequest:
+    """A request this mentor can still answer, to read only."""
+    request = _request_for(db, mentor, request_id, "mentor_id")
+    if request.status != RequestStatus.PENDING:
+        raise conflict("INVALID_TRANSITION", f"This request is already {request.status.lower()}.")
+    return request
+
+
 def _lock_pending(db: Session, request_id: int, target: RequestStatus) -> MentoringRequest:
     request = get_for_update(db, MentoringRequest, request_id)
     assert request is not None

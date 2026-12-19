@@ -324,6 +324,7 @@ Both profile types persist `is_hidden` (default false). Admin hide/unhide action
 | GET | /requests | Student (sent), mentor (received) | List own requests, filtered by status | US-04, US-05 |
 | GET | /requests/{id} | The two participants, admin | View one request | |
 | POST | /requests/{id}/accept | Mentor, own | PENDING → ACCEPTED and create the mentorship | US-05; R3 |
+| GET | /requests/{id}/referrals | Mentor, own | Who to refer the student to while the request is PENDING: up to 3 suggestions with reasons, and the others on the pathway | US-05 |
 | POST | /requests/{id}/decline | Mentor, own | PENDING → DECLINED, with a reason and an optional referral | US-05; D-03 |
 | POST | /requests/{id}/withdraw | Student, own | PENDING → WITHDRAWN | M1 Q-03 |
 | — | Scheduled job | System | Expire requests after 7 days; send reminders on days 3 and 6 | D-02 |

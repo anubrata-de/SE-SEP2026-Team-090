@@ -42,6 +42,7 @@ import { addDays, clock, daysBetween } from '@/mocks/clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
 import { MATCH_WEIGHTS, relatedReason, similarity } from '@/mocks/semantics';
 import { coach } from '@/mocks/coach';
+import { referrals } from '@/mocks/referrals';
 import { ENGAGEMENT_MIN_WEEKS, RATING_PRIOR_FALLBACK, assess, baseline, weeklyActivity, type Evidence, type Platform, type Progress } from '@/mocks/progress';
 
 // Suggestion tiers, as in the backend's discovery/constants.py.
@@ -1346,6 +1347,15 @@ export const mockApi: Api = {
       audit(d, mentor.id, 'MENTORSHIP', m.id, 'CREATE', null, 'ACTIVE');
       notify(d, r.student_id, 'REQUEST_ACCEPTED', `${mentor.name} accepted your request`, 'Your mentorship has started. Say hello in the thread.', `/mentorships/${m.id}`);
       return requestView(d, r);
+    }),
+
+  getReferrals: (requestId) =>
+    handle((d) => {
+      const mentor = requireRole(d, 'MENTOR');
+      const r = d.requests.find((x) => x.id === requestId) ?? notFound('That request');
+      if (r.mentor_id !== mentor.id) forbidden('This request was sent to another mentor.');
+      if (r.status !== 'PENDING') conflict('INVALID_TRANSITION', `This request is already ${r.status.toLowerCase()}.`);
+      return referrals(d, r);
     }),
 
   declineRequest: (requestId, input) =>

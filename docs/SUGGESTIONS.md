@@ -80,7 +80,32 @@ A student has: pathway **Job**, interest **Data science**, skill **Python**.
   student may have at most **3 pending requests** at once. With 3 already pending, the list is replaced by a note
   saying so.
 
-## What the suggestions do *not* use
+## When a mentor declines: who to refer the student to
+
+A mentor who declines a request, or refers it, sees up to **3 smart suggestions** in the dialog, above the full
+list of mentors. Each says why, and one click picks them. The list below holds everyone else on the same pathway
+whom the student could ask, without repeating the suggestions. The mentor has to pick someone, from either, before they can
+decline. Only when there's no one to suggest can they decline without.
+
+These are ranked differently from a student's own suggestions, because here there is a question to go on:
+
+1. **Who can be suggested:** open mentors the student could ask today, who offer the kind of help they asked for
+   (a one-off call or ongoing). The list never says who was left out or why.
+2. **Order:** the closest to the student's **question** first. The local text model compares the question with each
+   mentor's public profile. Mentors it isn't close to are ordered by tags: the decision on the request, with the
+   student's interests and skills. So a vague question falls back to tags.
+3. **Without the text model:** tags, and whether the question names a field the mentor works in, count for half
+   each.
+4. **Reasons:** such as "Experience close to the question", "Helps with Job" or "Shared interest: Finance". A
+   mentor with no reason to show isn't suggested.
+
+Why the question comes first: on our 16 test questions and 35 demo mentors, the question put a right mentor in the
+top 3 for 16 (15 when reworded), and tags alone for 7. We wrote those questions ourselves with the mentor list in
+view, so take it as a sanity check, not a benchmark.
+
+The question stays on our server, nothing is saved, and the mentor can already read it.
+
+## What a student's suggestions do *not* use
 
 - **Nothing private.** Only tags and the mentor's job title. Never requests, messages or session notes.
 - **Not the local text model.** We tested matching on the words in profiles too (see
@@ -106,6 +131,8 @@ fields list, so the demo behaves like the real server.
 
 - Ranking and groups: `suggestions()` in [discovery/service.py](../backend/app/modules/discovery/service.py)
 - Closeness and related fields: [discovery/semantics.py](../backend/app/modules/discovery/semantics.py)
+- Referrals when declining: `suggest()` in [requests/referrals.py](../backend/app/modules/requests/referrals.py)
+  and `frontend/src/pages/mentor/Inbox/components/ReferralSuggestions.tsx`
 - Carousel and key: `frontend/src/pages/student/components/SuggestionCarousel.tsx`
 - Dashboard list: `frontend/src/pages/student/Dashboard/index.tsx` and `frontend/src/components/Dashboard/Lists.tsx`
 - Tests: `backend/tests/discovery/test_discovery.py`, `frontend/tests/pages/FindMentors.test.tsx`

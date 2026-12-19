@@ -64,7 +64,8 @@ function overlap(a: Set<string>, b: Set<string>): number {
   return union.size ? [...a].filter((w) => b.has(w)).length / union.size : 0;
 }
 
-function mentorFields(d: Db, mentorId: number): Set<string> {
+/** The fields their job title, experience and tags mention. Referral suggestions (referrals.ts) use it too. */
+export function mentorFields(d: Db, mentorId: number): Set<string> {
   const p = mentorProfileRow(d, mentorId);
   const names = [p.current_role, p.experience, ...p.tag_ids.map((id) => tagById(d, id).name)];
   return new Set(names.flatMap((name) => [...fieldsOf(name)]));
