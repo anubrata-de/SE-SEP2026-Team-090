@@ -1,6 +1,6 @@
 # Student progress tracking
 
-This explains in detail the Progress Index proposed in Phase I-4 of `IMPROVEMENT-PLAN.md`: what each statistical method does, why it was chosen, and worked examples with real numbers. It is a proposal (D-20). The first part is built: see [What's built so far](#whats-built-so-far).
+This explains in detail the Progress Index proposed in Phase I-4 of `IMPROVEMENT-PLAN.md`: what each statistical method does, why it was chosen, and worked examples with real numbers. It is a proposal (D-20). The admin view is built, with some changes: see [What's built so far](#whats-built-so-far), and [docs/PROGRESS-INDEX.md](docs/PROGRESS-INDEX.md) for how it works today.
 
 ## Why replace the bands
 
@@ -229,22 +229,36 @@ No one sees another person's messages, notes or sign-in times (D-12, D-16).
 
 ## What's built so far
 
-**Built: the admin view.** Admin Insights → Performance → Students shows each student's index, band, trend, flags and reasons, and the CSV export includes the index and flags.
+**Built: the admin view.** Admin Insights → Performance → Students shows each student's index out of 100, band, trend and flags, with a short explanation above the table. Selecting a score shows how it was worked out, part by part, and the reasons. The CSV export includes the index and flags.
+
+[docs/PROGRESS-INDEX.md](docs/PROGRESS-INDEX.md) explains the built version in full: every formula and constant, what each event changes, worked examples and known weaknesses. Where it differs from the proposal above, it's the one to go by.
 
 - **Where:**
   - `backend/app/modules/insights/progress.py` holds the formulas.
   - `insights/service.py` gathers each student's counts.
   - `frontend/src/mocks/progress.ts` is the mock's copy.
 - **Checks:**
-  - Every hand-worked number in this file is a test.
+  - The hand-worked numbers in this file are tests, for the methods that were built.
   - `frontend/tests/fixtures/progress-cases.json` holds cases that both the backend and the mock check.
+  - 22 demo students each show one edge case, and a test checks them on every day of the week.
 
-**Where the build differs from the plan above**, after trying it on the demo data:
+**What changed after the first version:**
 
-1. **The index uses the centre of the Wilson interval, not the lower bound.** With the lower bound, attendance passed 0.75 only after about 8 perfect sessions, so on the demo data nobody reached "High": a student with 3 of 3 sessions, feedback on all three, three 5-star ratings and rising activity scored 74. The centre, `(p + z²/2n) / (1 + z²/n)`, still pulls short records towards a half (2 of 2 is 0.71, 18 of 20 is 0.85), so more sessions still count for more. That student now scores 86. The lower bound still decides the attendance concern, so only attendance that is surely low gets flagged.
-2. **Too little evidence shows as "Not enough data".** A low index marks a student as needing support only once it rests on 4 or more due sessions, a usable rating, or 4 weeks of activity. Before that, the student is "Not enough data", whatever the number. Flags apply at any time.
+1. **Only the mentor marks a session as held or missed.** Before, either side could, so a student could mark a session as held when it wasn't and then rate it. Students can give feedback only once the mentor has marked the session as held.
+2. **The mentor says who missed it:** the student, the mentor, or both. A session only the mentor missed no longer counts against the student. Sessions marked before this was asked still do.
+3. **Feedback follow-through is no longer a part of the index.** A student can only rate a session their mentor marked as held, so it mostly repeated attendance. Giving feedback still adds 2 points to a week's activity.
+4. **Initiative is a new part:** the share of agreed sessions the student proposed, as the centre of the Wilson interval.
+5. **The weights are now** attendance 36%, mentor rating 27%, engagement 27% and initiative 10%. They were 35, 25, 25 and 15 for follow-through.
+6. **A student with no session due yet is "Not enough data".** On the demo data, a student who wrote every week but had never had a session scored 100 and topped the list. They now have no index at all until a session is due.
+7. **The attendance flag is looser.** It used the Wilson lower bound under 0.5, which flagged 1 miss in 4, 5 or 6. It's now raised when the attendance part is under 0.60, from 4 due sessions. One miss is never flagged, and missing more than about a third is.
+8. **A first session is overdue after 30 days.** The Poisson rate alone could never flag a student with no sessions. An active mentorship with none held and none booked now raises the overdue flag after 30 days.
+
+**Other differences from the plan above:**
+
+1. **The index uses the centre of the Wilson interval, not the lower bound.** With the lower bound, attendance passed 0.75 only after about 8 perfect sessions, so on the demo data nobody reached "High". The centre, `(p + z²/2n) / (1 + z²/n)`, still pulls short records towards a half (2 of 2 is 0.71, 18 of 20 is 0.85), so more sessions still count for more. The lower bound is no longer used.
+2. **Too little evidence shows as "Not enough data".** A student gets a band from the index only with 4 or more due sessions, or with at least one and a usable rating or 4 weeks of activity. Before that, the student is "Not enough data", whatever the number. Flags apply at any time.
 3. **The activity-drop flag clears once activity is back.** Normal weeks pay the CUSUM sum back only by the slack, so one bad patch kept a student flagged for months. The flag now also needs the latest week to be below their usual.
-4. **Low activity is named.** When activity is under half their usual, "Little activity in recent weeks" is the first reason, even without a flag.
+4. **Low activity is named.** When activity is under half their usual, "Little activity in recent weeks" is given as a reason, even without a flag.
 5. **Worked out on every read, with no `student_progress` table.** Weekly history comes from the session, message and feedback timestamps. A finished mentorship's weeks stop when it ended, so a student who completed one doesn't look like they stopped.
 6. **The index is as of today.** It uses all of a student's history, whatever period the page is set to.
 7. **Too few ratings aren't used.** The rating part counts only once a student has `rating_min_count` ratings (D-07), so one rating can't be worked back out of the index.
@@ -256,14 +270,15 @@ No one sees another person's messages, notes or sign-in times (D-12, D-16).
 
 **Seen on the demo data, for the team to decide:**
 
-- **The overdue flag rarely fires.** The prior (2 sessions in 28 days) means a student with 0 or 1 sessions is never flagged, however long the gap. Long silences still lower the index through activity.
+- **The overdue flag can't fire for a student with exactly 1 session**, however long the gap, because of the prior (2 sessions in 28 days).
+- **Other students' activity and ratings move a student's index**, through the platform's median and mean. Adding the edge-case students lowered the index of several students already in the demo.
 
 ## Limits
 
 - **It's a signal, not a verdict.** The index points mentors and admins to who might need a check-in. It doesn't grade students, and shouldn't be used for anything outside the platform.
-- **The weights are judgement calls** (35/25/25/15). They're settings so the client can tune them. With a term of real data, they can be checked against outcomes such as completed mentorships.
+- **The weights are judgement calls** (35/25/25/15 as proposed, 36/27/27/10 as built). The plan is to make them settings so the client can tune them. With a term of real data, they can be checked against outcomes such as completed mentorships.
 - **Activity is partly outside our view.** Pairs who talk on WhatsApp or meet in person look quiet here. That's why it's the *student's own* baseline, and why flags go to the mentor, who knows the real situation.
-- **Missed sessions don't say who missed them** (as today), so they count against the student.
+- **Who missed a session is the mentor's word.** Sessions marked before mentors were asked don't say, so they count against the student.
 
 ## Open questions
 

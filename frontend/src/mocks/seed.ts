@@ -19,6 +19,7 @@ import type {
 import { DAY_MS, clock } from '@/mocks/clock';
 import { DB_VERSION, nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow } from '@/mocks/db';
 import { mockGoogleSub } from '@/mocks/google';
+import { CASE_MENTORS, PROGRESS_CASES, type CaseSession } from '@/mocks/progressCases';
 
 // All people below are generated. Names are random combinations; no record
 // describes a real person.
@@ -670,8 +671,8 @@ export function createSeed(): Db {
       meet?: string;
       notes?: string;
       duration?: number;
-      /** Who missed a MISSED session; the student unless told otherwise. */
-      missedBy?: MissedBy;
+      /** Who missed a MISSED session; the student unless told otherwise. Null for one marked before that was asked. */
+      missedBy?: MissedBy | null;
     },
   ): SessionRow => {
     const completed = spec.status === 'COMPLETED' ? plusDays(spec.scheduled, 1 / 24) : null;
@@ -688,7 +689,7 @@ export function createSeed(): Db {
       confirmed_at: spec.confirmedAt ?? null,
       created_at: spec.createdAt,
       completed_at: completed,
-      missed_by: spec.status === 'MISSED' ? (spec.missedBy ?? 'STUDENT') : null,
+      missed_by: spec.status === 'MISSED' ? (spec.missedBy === undefined ? 'STUDENT' : spec.missedBy) : null,
     };
     db.sessions.push(row);
     audit(spec.proposedBy, 'SESSION', row.id, 'PROPOSE', null, 'PROPOSED', spec.createdAt);
@@ -701,14 +702,14 @@ export function createSeed(): Db {
     return row;
   };
 
-  const addFeedback = (session: SessionRow, givenBy: number, rating: number, comment = '') => {
+  const addFeedback = (session: SessionRow, givenBy: number, rating: number, comment = '', created?: string) => {
     db.feedback.push({
       id: nextId(db, 'feedback'),
       session_id: session.id,
       given_by: givenBy,
       rating,
       comment,
-      created_at: plusDays(session.completed_at ?? session.scheduled_at, 1 + rand() * 3),
+      created_at: created ?? plusDays(session.completed_at ?? session.scheduled_at, 1 + rand() * 3),
     });
   };
 
@@ -923,6 +924,56 @@ export function createSeed(): Db {
   }
   signIns.sort((a, b) => a.signed_in_at.localeCompare(b.signed_in_at));
   for (const row of signIns) db.sign_ins.push({ id: nextId(db, 'sign_ins'), ...row });
+
+  // ---- Progress Index edge cases (progressCases.ts) --------------------------------
+  // Last, so the ids and random draws of everyone above stay the same.
+  const caseMentors = CASE_MENTORS.map((mentor) =>
+    addMentor({
+      ...mentor, createdDaysAgo: 190, capacity: db.settings.max_capacity, accepting: false, hidden: true,
+      experience: 'Happy to help with planning the next step after the BS. My places are taken for now.',
+    }),
+  );
+  const addCaseSession = (ms: MentorshipRow, spec: CaseSession) => {
+    const { week, outcome, by, rating, given } = spec;
+    const booked = outcome === 'BOOKED';
+    const scheduled = booked ? at(3, 18) : ago(week * 7);
+    const row = addSession(ms, {
+      scheduled, proposedBy: by === 'student' ? ms.student_id : ms.mentor_id,
+      status: outcome === 'HELD' ? 'COMPLETED' : outcome === 'CANCELLED' ? 'CANCELLED' : booked || outcome === 'UNMARKED' ? 'SCHEDULED' : 'MISSED',
+      createdAt: booked ? ago(2) : plusDays(scheduled, -4), confirmedAt: booked ? ago(1) : plusDays(scheduled, -3),
+      agenda: 'Progress and next steps',
+      missedBy: outcome === 'UNASKED' ? null : outcome === 'MENTOR' || outcome === 'BOTH' ? outcome : 'STUDENT',
+    });
+    // Rated as it ends, so the rating falls in the session's own week.
+    if (given !== undefined) addFeedback(row, ms.student_id, given, '', row.completed_at ?? undefined);
+    if (rating !== undefined) addFeedback(row, ms.mentor_id, rating, '', row.completed_at ?? undefined);
+  };
+  PROGRESS_CASES.forEach((entry, n) => {
+    const days = (week: number) => (week === 0 ? 3 : week * 7); // "This week" is three days ago.
+    const student = addStudent({
+      name: entry.name, email: `24f20009${String(n + 1).padStart(2, '0')}@ds.study.iitm.ac.in`, graduation: '2027', tags: ['Job', 'Analytics', 'SQL'],
+      createdDaysAgo: days(Math.max(...entry.mentorships.map((m) => m.start))) + 10,
+    });
+    const seen = new Set<number>(); // Weeks they did something in, when they also signed in.
+    for (const { mentor, status, start, end, sessions, messages } of entry.mentorships) {
+      const request = addRequest({
+        student, mentor: caseMentors[mentor]!, decision: 'Job', mode: 'ONGOING', status: 'ACCEPTED',
+        createdDaysAgo: days(start) + 2, decidedAfterDays: 2,
+      });
+      const busy = [...sessions.filter((s) => s.outcome !== 'BOOKED').map((s) => s.week), ...messages.flatMap((count, i) => (count ? [start - i] : []))];
+      const ms = addMentorship(request, status, { endedDaysAgo: end && end * 7, lastActivityDaysAgo: busy.length ? Math.min(...busy) * 7 : 1 });
+      for (const spec of sessions) addCaseSession(ms, spec);
+      messages.forEach((count, i) => {
+        for (let sent = 0; sent < count; sent += 1) {
+          addMessage(ms, student, sent ? 'One more question about that plan.' : "Here's how this week went.", plusDays(ago((start - i) * 7), sent / 1440));
+        }
+      });
+      for (const week of busy) seen.add(week);
+    }
+    for (const week of seen) {
+      if (week * 7 <= 45) db.sign_ins.push({ id: nextId(db, 'sign_ins'), user_id: student, signed_in_at: ago(week * 7) });
+    }
+  });
 
   return db;
 }

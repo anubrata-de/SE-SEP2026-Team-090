@@ -588,7 +588,7 @@
     }
   },
   {
-    "name": "halves round up",
+    "name": "writes every week, but no session due",
     "evidence": {
       "completed": 0,
       "missed": 0,
@@ -609,8 +609,8 @@
       "rating_min_count": 3
     },
     "expected": {
-      "index": 50,
-      "band": "STEADY",
+      "index": null,
+      "band": "NEW",
       "trend": null,
       "flags": [],
       "reasons": [
@@ -662,6 +662,43 @@
     }
   },
   {
+    "name": "writes a lot, but no session in 29 days",
+    "evidence": {
+      "completed": 0,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "active": true,
+      "agreed": 0,
+      "proposed": 0,
+      "overdue": {
+        "sessions": 0,
+        "active_days": 29,
+        "days_since": 29
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": null,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "No agreed sessions due yet",
+        "No mentor ratings yet"
+      ]
+    }
+  },
+  {
     "name": "quiet for a month with no sessions",
     "evidence": {
       "completed": 0,
@@ -689,11 +726,14 @@
       "rating_min_count": 3
     },
     "expected": {
-      "index": 0,
+      "index": null,
       "band": "LOW",
       "trend": "FLAT",
-      "flags": [],
+      "flags": [
+        "OVERDUE_SESSION"
+      ],
       "reasons": [
+        "No session held yet, 40 days after their mentorship began",
         "Little activity in recent weeks",
         "No agreed sessions due yet",
         "No mentor ratings yet",

@@ -85,7 +85,7 @@ class MentorPerformanceRow(Model):
 class StudentProgress(Model):
     """The Progress Index (PROGRESS-TRACKING.md), as of now: it uses all of a student's history, whatever the period."""
 
-    # 0 to 100; null with no data yet (NEW).
+    # 0 to 100; null until an agreed session is due.
     index: int | None
     # The weekly activity EWMA against 4 weeks ago; null until there are 5 complete weeks.
     trend: Trend | None

@@ -554,7 +554,7 @@ export interface MentorPerformanceRow {
 /** A student's results for the period. Counts only (D-12). */
 /** The Progress Index (PROGRESS-TRACKING.md), as of now: from all of a student's history, whatever the period. */
 export interface StudentProgress {
-  /** 0 to 100; null with no data yet. */
+  /** 0 to 100; null until an agreed session is due. */
   index: number | null;
   /** Null until there are 5 complete weeks of activity. */
   trend: Trend | null;

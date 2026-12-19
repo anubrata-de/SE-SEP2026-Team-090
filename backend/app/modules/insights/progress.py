@@ -1,13 +1,13 @@
-"""The Progress Index: how a student is doing, from counts and dates only (PROGRESS-TRACKING.md, D-12).
+"""The Progress Index: how a student is doing, from counts and dates only (docs/PROGRESS-INDEX.md, D-12).
 
 Pure functions, so every formula can be checked by hand. service.py gathers each student's Evidence.
 
 - Attendance: the centre of the Wilson interval, so 2 of 2 counts for less than 18 of 20. Only sessions the mentor
-  marked as missed by the student count against them. The lower bound decides an attendance concern.
+  marked as missed by the student count against them. A low one is also an attendance concern.
 - Initiative: the Wilson centre of the agreed sessions the student proposed.
 - Mentors' rating: a Bayesian average, pulled towards the platform mean until there are enough ratings.
 - Engagement: an EWMA of weekly activity against the student's own baseline, with a trend arrow.
-- Needs-help flags: an overdue session (Poisson), a sustained drop (CUSUM), low attendance or a low rating.
+- Needs-help flags: an overdue session (Poisson, or 30 days with none held), a sustained drop (CUSUM), low attendance or a low rating.
 """
 
 import math
@@ -28,6 +28,7 @@ from app.modules.insights.constants import (
     ENGAGEMENT_LOW,
     ENGAGEMENT_MIN_WEEKS,
     EWMA_ALPHA,
+    FIRST_SESSION_DAYS,
     MIN_DUE_SESSIONS,
     OVERDUE_CHANCE,
     OVERDUE_PRIOR_DAYS,
@@ -48,20 +49,9 @@ from app.modules.insights.constants import (
 # ---- The formulas ----------------------------------------------------------------------------
 
 
-def wilson_lower_bound(successes: int, trials: int, z: float = WILSON_Z) -> float | None:
-    """The lowest success rate still plausible after `successes` of `trials`. None with no trials."""
-    if trials <= 0:
-        return None
-    p, z2 = successes / trials, z * z
-    centre = p + z2 / (2 * trials)
-    spread = z * math.sqrt(p * (1 - p) / trials + z2 / (4 * trials * trials))
-    return max(0.0, (centre - spread) / (1 + z2 / trials))
-
-
 def wilson_centre(successes: int, trials: int, z: float = WILSON_Z) -> float | None:
     """The middle of the Wilson interval: the success rate pulled towards a half, less so with more trials. 2 of 2 gives
-    0.71 and 18 of 20 gives 0.85, so more sessions still count for more, but a short perfect record isn't marked down
-    as hard as by the lower bound. None with no trials."""
+    0.71 and 18 of 20 gives 0.85, so more sessions count for more. None with no trials."""
     if trials <= 0:
         return None
     z2 = z * z
@@ -211,8 +201,6 @@ def assess(evidence: Evidence, platform: Platform) -> Progress:
     due = evidence.completed + evidence.missed
     attendance = wilson_centre(evidence.completed, due)
     initiative = wilson_centre(evidence.proposed, evidence.agreed)
-    # The concern uses the lower bound: only attendance that's surely low is flagged.
-    attendance_floor = wilson_lower_bound(evidence.completed, due)
 
     rated = len(evidence.ratings) >= platform.rating_min_count  # D-07: too few ratings are neither shown nor used.
     bayes = bayesian_average(evidence.ratings, platform.rating_mean) if rated else None
@@ -238,7 +226,12 @@ def assess(evidence: Evidence, platform: Platform) -> Progress:
     overdue = evidence.overdue
     if overdue is not None and evidence.active:
         rate = session_rate(overdue.sessions, overdue.active_days)
-        if gap_chance(rate, overdue.days_since) < OVERDUE_CHANCE:
+        if overdue.sessions == 0:
+            # The prior alone never gets there, however long the wait.
+            if overdue.days_since >= FIRST_SESSION_DAYS:
+                flags.append(ProgressFlag.OVERDUE_SESSION)
+                first.append(f"No session held yet, {math.floor(overdue.days_since)} days after their mentorship began")
+        elif gap_chance(rate, overdue.days_since) < OVERDUE_CHANCE:
             flags.append(ProgressFlag.OVERDUE_SESSION)
             first.append(f"No session for {math.floor(overdue.days_since)} days, long for them (usually one every {math.floor(1 / rate + 0.5)} days)")
     if dropping:
@@ -246,7 +239,7 @@ def assess(evidence: Evidence, platform: Platform) -> Progress:
         first.append("Less active than their usual for several weeks")
 
     attended = f"Attended {evidence.completed} of {_count(due, 'agreed session')}" if due else "No agreed sessions due yet"
-    if attendance_floor is not None and due >= MIN_DUE_SESSIONS and attendance_floor < ATTENDANCE_CONCERN_BELOW:
+    if attendance is not None and due >= MIN_DUE_SESSIONS and attendance < ATTENDANCE_CONCERN_BELOW:
         flags.append(ProgressFlag.ATTENDANCE_CONCERN)
         first.append(attended)
     if rated:
@@ -268,9 +261,9 @@ def assess(evidence: Evidence, platform: Platform) -> Progress:
     if direction is not None:
         rest.append(_TREND_REASON[direction])
 
-    index = combine(
-        {"attendance": attendance, "rating": rating, "engagement": engagement, "initiative": initiative}
-    )
+    # With no session due, all there is to go on is messages, which aren't a sign of doing well or badly: no index.
+    parts = {"attendance": attendance, "rating": rating, "engagement": engagement, "initiative": initiative}
+    index = combine(parts) if due else None
     judged = due >= MIN_DUE_SESSIONS or rating is not None or engagement is not None
     return Progress(
         index=index,

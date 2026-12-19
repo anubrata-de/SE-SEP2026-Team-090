@@ -107,11 +107,13 @@ How it works:
 To keep your changes between restarts, or to use your own Google account next to the demo people, put the demo into your PostgreSQL database instead. Write the data as in step 1 above, leave `USE_MOCK_DATA` off, and list `mentoring.admin@study.iitm.ac.in` in `ADMIN_EMAILS`. Then, from `backend/`:
 
 ```bash
-python -m app.seed           # adds the demo next to whatever is already there
-python -m app.seed --reset   # empties the database and starts the demo again
+python -m app.seed                # adds the demo next to whatever is already there
+python -m app.seed --new-people   # adds only the demo people who aren't there yet
+python -m app.seed --reset        # empties the database and starts the demo again
 ```
 
-- Nothing already there is changed by the first command. It refuses to add the demo twice.
+- Nothing already there is changed by the first two commands. The first refuses to add the demo twice.
+- `--new-people` is for when the demo has gained people since you added it. It matches people by email, and adds the missing ones with their profiles, mentorships, sessions, messages and history. Export the data again first.
 - `--reset` deletes everything except accounts made through Google. Those keep their profile, but lose their requests, mentorships and history. Accounts made with the dev sign-in are deleted.
 - Loading moves every date forward by the days since the export, so an old export still looks recent.
 - It's refused when `APP_ENV=production`.
@@ -228,9 +230,9 @@ Every status change above writes an audit row (R11), and so do hiding a mentor, 
 
 - **Period:** `?period=30d`, `term` (the last 120 days) or `all` (the default). Requests count by when they were sent, sessions by when they were due and ratings by when they were given.
 - **Mentors' bands:** judged on students' ratings and on answering requests before they expire. The thresholds are in `app/modules/insights/constants.py`. They match `frontend/src/utils/health.ts`, which the page's legend uses, and a test fails if the two drift apart.
-- **Students' Progress Index** (`app/modules/insights/progress.py`, explained in `PROGRESS-TRACKING.md`): a 0–100 index from attendance (the centre of its Wilson interval), mentors' rating (Bayesian average, only from `rating_min_count` ratings), weekly activity against their usual (EWMA) and feedback given (Wilson centre). It's as of now, from all their history, whatever the period. Weekly activity counts sessions, messages (counted, never read) and feedback; sign-ins aren't used (D-16).
-  - **Flags:** an overdue session (a gap with under a 5% chance at their own rhythm), a sustained drop (CUSUM against their first 8 weeks), attendance whose Wilson lower bound is under 0.5 from 4 due sessions, or a rating under 3.5. Only an ACTIVE mentorship raises the first two, and a booked session clears an overdue one.
-  - **Band:** any flag is `LOW`. Otherwise 75+ is `HIGH`, 50–74 `STEADY` and under 50 `LOW`, once there are 4 due sessions, a usable rating or 4 weeks of activity; before that it's `NEW`.
+- **Students' Progress Index** (`app/modules/insights/progress.py`, explained with worked numbers in `docs/PROGRESS-INDEX.md`): a 0–100 index from attendance (the centre of its Wilson interval, 36%), mentors' rating (Bayesian average, only from `rating_min_count` ratings, 27%), weekly activity against their usual (EWMA, 27%) and the share of agreed sessions they proposed (Wilson centre, 10%). A session only the mentor missed doesn't count against the student. It's as of now, from all their history, whatever the period. Weekly activity counts sessions, messages (counted, never read) and feedback; sign-ins aren't used (D-16).
+  - **Flags:** an overdue session (a gap with under a 5% chance at their own rhythm, or 30 days with none held yet), a sustained drop (CUSUM against their first 8 weeks), an attendance part under 0.60 from 4 due sessions (one miss is never enough), or a rating under 3.5. Only an ACTIVE mentorship raises the first two, and a booked session clears an overdue one.
+  - **Band:** any flag is `LOW`. Otherwise 75+ is `HIGH`, 50–74 `STEADY` and under 50 `LOW`, once there are 4 due sessions, or at least one and a usable rating or 4 weeks of activity; before that it's `NEW`. With no session due yet there's no index (null).
   - **Matching the mock:** `frontend/tests/fixtures/progress-cases.json` holds cases both `tests/insights/test_progress.py` and the mock's tests check.
 - **CSV:** people choose their own names, so one that a spreadsheet would run as a formula is exported with a leading `'`.
 

@@ -62,3 +62,5 @@ def test_the_thresholds_match_the_page_that_explains_them() -> None:
     found = re.search(r"\bprogress: { high: (\d+), steady: (\d+), minDue: (\d+), minWeeks: (\d+) }", source)
     expected = (constants.PROGRESS_HIGH, constants.PROGRESS_STEADY, constants.MIN_DUE_SESSIONS, constants.ENGAGEMENT_MIN_WEEKS)
     assert found and tuple(map(int, found.groups())) == expected, "progress"
+    weights = re.search(r"\bprogressWeights: { attendance: ([\d.]+), rating: ([\d.]+), engagement: ([\d.]+), initiative: ([\d.]+) }", source)
+    assert weights and tuple(map(float, weights.groups())) == tuple(constants.PROGRESS_WEIGHTS), "progressWeights"

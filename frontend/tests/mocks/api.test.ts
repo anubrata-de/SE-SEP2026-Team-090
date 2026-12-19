@@ -636,7 +636,7 @@ describe('admin performance insights', () => {
     const { students } = await api.getPerformance();
     const row = (name: string) => students.find((r) => r.student.name === name)!;
     // 3 of 3 sessions, all proposed by her mentor, and three 5s from mentors, more active lately.
-    expect(row('Nandini Reddy')).toMatchObject({ band: 'HIGH', progress: { index: 82, trend: 'UP', flags: [] } });
+    expect(row('Nandini Reddy')).toMatchObject({ band: 'STEADY', progress: { index: 68, trend: 'UP', flags: [] } });
     expect(row('Nandini Reddy').reasons).toEqual([
       'Attended 3 of 3 agreed sessions',
       'Mentors rate them 5.0 on average (3 ratings)',
@@ -655,13 +655,14 @@ describe('admin performance insights', () => {
   it('follows students as weeks pass, but not once their mentorship has finished', async () => {
     await as(ADMIN);
     const row = async (name: string) => (await api.getPerformance()).students.find((r) => r.student.name === name)!;
-    expect(await row('Pallavi Naidu')).toMatchObject({ band: 'HIGH', progress: { index: 79 } });
+    expect(await row('Pallavi Naidu')).toMatchObject({ band: 'STEADY', progress: { index: 66 } });
     clock.advanceDays(70); // Ten silent weeks.
     const quiet = await row('Pallavi Naidu');
-    expect(quiet).toMatchObject({ band: 'LOW', progress: { index: 43, trend: 'DOWN', engagement: 0.039 } }); // The EWMA decays towards 0.
+    expect(quiet).toMatchObject({ band: 'LOW', progress: { index: 43, trend: 'DOWN', engagement: 0.023 } }); // The EWMA decays towards 0.
     expect(quiet.reasons[0]).toBe('Little activity in recent weeks');
-    // Nandini's mentorship is complete, so her weeks stop where it ended.
-    expect(await row('Nandini Reddy')).toMatchObject({ band: 'HIGH', progress: { index: 82, flags: [] } });
+    // Nandini's mentorship is complete, so her weeks stop where it ended. The platform's median activity fell as
+    // everyone went quiet, and hers is measured against it, so her index rises a little.
+    expect(await row('Nandini Reddy')).toMatchObject({ band: 'STEADY', progress: { index: 72, flags: [] } });
     const lines = (await api.exportInsightsCsv()).split('\n');
     expect(lines).toContain('student progress index,Pallavi Naidu,43');
   });

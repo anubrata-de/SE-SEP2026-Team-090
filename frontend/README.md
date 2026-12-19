@@ -72,7 +72,7 @@ Your changes are kept in this browser's local storage, so the demo survives a re
 5. **Tarun Bhat (rejected mentor):** Resubmit is disabled until you save a profile change (D-11).
 6. **Student or mentor:** The dashboard calendar marks each session by colour: amber needs you, green is agreed, blue is waiting for the other person, grey was held, red was missed. Pick a day to see its sessions, or use the arrow keys.
 7. **Mentor:** Add a step to **Career path** on your profile. Students see it as a timeline, newest first, ending with your verified BS graduation.
-8. **Admin:** On Insights, the top numbers turn green, amber or red against targets, and **Who's doing well, and who needs support** bands every mentor and student. Filter by band, switch the period, and read the reasons under each name.
+8. **Admin:** On Insights, the top numbers turn green, amber or red against targets, and **Who's doing well, and who needs support** bands every mentor and student. Filter by band, switch the period, and select a student's score to see how it was worked out.
 
 ## Pages
 

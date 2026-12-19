@@ -30,6 +30,7 @@ Set these in `frontend/.env.local` (see `.env.example`):
 | [core.ts](core.ts) | The store, `handle()`, the scheduled jobs, auth checks, and the view builders that shape responses |
 | [db.ts](db.ts) | Row types for each table, local-storage saving and id sequences |
 | [seed.ts](seed.ts) | Sample data, demo accounts and default settings |
+| [progressCases.ts](progressCases.ts) | The demo students who each show one edge case of the Progress Index |
 | [progress.ts](progress.ts) | Students' Progress Index for the admin performance table: the same formulas as the backend's `insights/progress.py` |
 | [semantics.ts](semantics.ts), [relatedFields.json](relatedFields.json) | How close two terms are, and how similar a student and a mentor are (D-18). The JSON is a copy of the backend's |
 | [terms.ts](terms.ts), [terms.json](terms.json) | One spelling for the terms students add (D-18). The JSON is a copy of the backend's |
@@ -61,7 +62,7 @@ A new account joins the verification queue once its profile has at least one pat
 ### Saved data
 
 - The database is stored under the local-storage key `mentor-connect.mock-db`.
-- `DB_VERSION` in [db.ts](db.ts) is `7` (last raised for the sign-ins behind the activity chart). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
+- `DB_VERSION` in [db.ts](db.ts) is `11` (last raised for the Progress Index edge cases). Saved data with another version is ignored and the seed is rebuilt, so bump the version whenever you change the row shapes or the seed.
 - **Reset demo data**, in the page footer in mock mode, calls `resetDb()`. It clears the saved copy, rebuilds the seed, empties the query cache and opens the log-in page. From the browser console, `localStorage.removeItem('mentor-connect.mock-db')` followed by a reload does the same.
 - If local storage isn't available (a private window, or the quota is full), the mock runs in memory and starts fresh on every reload.
 - Each tab saves the whole database after every call, and the other open tabs take up that copy, so open tabs share one database and one login, as tabs share the backend's session cookie. Two calls made at the same moment in two tabs can still overwrite each other's changes.
@@ -329,7 +330,7 @@ Every admin function returns 403 for any other role. The admin mentorship functi
 Every mock sign-in and sign-up saves a row in `sign_ins`, user and time only, as the backend does; a refused sign-in saves nothing. The seed adds 45 days of sign-ins for the active accounts, so the activity chart has a history in mock mode. Admins see only the counts (D-12, D-16).
 
 - **Mentors:** `LOW` if students' average is under 3.5, or the mentor answered under 50% of requests before they expired (with at least 2 answered or expired). `HIGH` if the average is 4.5 or more and, once there are 2 or more, at least 80% were answered. `NEW` with neither an average nor 2 answered-or-expired requests. Otherwise `STEADY`.
-- **Students:** banded by the Progress Index ([progress.ts](progress.ts), the same as the backend's `insights/progress.py`, explained in `PROGRESS-TRACKING.md`). It uses all of a student's history, whatever the period: attendance and feedback given as the centre of their Wilson intervals (the lower bound flags low attendance), mentors' Bayesian-averaged rating (only from `rating_min_count` ratings), and weekly activity (sessions, messages counted but never read, and feedback; no sign-ins) against their usual, as an EWMA with a trend. Flags: an overdue session (Poisson), a sustained drop (CUSUM), low attendance or a low rating; any flag is `LOW`. Otherwise 75+ is `HIGH`, 50 to 74 `STEADY` and under 50 `LOW`, once there are 4 due sessions, a usable rating or 4 weeks of activity; before that `NEW`. Each row's `progress` has the index, trend, flags and the four parts. `tests/fixtures/progress-cases.json` holds cases the backend's tests check too.
+- **Students:** banded by the Progress Index ([progress.ts](progress.ts), the same as the backend's `insights/progress.py`, explained in `docs/PROGRESS-INDEX.md`). It uses all of a student's history, whatever the period: attendance and the share of agreed sessions they proposed, as the centre of their Wilson intervals (a session only the mentor missed doesn't count), mentors' Bayesian-averaged rating (only from `rating_min_count` ratings), and weekly activity (sessions, messages counted but never read, and feedback; no sign-ins) against their usual, as an EWMA with a trend. Flags: an overdue session (Poisson, or 30 days with none held yet), a sustained drop (CUSUM), low attendance (under 0.60 from 4 due sessions) or a low rating; any flag is `LOW`. Otherwise 75+ is `HIGH`, 50 to 74 `STEADY` and under 50 `LOW`, once there are 4 due sessions, or at least one and a usable rating or 4 weeks of activity; before that `NEW`. With no session due yet the index is null. Each row's `progress` has the index, trend, flags and the four parts. `tests/fixtures/progress-cases.json` holds cases the backend's tests check too.
 - Rows come highlighted bands first (`HIGH`, then `LOW`), then `STEADY`, then `NEW`. `students_without_mentorship` counts the verified students left out.
 
 ### Notifications
@@ -440,6 +441,7 @@ The generated mentors leave out the Product management, Quantitative finance and
 | Request rules | Pending limit (R1), question length (D-06), 30-day cooldown (D-03), capacity and another mentor's request (R3), expiry and accepting an expired request (D-02, R13), rating average hidden below 3 (D-07) |
 | Mentor career path | Saved and shown newest first; kept when left out; end before start and more than 8 steps refused; a new mentor starts with their current role |
 | Admin performance insights | Mentor bands and students' Progress Index on the seed, highlighted bands first, the index following students as weeks pass but not after their mentorship finishes, the period filter, admin-only, and no message, note, agenda or feedback text (D-12, R7) |
+| Progress Index edge cases | Each demo student in [progressCases.ts](progressCases.ts) gets the index, band, trend and flags in `docs/PROGRESS-INDEX.md`, on every day of the week |
 | Progress Index | The shared cases match the backend, and the formulas give the hand-worked numbers in `PROGRESS-TRACKING.md` |
 | Sign-ins and activity (D-16) | Every sign-in and sign-up saved with who and when only, a refused one not saved, deleted at 90 days; each student counted once a day by the day in India; weekly counts from Monday; admin-only; the same counts in the CSV |
 

@@ -60,13 +60,13 @@ class Trend(StrEnum):
 class ProgressFlag(StrEnum):
     """Needs-help signals. Any one of them makes the student LOW, whatever the index."""
 
-    OVERDUE_SESSION = "OVERDUE_SESSION"  # Unusually long without a session, for them (Poisson)
+    OVERDUE_SESSION = "OVERDUE_SESSION"  # Unusually long without a session, for them (Poisson), or none held yet
     ACTIVITY_DROPPING = "ACTIVITY_DROPPING"  # Less active than their own baseline for weeks (CUSUM)
     ATTENDANCE_CONCERN = "ATTENDANCE_CONCERN"
     RATING_CONCERN = "RATING_CONCERN"
 
 
-WILSON_Z = 1.645  # The Wilson interval's z: 90% one-sided for the lower bound, which flags low attendance.
+WILSON_Z = 1.645  # The Wilson interval's z (90%): how hard short records are pulled towards a half.
 RATING_PRIOR_WEIGHT = 3  # C: imaginary ratings at the platform mean each student starts with (D-07's 3).
 RATING_PRIOR_FALLBACK = 4.0  # The platform mean before any mentor has rated a student.
 
@@ -86,11 +86,15 @@ CUSUM_MIN_SD = 0.5  # So a perfectly even baseline doesn't flag the first slight
 # Overdue session: sessions arrive at rate λ = (k + a) / (T + b) a day, a prior of 2 sessions in 28 days.
 OVERDUE_PRIOR_SESSIONS, OVERDUE_PRIOR_DAYS = 2, 28
 OVERDUE_CHANCE = 0.05  # Flagged when a gap this long had under a 5% chance.
+# With no session held yet there's no rhythm to go by, so the first is overdue after this many days, as many as before
+# the inactivity nudge (D-08).
+FIRST_SESSION_DAYS = 30
 
-# Fewer due sessions than this, with no usable rating or engagement yet, isn't enough to band a student. Attendance
-# concerns need this many too.
+# Fewer due sessions than this, with no usable rating or engagement yet, isn't enough to band a student, and no due
+# sessions at all never is. Attendance concerns need this many too.
 MIN_DUE_SESSIONS = 4
-ATTENDANCE_CONCERN_BELOW = 0.5  # Wilson lower bound
+# The attendance part (Wilson centre). One miss never takes it below this; missing over a third does.
+ATTENDANCE_CONCERN_BELOW = 0.6
 RATING_CONCERN_BELOW = 3.5  # Bayesian average, once the average can be shown (D-07)
 
 

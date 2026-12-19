@@ -23,7 +23,6 @@ from app.modules.insights.progress import (
     trend,
     weekly_activity,
     wilson_centre,
-    wilson_lower_bound,
 )
 
 CASES = pathlib.Path(__file__).resolve().parents[3] / "frontend" / "tests" / "fixtures" / "progress-cases.json"
@@ -32,19 +31,6 @@ NOTHING = Evidence(completed=0, missed=0, ratings=[], weeks=[], active=True)
 # The doc's CUSUM example: an 8-week baseline of 5, 4, 6, 5, 5, 4, 6, 5, then a slide.
 BASELINE = [5, 4, 6, 5, 5, 4, 6, 5]
 SLIDE = [2, 5, 3, 2, 2, 1]
-
-
-@pytest.mark.parametrize(
-    ("attended", "due", "bound"),
-    [(1, 2, 0.12), (2, 2, 0.42), (3, 4, 0.36), (9, 10, 0.65), (15, 20, 0.57), (18, 20, 0.74)],
-)
-def test_the_wilson_lower_bound_trusts_more_sessions_more(attended: int, due: int, bound: float) -> None:
-    assert wilson_lower_bound(attended, due) == pytest.approx(bound, abs=0.005)
-
-
-def test_the_wilson_lower_bound_needs_a_session_and_never_goes_below_zero() -> None:
-    assert wilson_lower_bound(0, 0) is None
-    assert wilson_lower_bound(0, 5) == 0.0
 
 
 @pytest.mark.parametrize(("attended", "due", "centre"), [(1, 2, 0.5), (2, 2, 0.71), (3, 3, 0.76), (9, 10, 0.81), (18, 20, 0.85)])
@@ -188,6 +174,19 @@ def test_only_an_active_mentorship_raises_a_drop_or_an_overdue_session() -> None
     assert paused.flags == []
 
 
+def test_a_first_session_is_overdue_after_thirty_days() -> None:
+    def waiting(days: float) -> Evidence:
+        return replace(NOTHING, weeks=[10] * 4, overdue=Overdue(sessions=0, active_days=days, days_since=days))
+
+    assert assess(waiting(29.9), PLATFORM).flags == []
+    found = assess(waiting(30), PLATFORM)
+    assert (found.flags, found.band, found.index) == ([ProgressFlag.OVERDUE_SESSION], PerformanceBand.LOW, None)
+    assert found.reasons[0] == "No session held yet, 30 days after their mentorship began"
+    # Not when a session is booked (service.py gives no Overdue then), nor while paused.
+    assert assess(replace(waiting(90), overdue=None), PLATFORM).flags == []
+    assert assess(replace(waiting(90), active=False), PLATFORM).flags == []
+
+
 def test_low_attendance_and_a_low_rating_flag_with_their_reason_first() -> None:
     found = assess(replace(NOTHING, completed=1, missed=3, ratings=[2, 2, 3], agreed=4), PLATFORM)
     assert found.flags == [ProgressFlag.ATTENDANCE_CONCERN, ProgressFlag.RATING_CONCERN]
@@ -198,6 +197,24 @@ def test_low_attendance_and_a_low_rating_flag_with_their_reason_first() -> None:
     ]
     # Three due sessions aren't enough for an attendance concern.
     assert assess(replace(NOTHING, completed=0, missed=3), PLATFORM).flags == []
+
+
+@pytest.mark.parametrize(
+    ("attended", "due", "flagged"),
+    [(3, 4, False), (4, 5, False), (2, 4, True), (3, 5, True), (4, 6, False), (5, 8, True), (6, 9, False), (12, 20, True)],
+)
+def test_one_miss_isnt_an_attendance_concern_but_missing_over_a_third_is(attended: int, due: int, flagged: bool) -> None:
+    found = assess(replace(NOTHING, completed=attended, missed=due - attended), PLATFORM)
+    assert (ProgressFlag.ATTENDANCE_CONCERN in found.flags) == flagged
+
+
+def test_without_a_session_due_theres_no_index_and_activity_alone_is_never_judged() -> None:
+    for weeks in ([10] * 6, [0] * 6):  # Writing a lot, or nothing at all
+        found = assess(replace(NOTHING, weeks=weeks), replace(PLATFORM, activity_median=3.0))
+        assert (found.index, found.band) == (None, PerformanceBand.NEW)
+    assert assess(replace(NOTHING, completed=1, weeks=[10] * 6), PLATFORM).band == PerformanceBand.HIGH
+    # A flag still shows: the messages dried up.
+    assert assess(replace(NOTHING, weeks=[*BASELINE, 0, 0]), PLATFORM).band == PerformanceBand.LOW
 
 
 def test_proposing_sessions_lifts_the_index_but_never_proposing_isnt_a_concern() -> None:

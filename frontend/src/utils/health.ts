@@ -22,9 +22,14 @@ export const HEALTH = {
   minEvidence: 2,
   /**
    * Students' Progress Index (mocks/progress.ts): 75+ is High, 50 to 74 Steady, under 50 Needs support, once
-   * there are `minDue` due sessions, a usable rating or `minWeeks` weeks of activity.
+   * there are `minDue` due sessions, or at least one and a usable rating or `minWeeks` weeks of activity.
    */
   progress: { high: 75, steady: 50, minDue: 4, minWeeks: 4 },
+  /**
+   * How much each part counts. Feedback isn't a part: a student can only rate a session the mentor marked as held.
+   * Initiative, the share of agreed sessions they proposed, counts little, as proposing less isn't a problem in itself.
+   */
+  progressWeights: { attendance: 0.36, rating: 0.27, engagement: 0.27, initiative: 0.1 },
 } as const;
 
 interface Band {

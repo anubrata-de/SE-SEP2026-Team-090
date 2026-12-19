@@ -2,7 +2,7 @@ import type { PerformanceBand, ProgressFlag, Trend } from '@/types';
 import { HEALTH } from '@/utils/health';
 
 /**
- * The Progress Index, the same as backend/app/modules/insights/progress.py (PROGRESS-TRACKING.md).
+ * The Progress Index, the same as backend/app/modules/insights/progress.py (docs/PROGRESS-INDEX.md).
  * Counts and dates only, never what anyone wrote (D-12), and no sign-ins (D-16).
  * tests/fixtures/progress-cases.json holds cases both sides check.
  */
@@ -26,25 +26,15 @@ const CUSUM_MIN_SD = 0.5;
 const OVERDUE_PRIOR_SESSIONS = 2;
 const OVERDUE_PRIOR_DAYS = 28;
 const OVERDUE_CHANCE = 0.05;
+const FIRST_SESSION_DAYS = 30;
 export const MIN_DUE_SESSIONS = HEALTH.progress.minDue;
-const ATTENDANCE_CONCERN_BELOW = 0.5;
+const ATTENDANCE_CONCERN_BELOW = 0.6;
 const RATING_CONCERN_BELOW = 3.5;
-// Feedback isn't a part: a student can only rate a session the mentor marked as held. Initiative, the share of agreed
-// sessions the student proposed, has a small weight, as proposing less isn't a problem in itself.
-export const PROGRESS_WEIGHTS = { attendance: 0.36, rating: 0.27, engagement: 0.27, initiative: 0.1 } as const;
+export const PROGRESS_WEIGHTS = HEALTH.progressWeights;
 export const PROGRESS_HIGH = HEALTH.progress.high;
 export const PROGRESS_STEADY = HEALTH.progress.steady;
 
 type Part = keyof typeof PROGRESS_WEIGHTS;
-
-export function wilsonLowerBound(successes: number, trials: number, z = WILSON_Z): number | null {
-  if (trials <= 0) return null;
-  const p = successes / trials;
-  const z2 = z * z;
-  const centre = p + z2 / (2 * trials);
-  const spread = z * Math.sqrt((p * (1 - p)) / trials + z2 / (4 * trials * trials));
-  return Math.max(0, (centre - spread) / (1 + z2 / trials));
-}
 
 /** The middle of the Wilson interval: the rate pulled towards a half, less so with more trials. */
 export function wilsonCentre(successes: number, trials: number, z = WILSON_Z): number | null {
@@ -166,8 +156,6 @@ export function assess(evidence: Evidence, platform: Platform): Progress {
   const due = evidence.completed + evidence.missed;
   const attendance = wilsonCentre(evidence.completed, due);
   const initiative = wilsonCentre(evidence.proposed, evidence.agreed);
-  // The concern uses the lower bound: only attendance that's surely low is flagged.
-  const attendanceFloor = wilsonLowerBound(evidence.completed, due);
 
   const rated = evidence.ratings.length >= platform.rating_min_count; // D-07
   const bayes = rated ? bayesianAverage(evidence.ratings, platform.rating_mean) : null;
@@ -193,7 +181,13 @@ export function assess(evidence: Evidence, platform: Platform): Progress {
   const overdue = evidence.overdue;
   if (overdue && evidence.active) {
     const rate = sessionRate(overdue.sessions, overdue.active_days);
-    if (gapChance(rate, overdue.days_since) < OVERDUE_CHANCE) {
+    if (overdue.sessions === 0) {
+      // The prior alone never gets there, however long the wait.
+      if (overdue.days_since >= FIRST_SESSION_DAYS) {
+        flags.push('OVERDUE_SESSION');
+        first.push(`No session held yet, ${Math.floor(overdue.days_since)} days after their mentorship began`);
+      }
+    } else if (gapChance(rate, overdue.days_since) < OVERDUE_CHANCE) {
       flags.push('OVERDUE_SESSION');
       first.push(`No session for ${Math.floor(overdue.days_since)} days, long for them (usually one every ${Math.round(1 / rate)} days)`);
     }
@@ -204,7 +198,7 @@ export function assess(evidence: Evidence, platform: Platform): Progress {
   }
 
   const attended = due ? `Attended ${evidence.completed} of ${count(due, 'agreed session')}` : 'No agreed sessions due yet';
-  if (attendanceFloor !== null && due >= MIN_DUE_SESSIONS && attendanceFloor < ATTENDANCE_CONCERN_BELOW) {
+  if (attendance !== null && due >= MIN_DUE_SESSIONS && attendance < ATTENDANCE_CONCERN_BELOW) {
     flags.push('ATTENDANCE_CONCERN');
     first.push(attended);
   }
@@ -227,7 +221,8 @@ export function assess(evidence: Evidence, platform: Platform): Progress {
   if (evidence.agreed) rest.push(`Proposed ${evidence.proposed} of ${count(evidence.agreed, 'agreed session')}`);
   if (direction) rest.push(TREND_REASON[direction]);
 
-  const index = combine({ attendance, rating, engagement, initiative });
+  // With no session due, all there is to go on is messages, which aren't a sign of doing well or badly: no index.
+  const index = due ? combine({ attendance, rating, engagement, initiative }) : null;
   const judged = due >= MIN_DUE_SESSIONS || rating !== null || engagement !== null;
   return {
     index,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../fixtures/progress-cases.json';
-import { assess, baseline, bayesianAverage, combine, cusum, ewma, gapChance, sessionRate, trend, weeklyActivity, wilsonCentre, wilsonLowerBound, type Evidence, type Platform } from '@/mocks/progress';
+import { assess, baseline, bayesianAverage, combine, cusum, ewma, gapChance, sessionRate, trend, weeklyActivity, wilsonCentre, type Evidence, type Platform } from '@/mocks/progress';
 
 // The same cases backend/tests/insights/test_progress.py checks, so the mock and the API agree.
 describe('the Progress Index matches the backend', () => {
@@ -12,12 +12,6 @@ describe('the Progress Index matches the backend', () => {
 
 // The hand-worked numbers in PROGRESS-TRACKING.md.
 describe('the Progress Index formulas', () => {
-  it('trusts more sessions more (Wilson lower bound)', () => {
-    const bounds = [[1, 2], [2, 2], [3, 4], [9, 10], [15, 20], [18, 20]].map(([k, n]) => Number(wilsonLowerBound(k!, n!)!.toFixed(2)));
-    expect(bounds).toEqual([0.12, 0.42, 0.36, 0.65, 0.57, 0.74]);
-    expect(wilsonLowerBound(0, 0)).toBeNull();
-  });
-
   it('pulls short records towards a half (Wilson centre)', () => {
     expect([[1, 2], [2, 2], [3, 3], [9, 10], [18, 20]].map(([k, n]) => Number(wilsonCentre(k!, n!)!.toFixed(2)))).toEqual([0.5, 0.71, 0.76, 0.81, 0.85]);
     expect(wilsonCentre(0, 0)).toBeNull();

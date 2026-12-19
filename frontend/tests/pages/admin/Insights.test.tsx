@@ -23,29 +23,29 @@ const items = (list: string) => within(screen.getByRole('list', { name: list }))
 describe('admin insights', () => {
   it('judges the headline numbers against the health bands', async () => {
     await open();
-    expect(within(stat('Accepted')).getByText('Watch')).toBeTruthy(); // 19 of 39 accepted, just under 50%
-    expect(screen.getByText('49%')).toBeTruthy();
-    expect(screen.getByText('19 requests')).toBeTruthy();
+    expect(within(stat('Accepted')).getByText('On track')).toBeTruthy(); // 42 of 62 accepted
+    expect(screen.getByText('68%')).toBeTruthy();
+    expect(screen.getByText('42 requests')).toBeTruthy();
     await waitFor(() => expect(within(stat('Median reply')).getByText('On track')).toBeTruthy());
     await waitFor(() => expect(within(stat('Average rating')).getByText('Watch')).toBeTruthy());
-    expect(screen.getByText('from 33 ratings')).toBeTruthy();
+    expect(screen.getByText('from 72 ratings')).toBeTruthy();
   });
 
   it('shows the funnel as shares of the requests sent', async () => {
     await open();
     expect(items('Request funnel').map((li) => li.textContent)).toEqual([
-      'Requests sent39',
-      'Accepted19 · 49%',
-      'First agreed session14 · 36%',
-      'Continued after first9 · 23%',
+      'Requests sent62',
+      'Accepted42 · 68%',
+      'First agreed session36 · 58%',
+      'Continued after first29 · 47%',
     ]);
-    expect(screen.getByText(/^Of the 39 requests: 7 pending, 19 accepted, 5 declined/)).toBeTruthy();
+    expect(screen.getByText(/^Of the 62 requests: 7 pending, 42 accepted, 5 declined/)).toBeTruthy();
   });
 
   it('shows only the share of requests sent when hovering a funnel bar', async () => {
     const { user } = await open();
     await user.hover(within(screen.getByRole('list', { name: 'Request funnel' })).getByText('Continued after first'));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('23%'); // 9 of 39
+    expect((await screen.findByRole('tooltip')).textContent).toBe('47%'); // 29 of 62
   });
 
   it('shows 0% on hover when no requests have been sent', async () => {
@@ -60,7 +60,7 @@ describe('admin insights', () => {
   it('shows only the share of all replies when hovering a reply-time bar', async () => {
     const { user } = await open();
     await user.hover(within(await screen.findByRole('list', { name: 'Reply times' })).getByText('1 to 3 days'));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('50%'); // 14 of 28
+    expect((await screen.findByRole('tooltip')).textContent).toBe('73%'); // 37 of 51
   });
 
   it('reloads for another period', async () => {
@@ -116,7 +116,7 @@ describe('load, reply times, demand and feedback', () => {
   it('shows reply times, with expired requests as their own bar', async () => {
     await open();
     expect(await screen.findByText('2.0 days')).toBeTruthy();
-    expect(items('Reply times').map((li) => li.textContent)).toEqual(['Under 1 day5', '1 to 3 days14', '3 to 7 days5', 'No reply, expired4']);
+    expect(items('Reply times').map((li) => li.textContent)).toEqual(['Under 1 day5', '1 to 3 days37', '3 to 7 days5', 'No reply, expired4']);
   });
 
   it('says when nobody has replied yet', async () => {
@@ -152,7 +152,7 @@ describe('load, reply times, demand and feedback', () => {
   it('shows the rating distribution and flags stale mentorships (D-08)', async () => {
     await open();
     await screen.findByRole('list', { name: 'Rating distribution' });
-    expect(items('Rating distribution').map((li) => li.textContent)).toEqual(['5 · very useful20', '48', '32', '22', '1 · not useful1']);
+    expect(items('Rating distribution').map((li) => li.textContent)).toEqual(['5 · very useful43', '413', '35', '28', '1 · not useful3']);
     expect(await screen.findByText('1 mentorship has gone quiet: no messages or sessions in the last 60 days (D-08).')).toBeTruthy();
   });
 
@@ -281,11 +281,11 @@ describe("who's doing well, and who needs support", () => {
   it('counts the highlighted bands on each tab and filters by band', async () => {
     const { user } = await open();
     const mentorsTab = await screen.findByRole('tab', { name: /^Mentors/ });
-    expect(within(mentorsTab).getByLabelText('2 high')).toBeTruthy();
+    expect(within(mentorsTab).getByLabelText('4 high')).toBeTruthy();
     expect(within(mentorsTab).getByLabelText('2 needs support')).toBeTruthy();
     await user.click(mentorsTab);
     const filter = screen.getByRole('group', { name: 'Filter mentors by band' });
-    expect(within(filter).getByRole('button', { name: /^All\s*25$/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(filter).getByRole('button', { name: /^All\s*30$/ }).getAttribute('aria-pressed')).toBe('true');
     await user.click(within(filter).getByRole('button', { name: /^Needs support\s*2$/ }));
     const rows = gridRows(screen.getByRole('tabpanel'));
     expect(rows).toHaveLength(2);
@@ -298,10 +298,10 @@ describe("who's doing well, and who needs support", () => {
     const panel = screen.getByRole('tabpanel');
     await waitFor(() => expect(gridRows(panel)).toHaveLength(8));
     await user.click(within(panel).getByRole('button', { name: 'Go to next page' }));
-    await waitFor(() => expect(panel.querySelector('.ag-paging-row-summary-panel')!.textContent).toMatch(/9\s*to\s*16\s*of\s*25/));
+    await waitFor(() => expect(panel.querySelector('.ag-paging-row-summary-panel')!.textContent).toMatch(/9\s*to\s*16\s*of\s*30/));
     expect(gridRows(panel)).toHaveLength(8);
     await user.click(within(panel).getByRole('button', { name: 'Go to last page' }));
-    await waitFor(() => expect(gridRows(panel)).toHaveLength(1));
+    await waitFor(() => expect(gridRows(panel)).toHaveLength(6));
   });
 
   it('lists students, and says how many have no mentorship yet', async () => {
@@ -364,7 +364,11 @@ describe("who's doing well, and who needs support", () => {
           ...s,
           student: { ...s.student, name: 'Student Flagged' },
           band: 'LOW',
-          reasons: ['No session for 45 days, long for them (usually one every 14 days)', 'Attended 6 of 6 agreed sessions'],
+          reasons: [
+            'No session for 45 days, long for them (usually one every 14 days)',
+            'Less active than their usual for several weeks',
+            'Attended 6 of 6 agreed sessions',
+          ],
           progress: { index: 58, trend: 'DOWN', flags: ['OVERDUE_SESSION', 'ACTIVITY_DROPPING'], ...parts },
         },
         { ...s, student: { ...s.student, id: -2, name: 'Student Rising' }, band: 'HIGH', progress: { index: 81, trend: 'UP', flags: [], ...parts } },
@@ -372,7 +376,7 @@ describe("who's doing well, and who needs support", () => {
       ],
     };
     vi.spyOn(mockApi, 'getPerformance').mockResolvedValue(crafted);
-    await open();
+    const { user } = await open();
     const rowOf = (name: string) => screen.getByText(name).closest('.ag-row') as HTMLElement;
     await screen.findByText('Student Flagged');
     expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeTruthy();
@@ -383,7 +387,8 @@ describe("who's doing well, and who needs support", () => {
     expect(within(flagged).getByRole('img', { name: 'Less active than a month ago' })).toBeTruthy();
     const flags = within(flagged).getByRole('list', { name: 'Needs help' });
     expect(within(flags).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Overdue session', 'Activity dropping']);
-    expect(flagged.textContent).toContain('No session for 45 days, long for them');
+    // The columns show the facts, so they aren't repeated under the name.
+    expect(flagged.textContent).not.toContain('Attended 6 of 6 agreed sessions');
 
     const rising = rowOf('Student Rising');
     expect(within(rising).getByText('81')).toBeTruthy();
@@ -393,7 +398,26 @@ describe("who's doing well, and who needs support", () => {
     const fresh = rowOf('Student New');
     expect(within(fresh).getByText('Not enough data')).toBeTruthy();
     expect(within(fresh).queryByRole('img')).toBeNull(); // No trend yet, and no number.
-    expect(screen.getByText(/^Progress Index, out of 100/)).toBeTruthy();
+    expect(within(fresh).getByText('No score yet')).toBeTruthy();
+    expect(screen.getByText(/^Progress is a score out of 100/)).toBeTruthy();
+
+    // Attendance counts for 0.36 of the 0.73 there is without a rating: 0.36 × 50 / 0.73 = 24.7.
+    await user.click(within(flagged).getByRole('button', { name: /^Student Flagged: 58 out of 100/ }));
+    let dialog = await screen.findByRole('dialog', { name: 'Student Flagged: 58 out of 100' });
+    expect(within(dialog).getByRole('row', { name: /^Attendance.* 50% 49% 24\.7$/ })).toBeTruthy();
+    expect(within(dialog).getByRole('row', { name: /^Mentor rating.* Needs 3 ratings, so left out$/ })).toBeTruthy();
+    const why = within(dialog).getByRole('list', { name: 'Why they need support' });
+    expect(within(why).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Overdue sessionNo session for 45 days, long for them (usually one every 14 days)',
+      'Activity droppingLess active than their usual for several weeks',
+    ]);
+    expect(within(dialog).getByText('Attended 6 of 6 agreed sessions')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    await user.click(within(rowOf('Student New')).getByRole('button', { name: /^Student New: no score yet/ }));
+    dialog = await screen.findByRole('dialog', { name: 'Student New: no score yet' });
+    expect(within(dialog).getByText('There is no score until an agreed session is due.')).toBeTruthy();
+    expect(within(dialog).queryByRole('table')).toBeNull();
   });
 });
 
