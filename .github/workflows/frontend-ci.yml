@@ -35,6 +35,8 @@ jobs:
         run: npm ci
       - name: Type-check
         run: npm run typecheck
+      - name: Lint
+        run: npm run lint
       - name: Run complete Vitest suite with coverage thresholds
         run: npm run test:coverage
       - name: Build production frontend in mock mode

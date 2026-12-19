@@ -87,6 +87,8 @@ describe('status labels', () => {
       labels.ADMIN_ACTION_LABEL,
       labels.ROLE_LABEL,
       labels.TAG_TYPE_LABEL,
+      labels.PROGRESS_FLAG_LABEL,
+      labels.TREND_LABEL,
     ];
     for (const map of maps) {
       for (const value of Object.values(map)) {

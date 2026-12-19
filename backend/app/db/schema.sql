@@ -339,3 +339,11 @@ CREATE TABLE feedback (
 	CONSTRAINT fk_feedback_session_id_sessions FOREIGN KEY(session_id) REFERENCES sessions (id),
 	CONSTRAINT fk_feedback_given_by_id_users FOREIGN KEY(given_by_id) REFERENCES users (id)
 );
+
+CREATE TABLE session_misses (
+	session_id INTEGER NOT NULL,
+	missed_by VARCHAR(32) NOT NULL,
+	CONSTRAINT pk_session_misses PRIMARY KEY (session_id),
+	CONSTRAINT fk_session_misses_session_id_sessions FOREIGN KEY(session_id) REFERENCES sessions (id),
+	CONSTRAINT ck_session_misses_missed_by CHECK (missed_by IN ('STUDENT', 'MENTOR', 'BOTH'))
+);

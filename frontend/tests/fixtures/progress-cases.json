@@ -1,0 +1,813 @@
+[
+  {
+    "name": "no data",
+    "evidence": {
+      "completed": 0,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [],
+      "active": true,
+      "agreed": 0,
+      "proposed": 0
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": null,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "No agreed sessions due yet",
+        "No mentor ratings yet"
+      ]
+    }
+  },
+  {
+    "name": "two of two, too little to judge",
+    "evidence": {
+      "completed": 2,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [],
+      "active": true,
+      "agreed": 2,
+      "proposed": 1
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 67,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "Attended 2 of 2 agreed sessions",
+        "No mentor ratings yet",
+        "Proposed 1 of 2 agreed sessions"
+      ]
+    }
+  },
+  {
+    "name": "four of four",
+    "evidence": {
+      "completed": 4,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [],
+      "active": true,
+      "agreed": 4,
+      "proposed": 2
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 73,
+      "band": "STEADY",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "Attended 4 of 4 agreed sessions",
+        "No mentor ratings yet",
+        "Proposed 2 of 4 agreed sessions"
+      ]
+    }
+  },
+  {
+    "name": "eighteen of twenty",
+    "evidence": {
+      "completed": 18,
+      "missed": 2,
+      "ratings": [
+        4,
+        5,
+        4,
+        5
+      ],
+      "weeks": [],
+      "active": true,
+      "agreed": 20,
+      "proposed": 9
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 79,
+      "band": "HIGH",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "Attended 18 of 20 agreed sessions",
+        "Mentors rate them 4.5 on average (4 ratings)",
+        "Proposed 9 of 20 agreed sessions"
+      ]
+    }
+  },
+  {
+    "name": "a full student",
+    "evidence": {
+      "completed": 9,
+      "missed": 1,
+      "ratings": [
+        5,
+        5,
+        4,
+        4,
+        5
+      ],
+      "weeks": [
+        5,
+        4,
+        6,
+        5,
+        5,
+        4,
+        6,
+        5,
+        5
+      ],
+      "active": true,
+      "agreed": 10,
+      "proposed": 4
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 4.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 84,
+      "band": "HIGH",
+      "trend": "FLAT",
+      "flags": [],
+      "reasons": [
+        "Attended 9 of 10 agreed sessions",
+        "Mentors rate them 4.6 on average (5 ratings)",
+        "Proposed 4 of 10 agreed sessions",
+        "About as active as a month ago"
+      ]
+    }
+  },
+  {
+    "name": "never proposes",
+    "evidence": {
+      "completed": 6,
+      "missed": 0,
+      "ratings": [
+        4,
+        4,
+        4
+      ],
+      "weeks": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "active": true,
+      "agreed": 6,
+      "proposed": 0
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 3.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 80,
+      "band": "HIGH",
+      "trend": "FLAT",
+      "flags": [],
+      "reasons": [
+        "Attended 6 of 6 agreed sessions",
+        "Mentors rate them 4.0 on average (3 ratings)",
+        "Proposed 0 of 6 agreed sessions",
+        "About as active as a month ago"
+      ]
+    }
+  },
+  {
+    "name": "proposes them all",
+    "evidence": {
+      "completed": 6,
+      "missed": 0,
+      "ratings": [
+        4,
+        4,
+        4
+      ],
+      "weeks": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "active": true,
+      "agreed": 6,
+      "proposed": 6
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 3.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 87,
+      "band": "HIGH",
+      "trend": "FLAT",
+      "flags": [],
+      "reasons": [
+        "Attended 6 of 6 agreed sessions",
+        "Mentors rate them 4.0 on average (3 ratings)",
+        "Proposed 6 of 6 agreed sessions",
+        "About as active as a month ago"
+      ]
+    }
+  },
+  {
+    "name": "light but steady",
+    "evidence": {
+      "completed": 3,
+      "missed": 0,
+      "ratings": [
+        4,
+        4,
+        4
+      ],
+      "weeks": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "active": true,
+      "agreed": 3,
+      "proposed": 1
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 4.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 66,
+      "band": "STEADY",
+      "trend": "FLAT",
+      "flags": [],
+      "reasons": [
+        "Attended 3 of 3 agreed sessions",
+        "Mentors rate them 4.0 on average (3 ratings)",
+        "Proposed 1 of 3 agreed sessions",
+        "About as active as a month ago"
+      ]
+    }
+  },
+  {
+    "name": "rising",
+    "evidence": {
+      "completed": 2,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [
+        0,
+        1,
+        1,
+        3,
+        5,
+        6
+      ],
+      "active": true,
+      "agreed": 2,
+      "proposed": 2
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 82,
+      "band": "HIGH",
+      "trend": "UP",
+      "flags": [],
+      "reasons": [
+        "Attended 2 of 2 agreed sessions",
+        "No mentor ratings yet",
+        "Proposed 2 of 2 agreed sessions",
+        "More active than a month ago"
+      ]
+    }
+  },
+  {
+    "name": "a sustained drop",
+    "evidence": {
+      "completed": 8,
+      "missed": 0,
+      "ratings": [
+        4,
+        5,
+        4
+      ],
+      "weeks": [
+        5,
+        4,
+        6,
+        5,
+        5,
+        4,
+        6,
+        5,
+        2,
+        5,
+        3
+      ],
+      "active": true,
+      "agreed": 8,
+      "proposed": 3
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 79,
+      "band": "LOW",
+      "trend": "DOWN",
+      "flags": [
+        "ACTIVITY_DROPPING"
+      ],
+      "reasons": [
+        "Less active than their usual for several weeks",
+        "Attended 8 of 8 agreed sessions",
+        "Mentors rate them 4.3 on average (3 ratings)",
+        "Proposed 3 of 8 agreed sessions",
+        "Less active than a month ago"
+      ]
+    }
+  },
+  {
+    "name": "a drop while paused",
+    "evidence": {
+      "completed": 8,
+      "missed": 0,
+      "ratings": [
+        4,
+        5,
+        4
+      ],
+      "weeks": [
+        5,
+        4,
+        6,
+        5,
+        5,
+        4,
+        6,
+        5,
+        2,
+        5,
+        3
+      ],
+      "active": false,
+      "agreed": 8,
+      "proposed": 3
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 79,
+      "band": "HIGH",
+      "trend": "DOWN",
+      "flags": [],
+      "reasons": [
+        "Attended 8 of 8 agreed sessions",
+        "Mentors rate them 4.3 on average (3 ratings)",
+        "Proposed 3 of 8 agreed sessions",
+        "Less active than a month ago"
+      ]
+    }
+  },
+  {
+    "name": "overdue",
+    "evidence": {
+      "completed": 6,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [
+        3,
+        3,
+        3,
+        0,
+        0,
+        0
+      ],
+      "active": true,
+      "agreed": 6,
+      "proposed": 3,
+      "overdue": {
+        "sessions": 6,
+        "active_days": 84,
+        "days_since": 42
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 74,
+      "band": "LOW",
+      "trend": "DOWN",
+      "flags": [
+        "OVERDUE_SESSION"
+      ],
+      "reasons": [
+        "No session for 42 days, long for them (usually one every 14 days)",
+        "Attended 6 of 6 agreed sessions",
+        "No mentor ratings yet",
+        "Proposed 3 of 6 agreed sessions",
+        "Less active than a month ago"
+      ]
+    }
+  },
+  {
+    "name": "not yet overdue",
+    "evidence": {
+      "completed": 6,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [
+        3,
+        3,
+        3,
+        0,
+        0,
+        0
+      ],
+      "active": true,
+      "agreed": 6,
+      "proposed": 3,
+      "overdue": {
+        "sessions": 6,
+        "active_days": 84,
+        "days_since": 41
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 74,
+      "band": "STEADY",
+      "trend": "DOWN",
+      "flags": [],
+      "reasons": [
+        "Attended 6 of 6 agreed sessions",
+        "No mentor ratings yet",
+        "Proposed 3 of 6 agreed sessions",
+        "Less active than a month ago"
+      ]
+    }
+  },
+  {
+    "name": "low attendance and rating",
+    "evidence": {
+      "completed": 1,
+      "missed": 3,
+      "ratings": [
+        2,
+        2,
+        3
+      ],
+      "weeks": [],
+      "active": true,
+      "agreed": 4,
+      "proposed": 0
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 41,
+      "band": "LOW",
+      "trend": null,
+      "flags": [
+        "ATTENDANCE_CONCERN",
+        "RATING_CONCERN"
+      ],
+      "reasons": [
+        "Attended 1 of 4 agreed sessions",
+        "Mentors rate them 2.3 on average (3 ratings)",
+        "Proposed 0 of 4 agreed sessions"
+      ]
+    }
+  },
+  {
+    "name": "the mentor missed them, not the student",
+    "evidence": {
+      "completed": 1,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [],
+      "active": true,
+      "agreed": 4,
+      "proposed": 2
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 61,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "Attended 1 of 1 agreed session",
+        "No mentor ratings yet",
+        "Proposed 2 of 4 agreed sessions"
+      ]
+    }
+  },
+  {
+    "name": "too few ratings",
+    "evidence": {
+      "completed": 2,
+      "missed": 0,
+      "ratings": [
+        1,
+        1
+      ],
+      "weeks": [],
+      "active": true,
+      "agreed": 2,
+      "proposed": 0
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 62,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "Attended 2 of 2 agreed sessions",
+        "2 mentor ratings so far, too few to count",
+        "Proposed 0 of 2 agreed sessions"
+      ]
+    }
+  },
+  {
+    "name": "writes every week, but no session due",
+    "evidence": {
+      "completed": 0,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "active": true,
+      "agreed": 0,
+      "proposed": 0
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 2.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": null,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "No agreed sessions due yet",
+        "No mentor ratings yet"
+      ]
+    }
+  },
+  {
+    "name": "held two, then went quiet",
+    "evidence": {
+      "completed": 2,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [
+        5,
+        5,
+        0,
+        0,
+        0,
+        0
+      ],
+      "active": true,
+      "agreed": 2,
+      "proposed": 1,
+      "overdue": {
+        "sessions": 2,
+        "active_days": 42,
+        "days_since": 30
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 3.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 57,
+      "band": "STEADY",
+      "trend": "DOWN",
+      "flags": [],
+      "reasons": [
+        "Little activity in recent weeks",
+        "Attended 2 of 2 agreed sessions",
+        "No mentor ratings yet",
+        "Proposed 1 of 2 agreed sessions",
+        "Less active than a month ago"
+      ]
+    }
+  },
+  {
+    "name": "held one, 29 days ago",
+    "evidence": {
+      "completed": 1,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [],
+      "active": true,
+      "agreed": 1,
+      "proposed": 1,
+      "overdue": {
+        "sessions": 1,
+        "active_days": 36,
+        "days_since": 29
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 63,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "Attended 1 of 1 agreed session",
+        "No mentor ratings yet",
+        "Proposed 1 of 1 agreed session"
+      ]
+    }
+  },
+  {
+    "name": "held one, 30 days ago",
+    "evidence": {
+      "completed": 1,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [],
+      "active": true,
+      "agreed": 1,
+      "proposed": 1,
+      "overdue": {
+        "sessions": 1,
+        "active_days": 37,
+        "days_since": 30
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": 63,
+      "band": "LOW",
+      "trend": null,
+      "flags": [
+        "OVERDUE_SESSION"
+      ],
+      "reasons": [
+        "No second session held yet, 30 days after the first",
+        "Attended 1 of 1 agreed session",
+        "No mentor ratings yet",
+        "Proposed 1 of 1 agreed session"
+      ]
+    }
+  },
+  {
+    "name": "writes a lot, but no session in 29 days",
+    "evidence": {
+      "completed": 0,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "active": true,
+      "agreed": 0,
+      "proposed": 0,
+      "overdue": {
+        "sessions": 0,
+        "active_days": 29,
+        "days_since": 29
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 0.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": null,
+      "band": "NEW",
+      "trend": null,
+      "flags": [],
+      "reasons": [
+        "No agreed sessions due yet",
+        "No mentor ratings yet"
+      ]
+    }
+  },
+  {
+    "name": "quiet for a month with no sessions",
+    "evidence": {
+      "completed": 0,
+      "missed": 0,
+      "ratings": [],
+      "weeks": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "active": true,
+      "agreed": 0,
+      "proposed": 0,
+      "overdue": {
+        "sessions": 0,
+        "active_days": 40,
+        "days_since": 40
+      }
+    },
+    "platform": {
+      "rating_mean": 4.2,
+      "activity_median": 3.0,
+      "rating_min_count": 3
+    },
+    "expected": {
+      "index": null,
+      "band": "LOW",
+      "trend": "FLAT",
+      "flags": [
+        "OVERDUE_SESSION"
+      ],
+      "reasons": [
+        "No session held yet, 40 days after their mentorship began",
+        "Little activity in recent weeks",
+        "No agreed sessions due yet",
+        "No mentor ratings yet",
+        "About as active as a month ago"
+      ]
+    }
+  }
+]

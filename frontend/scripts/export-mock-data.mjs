@@ -90,7 +90,11 @@ try {
     mentoring_requests: db.requests.map((r) => ({ ...r })),
     mentorships: db.mentorships.map((m) => ({ ...m })),
     messages: db.messages.map((m) => ({ ...m })),
-    sessions: db.sessions.map(({ proposed_by, ...s }) => ({ ...s, proposed_by_id: proposed_by })),
+    sessions: db.sessions.map(({ proposed_by, missed_by: _missedBy, ...s }) => ({ ...s, proposed_by_id: proposed_by })),
+    // Who missed a MISSED session has its own table, so create_all adds it to an older database.
+    session_misses: db.sessions
+      .filter((s) => s.status === 'MISSED' && s.missed_by)
+      .map((s) => ({ session_id: s.id, missed_by: s.missed_by })),
     feedback: db.feedback.map(({ given_by, ...f }) => ({ ...f, given_by_id: given_by })),
     reports: db.reports.map(({ resolved_by, ...r }) => ({ ...r, resolved_by_id: resolved_by })),
     blocks: db.blocks.map((b) => ({ ...b })),

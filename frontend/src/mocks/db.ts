@@ -11,6 +11,7 @@ import type {
   ReportStatus,
   RequestStatus,
   Role,
+  MissedBy,
   SessionStatus,
   Settings,
   StudentLevel,
@@ -123,6 +124,8 @@ export interface SessionRow {
   confirmed_at: string | null;
   created_at: string;
   completed_at: string | null;
+  /** Who the mentor said missed it; null unless MISSED. */
+  missed_by: MissedBy | null;
 }
 
 export interface FeedbackRow {
@@ -223,7 +226,7 @@ export interface Db {
 }
 
 // Bump when the shape changes, so a copy saved by an older build is discarded.
-export const DB_VERSION = 9;
+export const DB_VERSION = 11;
 const STORAGE_KEY = 'mentor-connect.mock-db';
 
 function storage(): Storage | null {

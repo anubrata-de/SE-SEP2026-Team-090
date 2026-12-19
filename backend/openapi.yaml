@@ -1985,8 +1985,9 @@ paths:
       - sessions
       summary: Complete Session
       description: |-
-        SCHEDULED → COMPLETED, once its time has passed (409 TOO_EARLY before). Opens feedback for both for
-        feedback_window_days (D-07), and completes a one-off mentorship.
+        SCHEDULED → COMPLETED, by the mentor only (403 for the student), once its time has passed (409 TOO_EARLY
+        before). Opens feedback for both for feedback_window_days (D-07), and completes a one-off mentorship. So a
+        student can rate a session only after their mentor has said it happened.
       operationId: complete_session_api_v1_sessions__session_id__complete_post
       parameters:
       - name: session_id
@@ -2039,7 +2040,10 @@ paths:
       tags:
       - sessions
       summary: Mark Session Missed
-      description: SCHEDULED → MISSED, once its time has passed (409 TOO_EARLY before).
+      description: |-
+        SCHEDULED → MISSED, by the mentor only (403 for the student), once its time has passed (409 TOO_EARLY before).
+        `missed_by` says who missed it: `STUDENT`, `MENTOR` or `BOTH`. Only the student's misses count against them in
+        insights.
       operationId: mark_session_missed_api_v1_sessions__session_id__missed_post
       parameters:
       - name: session_id
@@ -2048,6 +2052,12 @@ paths:
         schema:
           type: integer
           title: Session Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkMissedIn'
       responses:
         '200':
           description: Successful Response
@@ -3726,8 +3736,10 @@ paths:
       - admin
       summary: Get Performance
       description: |-
-        Mentors banded on ratings and replies, and students with a mentorship banded on attendance and ratings: `HIGH`,
+        Mentors banded on ratings and replies, and students with a mentorship banded by their Progress Index: `HIGH`,
         `LOW` (needs support), `STEADY` or `NEW` (not enough data), in that order, with the counts and reasons behind each.
+        A student's `progress` is as of now, from all their history, whatever the period: a 0–100 index, a trend and
+        needs-help flags (PROGRESS-TRACKING.md). Any flag makes the student `LOW`.
       operationId: get_performance_api_v1_admin_insights_performance_get
       parameters:
       - name: period
@@ -4536,6 +4548,14 @@ components:
       required:
       - user
       title: LoggedIn
+    MarkMissedIn:
+      properties:
+        missed_by:
+          $ref: '#/components/schemas/MissedBy'
+      type: object
+      required:
+      - missed_by
+      title: MarkMissedIn
     MeOut:
       properties:
         id:
@@ -5357,6 +5377,14 @@ components:
       - body
       - created_at
       title: MessageOut
+    MissedBy:
+      type: string
+      enum:
+      - STUDENT
+      - MENTOR
+      - BOTH
+      title: MissedBy
+      description: Who missed a session, as the mentor marks it. Only a session the student missed counts against them.
     Mode:
       type: string
       enum:
@@ -5595,6 +5623,15 @@ components:
       required:
       - body
       title: PostMessageIn
+    ProgressFlag:
+      type: string
+      enum:
+      - OVERDUE_SESSION
+      - ACTIVITY_DROPPING
+      - ATTENDANCE_CONCERN
+      - RATING_CONCERN
+      title: ProgressFlag
+      description: Needs-help signals. Any one of them makes the student LOW, whatever the index.
     ProposeSessionIn:
       properties:
         scheduled_at:
@@ -6018,6 +6055,10 @@ components:
             format: date-time
           - type: 'null'
           title: Completed At
+        missed_by:
+          anyOf:
+          - $ref: '#/components/schemas/MissedBy'
+          - type: 'null'
         feedback:
           $ref: '#/components/schemas/SessionFeedback'
       type: object
@@ -6034,6 +6075,7 @@ components:
       - confirmed_at
       - created_at
       - completed_at
+      - missed_by
       - feedback
       title: SessionOut
     SessionStatus:
@@ -6129,6 +6171,8 @@ components:
             type: string
           type: array
           title: Reasons
+        progress:
+          $ref: '#/components/schemas/StudentProgress'
         sessions_completed:
           type: integer
           title: Sessions Completed
@@ -6145,16 +6189,23 @@ components:
         feedback_given:
           type: integer
           title: Feedback Given
+        recent_activity:
+          items:
+            $ref: '#/components/schemas/DayCount'
+          type: array
+          title: Recent Activity
       type: object
       required:
       - student
       - band
       - reasons
+      - progress
       - sessions_completed
       - sessions_missed
       - attendance
       - rating
       - feedback_given
+      - recent_activity
       title: StudentPerformanceRow
     StudentProfileIn:
       properties:
@@ -6260,6 +6311,54 @@ components:
       - summary
       - career
       title: StudentProfileOut
+    StudentProgress:
+      properties:
+        index:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Index
+        trend:
+          anyOf:
+          - $ref: '#/components/schemas/Trend'
+          - type: 'null'
+        flags:
+          items:
+            $ref: '#/components/schemas/ProgressFlag'
+          type: array
+          title: Flags
+        attendance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Attendance
+        rating:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Rating
+        engagement:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Engagement
+        initiative:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Initiative
+      type: object
+      required:
+      - index
+      - trend
+      - flags
+      - attendance
+      - rating
+      - engagement
+      - initiative
+      title: StudentProgress
+      description: 'The Progress Index (PROGRESS-TRACKING.md), as of now: it uses all of a student''s history, whatever the
+        period.'
     StudentSignupIn:
       properties:
         google_signup_token:
@@ -6449,6 +6548,13 @@ components:
       - suggestions
       title: TermMatchesOut
       description: Existing tags for what a student is typing, and whether the text itself can be added.
+    Trend:
+      type: string
+      enum:
+      - UP
+      - FLAT
+      - DOWN
+      title: Trend
     UnmetDemandRow:
       properties:
         tag:

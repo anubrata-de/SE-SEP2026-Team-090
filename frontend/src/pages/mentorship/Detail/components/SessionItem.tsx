@@ -12,7 +12,7 @@ import { formatDate, formatDateTime, isPast } from '@/utils/format';
 import { useAction } from '@/cachingClient/query';
 import { toneEdge } from '@/constants/tone';
 import { cn } from '@/utils/cn';
-import type { Mentorship, Session } from '@/types';
+import type { Mentorship, MissedBy, Session } from '@/types';
 
 function FeedbackForm({ session }: { session: Session }) {
   const [rating, setRating] = useState<number | null>(null);
@@ -94,7 +94,56 @@ function SharedNotes({ session, editable }: { session: Session; editable: boolea
   );
 }
 
+/** Who missed a session, as the student sees it and as the mentor does. */
+function missedLabel(missedBy: MissedBy, mentorFirst: string, studentFirst: string, viewerIsMentor: boolean): string {
+  if (missedBy === 'BOTH') return 'Neither of you could make it';
+  if (missedBy === 'MENTOR') return viewerIsMentor ? 'You missed it' : `${mentorFirst} missed it`;
+  return viewerIsMentor ? `${studentFirst} missed it` : 'You missed it';
+}
+
+/** The mentor says whether the session happened, and if not, who missed it. */
+function DidItHappen({ session, studentFirst }: { session: Session; studentFirst: string }) {
+  const [choosing, setChoosing] = useState(false);
+  const complete = useAction(() => api.completeSession(session.id), { success: 'Marked as completed. Feedback is open.' });
+  const missed = useAction((missedBy: MissedBy) => api.markSessionMissed(session.id, missedBy), { success: 'Marked as missed' });
+  const choices: [MissedBy, string][] = [
+    ['STUDENT', `${studentFirst} missed it`],
+    ['MENTOR', 'I missed it'],
+    ['BOTH', 'Neither of us could make it'],
+  ];
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-semibold">Did the session happen?</span>
+      {choosing ? (
+        <div className="flex flex-col gap-2" role="group" aria-label="Who missed the session?">
+          <span className="text-sm text-muted-foreground">Who missed it? Only a session {studentFirst} missed counts against them.</span>
+          <div className="flex flex-wrap gap-2">
+            {choices.map(([value, text]) => (
+              <Button key={value} size="sm" variant="outline" onClick={() => missed.mutate(value)} disabled={missed.isPending}>
+                {text}
+              </Button>
+            ))}
+            <Button size="sm" variant="ghost" onClick={() => setChoosing(false)} disabled={missed.isPending}>
+              Back
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => complete.mutate()} disabled={complete.isPending}>
+            {complete.isPending ? <Spinner /> : <Check />} Mark completed
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setChoosing(true)}>
+            Mark missed
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SessionItem({ session, mentorship, viewerId }: { session: Session; mentorship: Mentorship; viewerId: number }) {
+  const viewerIsMentor = mentorship.mentor.id === viewerId;
   const other = mentorship.student.id === viewerId ? mentorship.mentor : mentorship.student;
   const first = other.name.split(' ')[0];
   const mine = session.proposed_by.id === viewerId;
@@ -105,8 +154,6 @@ export function SessionItem({ session, mentorship, viewerId }: { session: Sessio
   const confirm = useAction(() => api.confirmSession(session.id), { success: `Session booked. ${first} has been notified.` });
   const decline = useAction(() => api.declineSession(session.id), { success: 'Proposal declined' });
   const cancel = useAction(() => api.cancelSession(session.id), { success: mine && session.status === 'PROPOSED' ? 'Proposal withdrawn' : 'Session cancelled' });
-  const complete = useAction(() => api.completeSession(session.id), { success: 'Marked as completed. Feedback is open.' });
-  const missed = useAction(() => api.markSessionMissed(session.id), { success: 'Marked as missed' });
 
   const label =
     session.status === 'PROPOSED' ? (mine ? `Proposed · waiting for ${first}` : 'Proposed · waiting for you') : undefined;
@@ -207,18 +254,19 @@ export function SessionItem({ session, mentorship, viewerId }: { session: Sessio
           <ExternalLink className="size-4" aria-hidden="true" /> Join the meeting
         </a>
       )}
-      {session.status === 'SCHEDULED' && past && (
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold">Did the session happen?</span>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => complete.mutate()} disabled={complete.isPending}>
-              {complete.isPending ? <Spinner /> : <Check />} Mark completed
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => missed.mutate()} disabled={missed.isPending}>
-              Mark missed
-            </Button>
-          </div>
-        </div>
+      {session.status === 'SCHEDULED' &&
+        past &&
+        (viewerIsMentor ? (
+          <DidItHappen session={session} studentFirst={first} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Waiting for {first} to mark whether the session happened. You can give feedback once it's marked completed.
+          </p>
+        ))}
+      {session.status === 'MISSED' && session.missed_by && (
+        <p className="text-sm text-muted-foreground">
+          {missedLabel(session.missed_by, mentorship.mentor.name.split(' ')[0]!, mentorship.student.name.split(' ')[0]!, viewerIsMentor)}.
+        </p>
       )}
       {(session.status === 'SCHEDULED' || session.status === 'COMPLETED') && <SharedNotes session={session} editable={open} />}
       {session.status === 'COMPLETED' &&

@@ -6,6 +6,7 @@ from enum import StrEnum
 
 SESSIONS_TABLE = "sessions"
 FEEDBACK_TABLE = "feedback"
+SESSION_MISSES_TABLE = "session_misses"
 
 
 class SessionStatus(StrEnum):
@@ -28,12 +29,21 @@ SESSION_TRANSITIONS: Mapping[SessionStatus, frozenset[SessionStatus]] = {
     ),
     SessionStatus.SCHEDULED: frozenset(
         {
-            SessionStatus.COMPLETED,  # either participant, once its time has passed
-            SessionStatus.MISSED,  # either participant, once its time has passed
+            SessionStatus.COMPLETED,  # the mentor, once its time has passed
+            SessionStatus.MISSED,  # the mentor, once its time has passed, saying who missed it
             SessionStatus.CANCELLED,  # either participant, before it starts
         }
     ),
 }
+
+
+
+class MissedBy(StrEnum):
+    """Who missed a session, as the mentor marks it. Only a session the student missed counts against them."""
+
+    STUDENT = "STUDENT"
+    MENTOR = "MENTOR"
+    BOTH = "BOTH"
 
 
 class SessionAuditAction(StrEnum):

@@ -179,6 +179,8 @@ describe('one-off sessions (D-13)', () => {
 
     clock.advanceDays(4);
     await as(AARAV);
+    await expectApiError(api.completeSession(b.id), 403, 'FORBIDDEN'); // Only the mentor says it happened.
+    await as(imranEmail);
     await api.completeSession(b.id);
 
     const sessions = await api.listSessions(mentorshipId);
@@ -217,7 +219,7 @@ describe('one-off sessions (D-13)', () => {
     await as(imranEmail);
     await api.confirmSession(b.id);
     clock.advanceDays(2);
-    await api.markSessionMissed(b.id);
+    expect(await api.markSessionMissed(b.id, 'STUDENT')).toMatchObject({ status: 'MISSED', missed_by: 'STUDENT' });
     await as(AARAV);
     await expectApiError(api.proposeSession(mentorshipId, { scheduled_at: inDays(3), duration_min: 30, agenda: 'Retry' }), 409, 'ONE_OFF_USED');
   });
@@ -629,15 +631,41 @@ describe('admin performance insights', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it('bands students on attendance and mentor ratings', async () => {
+  it('bands students by their Progress Index, with its reasons', async () => {
     await as(ADMIN);
     const { students } = await api.getPerformance();
-    // Rohan's mentee held one session and missed one.
+    expect(students.every((row) => row.recent_activity.length === 30)).toBe(true);
+    const row = (name: string) => students.find((r) => r.student.name === name)!;
+    // 3 of 3 sessions, all proposed by her mentor, and three 5s from mentors, more active lately.
+    expect(row('Nandini Reddy')).toMatchObject({ band: 'STEADY', progress: { index: 68, trend: 'UP', flags: [] } });
+    expect(row('Nandini Reddy').reasons).toEqual([
+      'Attended 3 of 3 agreed sessions',
+      'Mentors rate them 5.0 on average (3 ratings)',
+      'Proposed 0 of 3 agreed sessions',
+      'More active than a month ago',
+    ]);
+    // One session and one mentor rating are too little to judge, whatever the index.
+    expect(row('Aarav Sen')).toMatchObject({ band: 'NEW', progress: { index: 56 }, sessions_completed: 1, feedback_given: 0 });
+    expect(row('Devika Rajan')).toMatchObject({ band: 'NEW', progress: { index: null, trend: null } });
+    // A held and a missed session, and weeks of little else.
     expect(students.find((r) => r.sessions_completed === 1 && r.sessions_missed === 1)).toMatchObject({ band: 'LOW', attendance: 0.5 });
-    expect(students.find((r) => r.student.name === 'Aarav Sen')).toMatchObject({ band: 'NEW', sessions_completed: 1, feedback_given: 0 });
-    const high = students.filter((r) => r.band === 'HIGH');
-    expect(high.length).toBeGreaterThan(0);
-    expect(high.every((r) => r.attendance === 1)).toBe(true);
+    const order = students.map((r) => ORDER[r.band]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('follows students as weeks pass, but not once their mentorship has finished', async () => {
+    await as(ADMIN);
+    const row = async (name: string) => (await api.getPerformance()).students.find((r) => r.student.name === name)!;
+    expect(await row('Pallavi Naidu')).toMatchObject({ band: 'STEADY', progress: { index: 66 } });
+    clock.advanceDays(70); // Ten silent weeks.
+    const quiet = await row('Pallavi Naidu');
+    expect(quiet).toMatchObject({ band: 'LOW', progress: { index: 43, trend: 'DOWN', engagement: 0.023 } }); // The EWMA decays towards 0.
+    expect(quiet.reasons[0]).toBe('Little activity in recent weeks');
+    // Nandini's mentorship is complete, so her weeks stop where it ended. The platform's median activity fell as
+    // everyone went quiet, and hers is measured against it, so her index rises a little.
+    expect(await row('Nandini Reddy')).toMatchObject({ band: 'STEADY', progress: { index: 72, flags: [] } });
+    const lines = (await api.exportInsightsCsv()).split('\n');
+    expect(lines).toContain('student progress index,Pallavi Naidu,43');
   });
 
   it('narrows to the period', async () => {

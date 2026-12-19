@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { getDb } from '@/mocks/core';
 import { choose, heading, renderApp } from '../../setup/render';
+import { gridRows } from '../../setup/grid';
 
 async function open() {
   const view = await renderApp('/admin/audit-log', 'admin');
@@ -10,7 +11,7 @@ async function open() {
   return view;
 }
 
-const bodyRows = () => within(screen.getAllByRole('rowgroup')[1]!).getAllByRole('row');
+const bodyRows = () => gridRows();
 
 describe('audit log (R11)', () => {
   it('pages through the rows, newest first', async () => {
@@ -34,7 +35,7 @@ describe('audit log (R11)', () => {
     fireEvent.change(screen.getByLabelText('Record id'), { target: { value: String(expired[0]!.entity_id) } });
     await user.click(screen.getByRole('button', { name: 'Filter' }));
     const row = await screen.findByText('EXPIRE');
-    const cells = within(row.closest('tr')!);
+    const cells = within(row.closest<HTMLElement>('.ag-row')!);
     expect(cells.getByText('SYSTEM')).toBeTruthy();
     // From and to, with an arrow icon between them.
     expect(cells.getByLabelText('to').parentElement!.textContent).toBe('PENDINGEXPIRED');
@@ -45,7 +46,7 @@ describe('audit log (R11)', () => {
     db.audit.push({ ...db.audit[0]!, id: 9999, entity_type: 'SETTING', entity_id: 0, action: 'NOTE', from_status: null, to_status: null, reason: 'Checked', created_at: new Date().toISOString() });
     const { user } = await open();
     await choose(user, 'Record type', 'Setting');
-    const row = (await screen.findByText('NOTE')).closest('tr')!;
+    const row = (await screen.findByText('NOTE')).closest<HTMLElement>('.ag-row')!;
     expect(within(row).getByText('—')).toBeTruthy();
     expect(within(row).getByText('Checked')).toBeTruthy();
   });

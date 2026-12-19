@@ -1,16 +1,15 @@
 import { useState, type ReactNode } from 'react';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { useQuery } from '@tanstack/react-query';
-import { CircleDashed, Minus, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { api } from '@/api';
 import { LoadingBlock, QueryView } from '@/components/QueryState';
 import { ToneDot } from '@/components/StatusBadge';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DataGrid } from '@/components/DataGrid';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { HEALTH, higherIsBetter, percent } from '@/utils/health';
 import { RULES } from '@/constants/rules';
+import { PROGRESS_FLAG_LABEL, TREND_LABEL } from '@/constants/labels';
 import { BAND_LABEL, BAND_TONE, TONE } from '@/constants/tone';
 import { cn } from '@/utils/cn';
 import {
@@ -21,25 +20,17 @@ import {
   type RatingSummary,
   type StudentPerformanceRow,
 } from '@/types';
+import { BandBadge } from './BandBadge';
+import { ProgressCell, ProgressGuide } from './ProgressScore';
+import { RecentActivityCell } from './RecentActivity';
 
 const VISIBLE_ROWS = 8;
 /** Highlighted bands first, then the rest. Matches the order the API returns. */
 const FILTER_ORDER: PerformanceBand[] = ['HIGH', 'LOW', 'STEADY', 'NEW'];
-const BAND_ICON: Record<PerformanceBand, LucideIcon> = { HIGH: TrendingUp, LOW: TrendingDown, STEADY: Minus, NEW: CircleDashed };
 const ROW_TINT: Partial<Record<PerformanceBand, string>> = {
   HIGH: 'bg-success-soft/50 hover:bg-success-soft',
   LOW: 'bg-destructive-soft/60 hover:bg-destructive-soft',
 };
-
-export function BandBadge({ band }: { band: PerformanceBand }) {
-  const Icon = BAND_ICON[band];
-  return (
-    <Badge variant={BAND_TONE[band]}>
-      <Icon aria-hidden="true" />
-      {BAND_LABEL[band]}
-    </Badge>
-  );
-}
 
 function RatingCell({ rating }: { rating: RatingSummary }) {
   if (rating.average === null) {
@@ -65,15 +56,6 @@ function ShareCell({ share, part, whole, band }: { share: number | null; part: n
         · {part} of {whole}
       </span>
     </span>
-  );
-}
-
-function NameCell({ name, reasons }: { name: string; reasons: string[] }) {
-  return (
-    <TableCell className="min-w-[220px]">
-      <span className="block font-medium">{name}</span>
-      <span className="block text-sm text-muted-foreground">{reasons.join(' · ')}</span>
-    </TableCell>
   );
 }
 
@@ -116,110 +98,203 @@ function BandFilter({
   );
 }
 
+/** The band chips pick the rows; the grid sorts, searches, filters and manages the columns of what's left. */
 function Section<T extends { band: PerformanceBand }>({
   rows,
   noun,
-  head,
-  row,
-  legend,
+  columns,
+  getRowId,
+  storageKey,
+  guide,
   footer,
 }: {
   rows: T[];
   noun: string;
-  head: ReactNode;
-  row: (r: T) => ReactNode;
-  legend: string;
+  columns: ColDef<T>[];
+  getRowId: (row: T) => string;
+  storageKey: string;
+  /** What the bands and numbers mean, above the table. */
+  guide: ReactNode;
   footer?: ReactNode;
 }) {
   const [band, setBand] = useState<PerformanceBand | 'ALL'>('ALL');
-  const [showAll, setShowAll] = useState(false);
   const filtered = band === 'ALL' ? rows : rows.filter((r) => r.band === band);
-  const visible = showAll ? filtered : filtered.slice(0, VISIBLE_ROWS);
   return (
     <div className="flex flex-col gap-4">
-      <BandFilter
-        rows={rows}
-        value={band}
-        onChange={(b) => {
-          setBand(b);
-          setShowAll(false);
-        }}
-        label={`Filter ${noun} by band`}
-      />
+      {guide}
+      <BandFilter rows={rows} value={band} onChange={setBand} label={`Filter ${noun} by band`} />
       {filtered.length ? (
-        <div className="overflow-x-auto rounded-2xl shadow-neu-inset-sm">
-          <Table>
-            <TableHeader>{head}</TableHeader>
-            <TableBody>{visible.map(row)}</TableBody>
-          </Table>
-        </div>
+        <DataGrid
+          rows={filtered}
+          columns={columns}
+          label={noun === 'students' ? 'Students by progress' : 'Mentors by band'}
+          noun={noun}
+          getRowId={getRowId}
+          rowClass={(r) => ROW_TINT[r.band]}
+          storageKey={storageKey}
+          pageSize={VISIBLE_ROWS}
+        />
       ) : (
         <p className="rounded-2xl px-4 py-3 shadow-neu-inset-sm text-[15px] text-muted-foreground">No {noun} in this band for the period.</p>
       )}
-      {filtered.length > VISIBLE_ROWS && (
-        <Button variant="link" size="sm" className="w-fit" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Show fewer' : `Show all ${filtered.length} ${noun}`}
-        </Button>
-      )}
-      <p className="text-sm text-muted-foreground">{legend}</p>
       {footer}
     </div>
   );
 }
 
-const MENTOR_LEGEND =
-  `High: average rating ${HEALTH.rating.good}+ and at least ${percent(HEALTH.replyRate.good)} of requests answered before they expire. ` +
-  `Needs support: rating under ${HEALTH.rating.low}, or under ${percent(HEALTH.replyRate.low)} answered. ` +
-  `Not enough data: fewer than ${RULES.ratingMinCount} ratings and fewer than ${HEALTH.minEvidence} requests answered or expired.`;
+const MENTOR_GUIDE = (
+  <p className="max-w-prose text-sm text-muted-foreground">
+    High is an average rating of {HEALTH.rating.good} or more, with at least {percent(HEALTH.replyRate.good)} of requests answered before they expire.
+    Needs support is a rating under {HEALTH.rating.low}, or under {percent(HEALTH.replyRate.low)} answered. Not enough data is fewer than{' '}
+    {RULES.ratingMinCount} ratings and fewer than {HEALTH.minEvidence} requests answered or expired.
+  </p>
+);
 
-const STUDENT_LEGEND =
-  `High: attended at least ${percent(HEALTH.attendance.good)} of ${HEALTH.highSessions}+ agreed sessions, or of ${HEALTH.minEvidence}+ with a mentor rating of ${HEALTH.rating.good}+. ` +
-  `Needs support: attendance under ${percent(HEALTH.attendance.low)}, or mentor rating under ${HEALTH.rating.low}. ` +
-  `Not enough data: fewer than ${HEALTH.minEvidence} agreed sessions due and fewer than ${RULES.ratingMinCount} mentor ratings.`;
+type Cell<T> = ICellRendererParams<T>;
+const NONE = <span className="text-sm text-muted-foreground">–</span>;
+const bandOrder = (a: PerformanceBand | undefined, b: PerformanceBand | undefined) => FILTER_ORDER.indexOf(a!) - FILTER_ORDER.indexOf(b!);
+/** Numbers filter and sort as numbers; a missing one sorts first going up and last going down. */
+const NUMBER = { filter: 'agNumberColumnFilter', cellClass: 'tabular-nums' } as const;
+const NAME = { lockVisible: true, minWidth: 160, flex: 1.3, filter: 'agTextColumnFilter', cellClass: 'font-medium' } as const;
 
-function MentorRow(r: MentorPerformanceRow) {
-  const resolved = r.requests_answered + r.requests_expired;
-  return (
-    <TableRow key={r.mentor.id} className={ROW_TINT[r.band]}>
-      <NameCell name={r.mentor.name} reasons={r.reasons} />
-      <TableCell>
-        <BandBadge band={r.band} />
-      </TableCell>
-      <TableCell>
-        <RatingCell rating={r.rating} />
-      </TableCell>
-      <TableCell>
-        <ShareCell share={r.reply_rate} part={r.requests_answered} whole={resolved} band={HEALTH.replyRate} />
-        {r.median_reply_days !== null && <span className="block text-xs text-muted-foreground">median {r.median_reply_days.toFixed(1)} days</span>}
-      </TableCell>
-      <TableCell className="tabular-nums">
-        {r.sessions_completed} held
-        {r.sessions_missed > 0 && <span className="block text-sm font-medium text-destructive-text">{r.sessions_missed} missed</span>}
-      </TableCell>
-    </TableRow>
+const MentorBand = ({ data }: Cell<MentorPerformanceRow>) => (data ? <BandBadge band={data.band} /> : null);
+const MentorRating = ({ data }: Cell<MentorPerformanceRow>) => (data ? <RatingCell rating={data.rating} /> : null);
+// The grid's own line height is for one-line cells, so a cell with two lines sets its own.
+const MentorReplies = ({ data: r }: Cell<MentorPerformanceRow>) =>
+  r ? (
+    <div className="py-3 leading-normal">
+      <ShareCell share={r.reply_rate} part={r.requests_answered} whole={r.requests_answered + r.requests_expired} band={HEALTH.replyRate} />
+      {r.median_reply_days !== null && <span className="block text-xs text-muted-foreground">median {r.median_reply_days.toFixed(1)} days</span>}
+    </div>
+  ) : null;
+const MentorSessions = ({ data: r }: Cell<MentorPerformanceRow>) =>
+  r ? (
+    <div className="py-3 leading-normal">
+      {r.sessions_completed} held
+      {r.sessions_missed > 0 && <span className="block text-sm font-medium text-destructive-text">{r.sessions_missed} missed</span>}
+    </div>
+  ) : null;
+
+const MENTOR_COLUMNS: ColDef<MentorPerformanceRow>[] = [
+  { colId: 'name', headerName: 'Mentor', valueGetter: ({ data }) => data?.mentor.name, ...NAME },
+  {
+    colId: 'band',
+    headerName: 'Band',
+    valueGetter: ({ data }) => data && BAND_LABEL[data.band],
+    comparator: (_a, _b, x, y) => bandOrder(x.data?.band, y.data?.band),
+    cellRenderer: MentorBand,
+    filter: 'agTextColumnFilter',
+  },
+  { colId: 'rating', headerName: 'Rating', valueGetter: ({ data }) => data?.rating.average, cellRenderer: MentorRating, ...NUMBER },
+  {
+    colId: 'reply_rate',
+    headerName: 'Answered in time',
+    valueGetter: ({ data }) => data?.reply_rate,
+    cellRenderer: MentorReplies,
+    ...NUMBER,
+    filter: false,
+  },
+  {
+    colId: 'median_reply_days',
+    headerName: 'Median reply (days)',
+    valueGetter: ({ data }) => data?.median_reply_days,
+    valueFormatter: ({ value }) => (value === null || value === undefined ? '–' : (value as number).toFixed(1)),
+    hide: true,
+    ...NUMBER,
+  },
+  { colId: 'requests_received', headerName: 'Requests', field: 'requests_received', hide: true, ...NUMBER },
+  { colId: 'sessions', headerName: 'Sessions', valueGetter: ({ data }) => data?.sessions_completed, cellRenderer: MentorSessions, ...NUMBER },
+];
+
+const StudentProgressCell = ({ data }: Cell<StudentPerformanceRow>) => (data ? <ProgressCell row={data} /> : null);
+const StudentFlags = ({ data }: Cell<StudentPerformanceRow>) =>
+  data?.progress.flags.length ? (
+    <ul aria-label="Needs help with" className="flex flex-col gap-0.5 py-3 text-sm font-medium leading-normal text-destructive-text">
+      {data.progress.flags.map((flag) => (
+        <li key={flag}>{PROGRESS_FLAG_LABEL[flag]}</li>
+      ))}
+    </ul>
+  ) : (
+    NONE
   );
-}
+const StudentAttendance = ({ data: r }: Cell<StudentPerformanceRow>) =>
+  r ? <ShareCell share={r.attendance} part={r.sessions_completed} whole={r.sessions_completed + r.sessions_missed} band={HEALTH.attendance} /> : null;
+const StudentRating = ({ data }: Cell<StudentPerformanceRow>) => (data ? <RatingCell rating={data.rating} /> : null);
+const StudentFeedback = ({ data: r }: Cell<StudentPerformanceRow>) =>
+  r?.sessions_completed ? <>{`${r.feedback_given} of ${r.sessions_completed}`}</> : NONE;
+const StudentActivity = ({ data }: Cell<StudentPerformanceRow>) => (data ? <RecentActivityCell days={data.recent_activity} /> : null);
+const asPercent = ({ value }: { value: unknown }) => (value === null || value === undefined ? '–' : percent(value as number));
 
-function StudentRow(r: StudentPerformanceRow) {
-  const held = r.sessions_completed + r.sessions_missed;
-  return (
-    <TableRow key={r.student.id} className={ROW_TINT[r.band]}>
-      <NameCell name={r.student.name} reasons={r.reasons} />
-      <TableCell>
-        <BandBadge band={r.band} />
-      </TableCell>
-      <TableCell>
-        <ShareCell share={r.attendance} part={r.sessions_completed} whole={held} band={HEALTH.attendance} />
-      </TableCell>
-      <TableCell>
-        <RatingCell rating={r.rating} />
-      </TableCell>
-      <TableCell className="tabular-nums">
-        {r.sessions_completed ? `${r.feedback_given} of ${r.sessions_completed}` : <span className="text-sm text-muted-foreground">–</span>}
-      </TableCell>
-    </TableRow>
-  );
-}
+const STUDENT_COLUMNS: ColDef<StudentPerformanceRow>[] = [
+  { colId: 'name', headerName: 'Student', valueGetter: ({ data }) => data?.student.name, ...NAME },
+  {
+    colId: 'progress',
+    headerName: 'Progress',
+    valueGetter: ({ data }) => data?.progress.index,
+    cellRenderer: StudentProgressCell,
+    minWidth: 160,
+    ...NUMBER,
+  },
+  {
+    colId: 'flags',
+    headerName: 'Needs help with',
+    valueGetter: ({ data }) => data?.progress.flags.map((flag) => PROGRESS_FLAG_LABEL[flag]).join(', ') ?? '',
+    cellRenderer: StudentFlags,
+    minWidth: 165,
+    sortable: false,
+    filter: 'agTextColumnFilter',
+  },
+  {
+    colId: 'recent_activity',
+    headerName: 'Activity, last 30 days',
+    valueGetter: ({ data }) => data?.recent_activity.reduce((sum, day) => sum + day.count, 0),
+    cellRenderer: StudentActivity,
+    minWidth: 200,
+    ...NUMBER,
+  },
+  {
+    colId: 'trend',
+    headerName: 'Trend',
+    valueGetter: ({ data }) => (data?.progress.trend ? TREND_LABEL[data.progress.trend] : ''),
+    sortable: false,
+    filter: 'agTextColumnFilter',
+    hide: true,
+  },
+  {
+    colId: 'attendance',
+    headerName: 'Attendance',
+    valueGetter: ({ data }) => data?.attendance,
+    cellRenderer: StudentAttendance,
+    minWidth: 145,
+    ...NUMBER,
+  },
+  { colId: 'rating', headerName: 'Mentor rating', valueGetter: ({ data }) => data?.rating.average, cellRenderer: StudentRating, ...NUMBER },
+  {
+    colId: 'feedback',
+    headerName: 'Feedback given',
+    valueGetter: ({ data }) => (data?.sessions_completed ? data.feedback_given / data.sessions_completed : null),
+    cellRenderer: StudentFeedback,
+    minWidth: 110,
+    ...NUMBER,
+    filter: false,
+  },
+  {
+    colId: 'engagement',
+    headerName: 'Engagement',
+    valueGetter: ({ data }) => data?.progress.engagement,
+    valueFormatter: asPercent,
+    hide: true,
+    ...NUMBER,
+  },
+  {
+    colId: 'initiative',
+    headerName: 'Initiative',
+    valueGetter: ({ data }) => data?.progress.initiative,
+    valueFormatter: asPercent,
+    hide: true,
+    ...NUMBER,
+  },
+];
 
 /** Admin insight: which mentors and students are doing well and which need support, colour-coded by band. */
 export function PerformancePanel({ period }: { period: InsightsPeriod }) {
@@ -229,8 +304,8 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
       <CardHeader>
         <CardTitle>Who's doing well, and who needs support</CardTitle>
         <CardDescription>
-          Bands come from ratings, replies and attendance in the selected period. Counts and ratings only: no messages, notes or feedback comments
-          (D-12).
+          Students have a progress score, and mentors are judged on ratings and replies in the selected period. Counts and ratings only: no messages,
+          notes or feedback comments (D-12).
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-5">
@@ -262,21 +337,15 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
                 <Section
                   rows={data.students}
                   noun="students"
-                  legend={STUDENT_LEGEND}
-                  head={
-                    <TableRow>
-                      <TableHead scope="col">Student</TableHead>
-                      <TableHead scope="col">Band</TableHead>
-                      <TableHead scope="col">Attendance</TableHead>
-                      <TableHead scope="col">Mentor rating</TableHead>
-                      <TableHead scope="col">Feedback given</TableHead>
-                    </TableRow>
-                  }
-                  row={StudentRow}
+                  guide={<ProgressGuide />}
+                  columns={STUDENT_COLUMNS}
+                  getRowId={(r) => String(r.student.id)}
+                  storageKey="insights-students"
                   footer={
                     data.students_without_mentorship > 0 && (
                       <p className="text-sm text-muted-foreground">
-                        {data.students_without_mentorship} verified student{data.students_without_mentorship === 1 ? '' : 's'} without a mentorship yet
+                        {data.students_without_mentorship} verified student{data.students_without_mentorship === 1 ? '' : 's'} without a mentorship
+                        yet
                         {data.students_without_mentorship === 1 ? " isn't" : " aren't"} listed.
                       </p>
                     )
@@ -287,17 +356,10 @@ export function PerformancePanel({ period }: { period: InsightsPeriod }) {
                 <Section
                   rows={data.mentors}
                   noun="mentors"
-                  legend={MENTOR_LEGEND}
-                  head={
-                    <TableRow>
-                      <TableHead scope="col">Mentor</TableHead>
-                      <TableHead scope="col">Band</TableHead>
-                      <TableHead scope="col">Rating</TableHead>
-                      <TableHead scope="col">Answered in time</TableHead>
-                      <TableHead scope="col">Sessions</TableHead>
-                    </TableRow>
-                  }
-                  row={MentorRow}
+                  guide={MENTOR_GUIDE}
+                  columns={MENTOR_COLUMNS}
+                  getRowId={(r) => String(r.mentor.id)}
+                  storageKey="insights-mentors"
                 />
               </TabsContent>
             </Tabs>

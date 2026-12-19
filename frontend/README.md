@@ -38,6 +38,7 @@ Sign in with the **Student**, **Mentor** or **Admin** shortcut on the sign-in pa
 | `npm run build` | Type-check, then build to `dist/` (must pass with no TypeScript errors before zipping) |
 | `npm run preview` | Serve the built `dist/` locally, on the same port |
 | `npm run typecheck` | Type-check only |
+| `npm run lint` | ESLint: TypeScript, React hooks and fast-refresh rules (`lint:fix` fixes what it can) |
 | `npm test` | Run all the tests (Vitest) |
 | `npm run test:coverage` | Run the tests and report coverage; fails if coverage drops below the thresholds in `vite.config.ts` |
 
@@ -71,7 +72,7 @@ Your changes are kept in this browser's local storage, so the demo survives a re
 5. **Tarun Bhat (rejected mentor):** Resubmit is disabled until you save a profile change (D-11).
 6. **Student or mentor:** The dashboard calendar marks each session by colour: amber needs you, green is agreed, blue is waiting for the other person, grey was held, red was missed. Pick a day to see its sessions, or use the arrow keys.
 7. **Mentor:** Add a step to **Career path** on your profile. Students see it as a timeline, newest first, ending with your verified BS graduation.
-8. **Admin:** On Insights, the top numbers turn green, amber or red against targets, and **Who's doing well, and who needs support** bands every mentor and student. Filter by band, switch the period, and read the reasons under each name.
+8. **Admin:** On Insights, the top numbers turn green, amber or red against targets, and **Who's doing well, and who needs support** bands every mentor and student. Filter by band, switch the period, and select a student's score to see how it was worked out.
 
 ## Pages
 
@@ -196,4 +197,4 @@ python scripts/playwright_load.py --base-url http://127.0.0.1:5173 --requests 30
 
 The end-to-end suite checks Student, Mentor and Admin sign-in/navigation, session persistence, role-based access and guest redirects. CI builds and type-checks the production bundle separately; browser interaction tests use the mock-mode dev server so the mock authentication flow is tested directly. The bounded navigation probe measures browser document-navigation latency and throughput; it is not an API/database load test, a Core Web Vitals audit, or a sustained production load test. Start with the documented low request count and use only a local or staging environment you are authorized to test.
 
-GitHub Actions runs the frontend typecheck, complete Vitest suite with configured coverage thresholds, production build, Chromium end-to-end suite and bounded navigation probe on frontend pull requests. A separate full-stack job runs the same browser suite against the real backend API with development sign-in enabled.
+GitHub Actions runs the frontend typecheck, lint, complete Vitest suite with configured coverage thresholds, production build, Chromium end-to-end suite and bounded navigation probe on frontend pull requests. A separate full-stack job runs the same browser suite against the real backend API with development sign-in enabled.

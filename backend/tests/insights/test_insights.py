@@ -249,19 +249,40 @@ def test_performance_bands_mentors_and_students(world: World) -> None:
         (zoya_id, "NEW", None),  # Suspended accounts stay; deactivated and unverified ones don't.
     ]
 
-    ravi_row, asha_row = results["students"]
+    asha_row, ravi_row = results["students"]  # HIGH, then NEW: the Progress Index (test_progress.py)
+    # 3 sessions held and 3 ratings given, all within the last 30 days.
+    recent = asha_row.pop("recent_activity")
+    assert (len(recent), sum(day["count"] for day in recent)) == (30, 6)
     assert asha_row == {
         "student": {"id": asha_id, "name": "Asha Rao", "role": "STUDENT", "avatar_url": AVATAR},
-        "band": "STEADY",  # Full attendance, but mentors' average of 4.0 isn't strong.
-        "reasons": ["Attended 3 of 3 agreed sessions", "Average rating 4.0 from 3 ratings"],
+        "band": "HIGH",
+        "reasons": [
+            "Attended 3 of 3 agreed sessions",
+            "Mentors rate them 4.0 on average (3 ratings)",
+            "Proposed 3 of 3 agreed sessions",
+        ],
+        # 3 of 3 has a Wilson centre of 0.763, and three 4s against a platform mean of 4.0 make 0.75. She proposed all
+        # three, so initiative is 0.763 too: 100 × (0.36·0.763 + 0.27·0.75 + 0.10·0.763) / 0.73 = 76. There's no
+        # complete week of activity yet.
+        "progress": {
+            "index": 76,
+            "trend": None,
+            "flags": [],
+            "attendance": 0.763,
+            "rating": 0.75,
+            "engagement": None,
+            "initiative": 0.763,
+        },
         "sessions_completed": 3,
         "sessions_missed": 0,
         "attendance": 1.0,
         "rating": {"count": 3, "average": 4.0, "min_count": 3},
         "feedback_given": 3,
     }
-    assert (ravi_row["student"]["id"], ravi_row["band"], ravi_row["attendance"]) == (ravi_id, "LOW", 0.5)
-    assert (ravi_row["sessions_completed"], ravi_row["sessions_missed"], ravi_row["feedback_given"]) == (1, 1, 0)
+    # 1 of 2 is too little to judge, whatever its index.
+    assert (ravi_row["student"]["id"], ravi_row["band"], ravi_row["progress"]["index"]) == (ravi_id, "NEW", 55)
+    assert (ravi_row["attendance"], ravi_row["sessions_completed"], ravi_row["sessions_missed"]) == (0.5, 1, 1)
+    assert ravi_row["feedback_given"] == 0
     assert results["students_without_mentorship"] == 1  # Tara
 
     assert priya.post(f"/api/v1/requests/{pending}/accept", json={}).status_code == 200
@@ -292,6 +313,73 @@ def test_performance_in_a_period(world: World) -> None:
     assert (mentor_row["requests_received"], mentor_row["rating"]["count"], mentor_row["median_reply_days"]) == (0, 0, None)
     assert (mentor_row["sessions_completed"], mentor_row["sessions_missed"]) == (0, 1)
     assert (student_row["attendance"], student_row["rating"]["count"], student_row["feedback_given"]) == (0.0, 1, 0)
+
+
+def _progress_of(world: World, student_id: int) -> dict:
+    row = next(row for row in _read(world, "performance")["students"] if row["student"]["id"] == student_id)
+    return {"band": row["band"], **row["progress"], "reasons": row["reasons"]}
+
+
+def test_progress_follows_weekly_activity_and_flags_a_gap_and_a_drop(world: World) -> None:
+    meera, meera_id = world.mentor("Meera Iyer")
+    asha, asha_id = world.student()
+    mentorship_id = world.mentorship(asha, meera, meera_id, mode="ONGOING")
+    messages = f"/api/v1/mentorships/{mentorship_id}/messages"
+    for week in range(9):  # A session every week, and 1 or 3 messages: activity 4 or 6.
+        session_id = world.held(asha, meera, mentorship_id)
+        world.rated(meera, session_id, 5)
+        for _ in range(1 if week % 2 else 3):
+            assert asha.post(messages, json={"body": "Thanks for today"}).status_code == 201
+        clock.advance(days=7)
+
+    recent = next(row for row in _read(world, "performance")["students"] if row["student"]["id"] == asha_id)["recent_activity"]
+    assert len(recent) == 30 and recent == sorted(recent, key=lambda day: day["date"])
+    # The last four sessions, 7 to 28 days ago, with 1, 3, 1 and 3 messages on the same days.
+    assert [day["count"] for day in recent if day["count"]] == [2, 4, 2, 4]
+
+    steady = _progress_of(world, asha_id)
+    assert (steady["band"], steady["trend"], steady["flags"]) == ("HIGH", "FLAT", [])
+    assert steady["engagement"] == 1.0 and steady["index"] >= 75
+
+    # Four silent weeks. 9 sessions in 91 days make a gap unusual after ln(20) / ((9 + 2) / (91 + 28)) = 32 days.
+    clock.advance(days=28)
+    quiet = _progress_of(world, asha_id)
+    assert (quiet["band"], quiet["trend"], quiet["flags"]) == ("LOW", "DOWN", ["OVERDUE_SESSION", "ACTIVITY_DROPPING"])
+    assert quiet["reasons"][:2] == [
+        "No session for 35 days, long for them (usually one every 11 days)",
+        "Less active than their usual for several weeks",
+    ]
+
+    exported = world.admin.get(f"{INSIGHTS}/export").text
+    assert "student progress flag,Asha Rao,OVERDUE_SESSION\nstudent progress flag,Asha Rao,ACTIVITY_DROPPING\n" in exported
+
+    booked = world.proposed(asha, mentorship_id, hours=24)
+    assert meera.post(f"/api/v1/sessions/{booked}/confirm", json={}).status_code == 200
+    assert _progress_of(world, asha_id)["flags"] == ["ACTIVITY_DROPPING"]  # A session is booked, so it isn't overdue.
+
+    assert asha.post(f"/api/v1/mentorships/{mentorship_id}/pause", json={}).status_code == 200
+    paused = _progress_of(world, asha_id)
+    assert paused["flags"] == []  # Only an active mentorship raises flags.
+
+
+def test_only_sessions_the_student_missed_count_against_them(world: World) -> None:
+    meera, meera_id = world.mentor("Meera Iyer")
+    asha, asha_id = world.student()
+    mentorship_id = world.mentorship(asha, meera, meera_id, mode="ONGOING")
+    world.held(asha, meera, mentorship_id)
+    for _ in range(3):
+        world.held(asha, meera, mentorship_id, missed=True, missed_by="MENTOR")
+
+    excused = _progress_of(world, asha_id)
+    assert excused["attendance"] == 0.635  # 1 of 1: the mentor's misses are left out.
+    assert (excused["band"], excused["flags"]) == ("NEW", [])
+    assert excused["reasons"][:3] == ["Attended 1 of 1 agreed session", "No mentor ratings yet", "Proposed 4 of 4 agreed sessions"]
+
+    for missed_by in ("STUDENT", "BOTH", "STUDENT"):
+        world.held(asha, meera, mentorship_id, missed=True, missed_by=missed_by)
+    blamed = _progress_of(world, asha_id)
+    assert (blamed["band"], blamed["flags"]) == ("LOW", ["ATTENDANCE_CONCERN"])
+    assert blamed["reasons"][0] == "Attended 1 of 4 agreed sessions"  # A miss by both counts too.
 
 
 # ---- Activity over time (D-16) ---------------------------------------------------------------
@@ -408,7 +496,8 @@ def test_the_export_has_every_insight(world: World) -> None:
         ["unmet demand", "Research", "1"],
         ["mentor performance", "Meera Iyer", "NEW"],
         ["mentor performance", f"'{formula}", "NEW"],
-        ["student performance", "Asha, the Third", "NEW"],
+        ["student performance", "Asha, the Third", "NEW"],  # 1 of 1 is too little to judge...
+        ["student progress index", "Asha, the Third", "63"],  # ...though 1 of 1 has a Wilson centre of 0.63.
     ]
 
     clock.advance(days=31)

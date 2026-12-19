@@ -5,11 +5,13 @@ import {
   CAREER_KINDS,
   DECLINE_REASONS,
   MODES,
+  MISSED_BY,
   MODES_OFFERED,
   REQUEST_STATUSES,
   STUDENT_LEVELS,
   TAG_TYPES,
   type ActivityInsight,
+  type DayCount,
   type AdminMentorshipView,
   type AdminUserRow,
   type AuditEntry,
@@ -40,6 +42,7 @@ import { addDays, clock, daysBetween } from '@/mocks/clock';
 import { nextId, type Db, type MentorshipRow, type RequestRow, type SessionRow, type UserRow } from '@/mocks/db';
 import { MATCH_WEIGHTS, relatedReason, similarity } from '@/mocks/semantics';
 import { coach } from '@/mocks/coach';
+import { ENGAGEMENT_MIN_WEEKS, RATING_PRIOR_FALLBACK, assess, baseline, weeklyActivity, type Evidence, type Platform, type Progress } from '@/mocks/progress';
 
 // Suggestion tiers, as in the backend's discovery/constants.py.
 const SUGGESTION_LIMIT = 10;
@@ -338,6 +341,12 @@ function ownSession(d: Db, user: UserRow, sessionId: number): { s: SessionRow; m
   return { s, m: ownMentorship(d, user, s.mentorship_id) };
 }
 
+/** Only the mentor says whether a session happened, so a student can't mark their own attendance, or rate a session
+ * that didn't take place. */
+function requireMentorOf(user: UserRow, m: MentorshipRow): void {
+  if (user.id !== m.mentor_id) forbidden('Only the mentor can mark whether a session happened.');
+}
+
 /** D-13: proposals and confirmations need an ACTIVE mentorship and two ACTIVE accounts. */
 function requireSessionsOpen(d: Db, m: MentorshipRow): void {
   if (m.status !== 'ACTIVE') {
@@ -480,6 +489,7 @@ function funnel(d: Db, period?: InsightsPeriod) {
 // Activity over time (D-16): days and weeks start at midnight India time, which has no daylight saving.
 const SIGN_IN_DAYS = 30;
 const ACTIVITY_WEEKS = 12;
+const RECENT_DAYS = 30;
 const INDIA_OFFSET_MS = 5.5 * 3_600_000;
 
 /** The date in India at `iso`, as YYYY-MM-DD. */
@@ -632,28 +642,104 @@ function mentorBand(rating: RatingSummary, answered: number, resolved: number): 
   return { band: high ? 'HIGH' : 'STEADY', reasons };
 }
 
-function studentBand(rating: RatingSummary, completed: number, missed: number): { band: PerformanceBand; reasons: string[] } {
-  const held = completed + missed;
-  const hasRating = rating.average !== null;
-  const hasSessions = held >= HEALTH.minEvidence;
-  const attendance = held ? completed / held : 0;
-  const lowAttendance = hasSessions && attendance < HEALTH.attendance.low;
-  const lowRating = hasRating && (rating.average as number) < HEALTH.rating.low;
-  const attended = held ? `Attended ${completed} of ${count(held, 'agreed session')}` : 'No agreed sessions due yet';
-  const rated = ratingFact(rating);
-  const reasons = lowRating && !lowAttendance ? [rated, attended] : [attended, rated];
-  if (!hasSessions && !hasRating) return { band: 'NEW', reasons };
-  if (lowAttendance || lowRating) return { band: 'LOW', reasons };
-  const strongRating = hasRating && (rating.average as number) >= HEALTH.rating.good;
-  const high =
-    hasSessions &&
-    attendance >= HEALTH.attendance.good &&
-    (!hasRating || strongRating) &&
-    (held >= HEALTH.highSessions || strongRating);
-  return { band: high ? 'HIGH' : 'STEADY', reasons };
-}
-
 const BAND_ORDER: Record<PerformanceBand, number> = { HIGH: 0, LOW: 1, STEADY: 2, NEW: 3 };
+
+const threePlaces = (part: number | null) => (part === null ? null : Math.round(part * 1000) / 1000);
+
+/** Each student's Progress Index from all their history up to now, and what they did on each recent day (backend insights/service.py `_progress`). */
+function studentProgress(d: Db, studentIds: number[]): Map<number, Progress & { recent: DayCount[] }> {
+  const now = clock.nowIso();
+  const thisWeek = mondayOf(indiaDay(now));
+  const weekOf = (iso: string) => mondayOf(indiaDay(iso));
+  const mentorshipById = new Map(d.mentorships.map((m) => [m.id, m]));
+  const sessionById = new Map(d.sessions.map((s) => [s.id, s]));
+  const mentorRatings = d.feedback.filter((f) => {
+    const session = sessionById.get(f.session_id);
+    return session !== undefined && mentorshipById.get(session.mentorship_id)?.mentor_id === f.given_by;
+  });
+
+  const recentDays = Array.from({ length: RECENT_DAYS }, (_, i) => shiftDay(indiaDay(now), i - RECENT_DAYS + 1));
+  const recent = new Map<number, DayCount[]>();
+  const evidence = new Map<number, Evidence>();
+  for (const studentId of studentIds) {
+    const mentorships = d.mentorships.filter((m) => m.student_id === studentId);
+    const ids = new Set(mentorships.map((m) => m.id));
+    const sessions = d.sessions.filter((s) => ids.has(s.mentorship_id));
+    const sessionIds = new Set(sessions.map((s) => s.id));
+    const completed = sessions.filter((s) => s.status === 'COMPLETED');
+    const agreed = sessions.filter((s) => s.confirmed_at !== null);
+    const feedbackGiven = d.feedback.filter((f) => sessionIds.has(f.session_id) && f.given_by === studentId);
+    const messageTimes = d.messages.filter((m) => m.sender_id === studentId).map((m) => m.created_at);
+
+    const perDay = new Map<string, number>();
+    for (const iso of [...completed.map((s) => s.scheduled_at), ...messageTimes, ...feedbackGiven.map((f) => f.created_at)]) {
+      perDay.set(indiaDay(iso), (perDay.get(indiaDay(iso)) ?? 0) + 1);
+    }
+    recent.set(studentId, recentDays.map((date) => ({ date, count: perDay.get(date) ?? 0 })));
+
+    // Complete India-time weeks from the one their first mentorship began in. With no open mentorship left, they
+    // stop at the week the last ended in.
+    const weeks: number[] = [];
+    if (mentorships.length) {
+      const open = mentorships.some((m) => m.status === 'ACTIVE' || m.status === 'PAUSED');
+      const lastEnd = mentorships.map((m) => m.ended_at ?? now).sort().at(-1)!;
+      const end = open ? thisWeek : [thisWeek, shiftDay(weekOf(lastEnd), 7)].sort()[0]!;
+      const tally = (moments: string[]) => {
+        const counts = new Map<string, number>();
+        for (const iso of moments) counts.set(weekOf(iso), (counts.get(weekOf(iso)) ?? 0) + 1);
+        return (week: string) => counts.get(week) ?? 0;
+      };
+      const held = tally(completed.map((s) => s.scheduled_at));
+      const sent = tally(messageTimes);
+      const rated = tally(feedbackGiven.map((f) => f.created_at));
+      for (let week = weekOf(mentorships.map((m) => m.started_at).sort()[0]!); week < end; week = shiftDay(week, 7)) {
+        weeks.push(weeklyActivity(held(week), sent(week), rated(week)));
+      }
+    }
+
+    // The overdue-session flag looks at ACTIVE mentorships only, and not when a session in one is booked.
+    const active = mentorships.filter((m) => m.status === 'ACTIVE');
+    const activeIds = new Set(active.map((m) => m.id));
+    const theirs = sessions.filter((s) => activeIds.has(s.mentorship_id));
+    let overdue: Evidence['overdue'] = null;
+    if (active.length && !theirs.some((s) => s.status === 'SCHEDULED' && s.scheduled_at > now)) {
+      const start = active.map((m) => m.started_at).sort()[0]!;
+      const heldAt = theirs.filter((s) => s.status === 'COMPLETED').map((s) => s.scheduled_at);
+      overdue = {
+        sessions: heldAt.length,
+        active_days: daysBetween(start, now),
+        days_since: daysBetween(heldAt.length ? heldAt.sort().at(-1)! : start, now),
+      };
+    }
+
+    evidence.set(studentId, {
+      completed: completed.length,
+      missed: sessions.filter((s) => s.status === 'MISSED' && s.missed_by !== 'MENTOR').length,
+      ratings: d.feedback.filter((f) => sessionIds.has(f.session_id) && f.given_by !== studentId).map((f) => f.rating),
+      weeks,
+      active: active.length > 0,
+      overdue,
+      agreed: agreed.length,
+      proposed: agreed.filter((s) => s.proposed_by === studentId).length,
+    });
+  }
+
+  const baselines = [...evidence.values()]
+    .filter((found) => found.weeks.length >= ENGAGEMENT_MIN_WEEKS)
+    .map((found) => baseline(found.weeks).mean)
+    .sort((a, b) => a - b);
+  const middle = Math.floor(baselines.length / 2);
+  const platform: Platform = {
+    rating_mean: mentorRatings.length ? mentorRatings.reduce((sum, f) => sum + f.rating, 0) / mentorRatings.length : RATING_PRIOR_FALLBACK,
+    activity_median: !baselines.length
+      ? 0
+      : baselines.length % 2
+        ? baselines[middle]!
+        : (baselines[middle - 1]! + baselines[middle]!) / 2,
+    rating_min_count: d.settings.rating_min_count,
+  };
+  return new Map([...evidence].map(([studentId, found]) => [studentId, { ...assess(found, platform), recent: recent.get(studentId)! }]));
+}
 
 function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
   const start = periodStart(period);
@@ -708,27 +794,39 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
 
   const verifiedStudents = d.users.filter((u) => u.role === 'STUDENT' && counted(u));
   const withMentorship = verifiedStudents.filter((u) => d.mentorships.some((m) => m.student_id === u.id));
+  const assessed = studentProgress(d, withMentorship.map((u) => u.id));
   const students = withMentorship
     .map((u): StudentPerformanceRow => {
-      const sessions = sessionsOf(u.id, 'student_id');
+      // A session only the mentor missed isn't the student's.
+      const sessions = sessionsOf(u.id, 'student_id').filter((s) => !(s.status === 'MISSED' && s.missed_by === 'MENTOR'));
       const completed = sessions.filter((s) => s.status === 'COMPLETED');
       const missed = sessions.length - completed.length;
-      const rating = ratingOf(ratingsOf(u.id, 'student_id'), min);
+      const found = assessed.get(u.id)!;
       return {
         student: person(d, u.id),
-        ...studentBand(rating, completed.length, missed),
+        band: found.band,
+        reasons: found.reasons,
+        progress: {
+          index: found.index,
+          trend: found.trend,
+          flags: found.flags,
+          attendance: threePlaces(found.attendance),
+          rating: threePlaces(found.rating),
+          engagement: threePlaces(found.engagement),
+          initiative: threePlaces(found.initiative),
+        },
         sessions_completed: completed.length,
         sessions_missed: missed,
         attendance: sessions.length ? completed.length / sessions.length : null,
-        rating,
+        rating: ratingOf(ratingsOf(u.id, 'student_id'), min),
         feedback_given: completed.filter((s) => d.feedback.some((f) => f.session_id === s.id && f.given_by === u.id)).length,
+        recent_activity: found.recent,
       };
     })
     .sort(
       (a, b) =>
         BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
-        (b.attendance ?? 0) - (a.attendance ?? 0) ||
-        b.sessions_completed - a.sessions_completed ||
+        (b.progress.index ?? -1) - (a.progress.index ?? -1) ||
         a.student.name.localeCompare(b.student.name),
     );
 
@@ -1423,6 +1521,7 @@ export const mockApi: Api = {
         confirmed_at: null,
         created_at: clock.nowIso(),
         completed_at: null,
+        missed_by: null,
       };
       d.sessions.push(row);
       touch(m);
@@ -1489,6 +1588,7 @@ export const mockApi: Api = {
     handle((d) => {
       const user = requireRole(d, 'STUDENT', 'MENTOR');
       const { s, m } = ownSession(d, user, sessionId);
+      requireMentorOf(user, m);
       if (s.status !== 'SCHEDULED') conflict('INVALID_TRANSITION', `This session is ${s.status.toLowerCase()}.`);
       if (s.scheduled_at > clock.nowIso()) conflict('TOO_EARLY', 'You can mark a session complete once its time has passed.');
       s.status = 'COMPLETED';
@@ -1504,13 +1604,16 @@ export const mockApi: Api = {
       return sessionView(d, s, user.id);
     }),
 
-  markSessionMissed: (sessionId) =>
+  markSessionMissed: (sessionId, missedBy) =>
     handle((d) => {
       const user = requireRole(d, 'STUDENT', 'MENTOR');
+      if (!MISSED_BY.includes(missedBy)) invalid('Say who missed the session.', { missed_by: 'required' });
       const { s, m } = ownSession(d, user, sessionId);
+      requireMentorOf(user, m);
       if (s.status !== 'SCHEDULED') conflict('INVALID_TRANSITION', `This session is ${s.status.toLowerCase()}.`);
       if (s.scheduled_at > clock.nowIso()) conflict('TOO_EARLY', 'You can mark a session missed once its time has passed.');
       s.status = 'MISSED';
+      s.missed_by = missedBy;
       touch(m);
       audit(d, user.id, 'SESSION', s.id, 'MISSED', 'SCHEDULED', 'MISSED');
       return sessionView(d, s, user.id);
@@ -1881,6 +1984,9 @@ export const mockApi: Api = {
         ...unmetDemand(d).map((u) => ['unmet demand', u.tag.name, u.students]),
         ...perf.mentors.map((r) => ['mentor performance', r.mentor.name, r.band]),
         ...perf.students.map((r) => ['student performance', r.student.name, r.band]),
+        // As of now, whatever the period. Blank with no data yet.
+        ...perf.students.map((r) => ['student progress index', r.student.name, r.progress.index ?? '']),
+        ...perf.students.flatMap((r) => r.progress.flags.map((flag) => ['student progress flag', r.student.name, flag])),
       ];
       return lines.map((row) => row.map(csvEscape).join(',')).join('\n');
     }),

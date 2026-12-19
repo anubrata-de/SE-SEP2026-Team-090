@@ -8,14 +8,17 @@ import type {
   Mode,
   ModesOffered,
   MentorshipStatus,
+  MissedBy,
   NotificationType,
   PerformanceBand,
+  ProgressFlag,
   ReportStatus,
   RequestStatus,
   Role,
   SessionStatus,
   StudentLevel,
   TagType,
+  Trend,
   VerificationStatus,
 } from '@/types/status';
 
@@ -336,6 +339,8 @@ export interface Session {
   confirmed_at: IsoDate | null;
   created_at: IsoDate;
   completed_at: IsoDate | null;
+  /** Who the mentor said missed it. Null unless MISSED, and for sessions marked before this was asked. */
+  missed_by: MissedBy | null;
   feedback: {
     open: boolean;
     closes_at: IsoDate | null;
@@ -547,10 +552,28 @@ export interface MentorPerformanceRow {
 }
 
 /** A student's results for the period. Counts only (D-12). */
+/** The Progress Index (PROGRESS-TRACKING.md), as of now: from all of a student's history, whatever the period. */
+export interface StudentProgress {
+  /** 0 to 100; null until an agreed session is due. */
+  index: number | null;
+  /** Null until there are 5 complete weeks of activity. */
+  trend: Trend | null;
+  flags: ProgressFlag[];
+  /** The parts of the index, each 0 to 1, null without data. */
+  attendance: number | null;
+  rating: number | null;
+  engagement: number | null;
+  /** The share of agreed sessions the student proposed. */
+  initiative: number | null;
+}
+
 export interface StudentPerformanceRow {
   student: PersonSummary;
+  /** From the Progress Index: 75+ HIGH, 50 to 74 STEADY, under 50 or any flag LOW, too little evidence NEW. */
   band: PerformanceBand;
+  /** The facts behind the index, the ones behind a flag first. */
   reasons: string[];
+  progress: StudentProgress;
   sessions_completed: number;
   sessions_missed: number;
   /** completed / (completed + missed); null before any agreed session has happened. */
@@ -559,6 +582,11 @@ export interface StudentPerformanceRow {
   rating: RatingSummary;
   /** Completed sessions this student has rated. */
   feedback_given: number;
+  /**
+   * What they did on each of the last 30 days, oldest first, today last, whatever the period: sessions held, messages
+   * sent (counted, never read) and feedback given. No sign-ins (D-16).
+   */
+  recent_activity: DayCount[];
 }
 
 export interface PerformanceInsight {
