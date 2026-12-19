@@ -634,6 +634,7 @@ describe('admin performance insights', () => {
   it('bands students by their Progress Index, with its reasons', async () => {
     await as(ADMIN);
     const { students } = await api.getPerformance();
+    expect(students.every((row) => row.recent_activity.length === 30)).toBe(true);
     const row = (name: string) => students.find((r) => r.student.name === name)!;
     // 3 of 3 sessions, all proposed by her mentor, and three 5s from mentors, more active lately.
     expect(row('Nandini Reddy')).toMatchObject({ band: 'STEADY', progress: { index: 68, trend: 'UP', flags: [] } });

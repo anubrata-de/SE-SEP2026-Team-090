@@ -6189,6 +6189,11 @@ components:
         feedback_given:
           type: integer
           title: Feedback Given
+        recent_activity:
+          items:
+            $ref: '#/components/schemas/DayCount'
+          type: array
+          title: Recent Activity
       type: object
       required:
       - student
@@ -6200,6 +6205,7 @@ components:
       - attendance
       - rating
       - feedback_given
+      - recent_activity
       title: StudentPerformanceRow
     StudentProfileIn:
       properties:

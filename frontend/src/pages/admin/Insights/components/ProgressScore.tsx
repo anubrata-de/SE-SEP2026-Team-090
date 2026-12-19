@@ -1,12 +1,11 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { PROGRESS_FLAG_LABEL, TREND_LABEL } from '@/constants/labels';
+import { PROGRESS_FLAG_LABEL } from '@/constants/labels';
 import { RULES } from '@/constants/rules';
-import { BAND_LABEL, TONE } from '@/constants/tone';
-import { cn } from '@/utils/cn';
+import { BAND_LABEL } from '@/constants/tone';
 import { HEALTH, percent } from '@/utils/health';
-import type { StudentPerformanceRow, Trend } from '@/types';
-import { BandBadge } from './BandBadge';
+import type { PerformanceBand, StudentPerformanceRow } from '@/types';
+import { BandBadge, BandMark } from './BandBadge';
+import { RecentActivityChart } from './RecentActivity';
 
 const WEIGHTS = HEALTH.progressWeights;
 const { high: HIGH, steady: STEADY, minDue: MIN_DUE, minWeeks: MIN_WEEKS } = HEALTH.progress;
@@ -25,21 +24,33 @@ const MISSING: Record<(typeof PARTS)[number]['key'], string> = {
   initiative: 'No agreed session yet',
 };
 
-const TREND_ICON: Record<Trend, LucideIcon> = { UP: ArrowUpRight, FLAT: ArrowRight, DOWN: ArrowDownRight };
-const TREND_TONE: Record<Trend, string> = { UP: TONE.success.text, FLAT: 'text-muted-foreground', DOWN: TONE.destructive.text };
+const BAND_KEY: [PerformanceBand, string][] = [
+  ['HIGH', `${HIGH} or more`],
+  ['STEADY', `${STEADY} to ${HIGH - 1}`],
+  ['LOW', `under ${STEADY}, or anything under "Needs help with"`],
+  ['NEW', 'too early to tell'],
+];
 
 /** What the score means, above the table that shows it. */
 export function ProgressGuide() {
   return (
-    <div className="flex max-w-prose flex-col gap-2 text-[15px]">
-      <p>
+    <div className="flex flex-col gap-3 text-[15px]">
+      <p className="max-w-prose">
         <strong className="font-semibold">Progress is a score out of 100 for how a student's mentoring is going.</strong> It adds up attendance (
         {percent(WEIGHTS.attendance)}), mentors' ratings ({percent(WEIGHTS.rating)}), recent activity ({percent(WEIGHTS.engagement)}) and how many
         sessions they propose ({percent(WEIGHTS.initiative)}). Select a score to see how it was worked out.
       </p>
-      <p className="text-sm text-muted-foreground">
-        High is {HIGH} or more and Steady is {STEADY} to {HIGH - 1}. Needs support is under {STEADY}, or any score with something listed under Needs
-        help. The arrow compares their activity with a month ago. The score uses their whole history, whatever the period.
+      <ul aria-label="What the icons mean" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+        {BAND_KEY.map(([band, meaning]) => (
+          <li key={band} className="flex items-center gap-2">
+            <BandBadge band={band} />
+            {meaning}
+          </li>
+        ))}
+      </ul>
+      <p className="max-w-prose text-sm text-muted-foreground">
+        The score uses their whole history, whatever the period. The activity line counts sessions held, messages sent and feedback given on each of
+        the last 30 days. Messages are counted, never read.
       </p>
     </div>
   );
@@ -113,7 +124,14 @@ function ScoreDialog({ row }: { row: StudentPerformanceRow }) {
   // The API puts the reason behind each flag first, in the same order as the flags.
   const facts = row.reasons.slice(flags.length);
   return (
-    <DialogContent>
+    <DialogContent
+      className="focus:outline-none"
+      // The activity chart would be focused first, which opens its tooltip. Start at the top instead.
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLElement).focus();
+      }}
+    >
       <DialogHeader>
         <DialogTitle>
           {row.student.name}: {index === null ? 'no score yet' : `${index} out of 100`}
@@ -139,6 +157,7 @@ function ScoreDialog({ row }: { row: StudentPerformanceRow }) {
           </p>
         </>
       )}
+      <RecentActivityChart days={row.recent_activity} />
       {facts.length > 0 && (
         <div className="flex flex-col gap-1.5 text-[15px]">
           <h3 className="font-semibold">What we know</h3>
@@ -153,33 +172,28 @@ function ScoreDialog({ row }: { row: StudentPerformanceRow }) {
   );
 }
 
-/** A student's score, which opens how it was worked out, with the trend and the band. */
+/** A student's score, which opens how it was worked out, and the icon of their band. */
 export function ProgressCell({ row }: { row: StudentPerformanceRow }) {
-  const { index, trend } = row.progress;
-  const Arrow = trend ? TREND_ICON[trend] : null;
+  const { index } = row.progress;
   return (
-    // Two lines, so the band can't push the score out of the cell. The grid's own line height is for one.
-    <div className="flex flex-col items-start gap-1.5 py-3 leading-normal">
-      <div className="flex items-center gap-2 whitespace-nowrap">
-        <Dialog>
-          <DialogTrigger
-            aria-label={`${row.student.name}: ${index === null ? 'no score yet' : `${index} out of 100`}. See how it was worked out`}
-            className="rounded underline decoration-dotted decoration-muted-foreground underline-offset-4 hover:text-primary hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {index === null ? (
-              <span className="text-sm text-muted-foreground">No score yet</span>
-            ) : (
-              <span className="tabular-nums">
-                <span className="text-lg font-semibold">{index}</span>
-                <span className="text-sm text-muted-foreground">/100</span>
-              </span>
-            )}
-          </DialogTrigger>
-          <ScoreDialog row={row} />
-        </Dialog>
-        {Arrow && trend && <Arrow role="img" aria-label={TREND_LABEL[trend]} className={cn('size-4', TREND_TONE[trend])} />}
-      </div>
-      <BandBadge band={row.band} />
+    <div className="flex items-center gap-2.5 whitespace-nowrap">
+      <Dialog>
+        <DialogTrigger
+          aria-label={`${row.student.name}: ${index === null ? 'no score yet' : `${index} out of 100`}. See how it was worked out`}
+          className="rounded underline decoration-dotted decoration-muted-foreground underline-offset-4 hover:text-primary hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {index === null ? (
+            <span className="text-sm text-muted-foreground">No score yet</span>
+          ) : (
+            <span className="tabular-nums">
+              <span className="text-lg font-semibold">{index}</span>
+              <span className="text-sm text-muted-foreground">/100</span>
+            </span>
+          )}
+        </DialogTrigger>
+        <ScoreDialog row={row} />
+      </Dialog>
+      <BandMark band={row.band} />
     </div>
   );
 }

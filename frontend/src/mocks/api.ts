@@ -11,6 +11,7 @@ import {
   STUDENT_LEVELS,
   TAG_TYPES,
   type ActivityInsight,
+  type DayCount,
   type AdminMentorshipView,
   type AdminUserRow,
   type AuditEntry,
@@ -488,6 +489,7 @@ function funnel(d: Db, period?: InsightsPeriod) {
 // Activity over time (D-16): days and weeks start at midnight India time, which has no daylight saving.
 const SIGN_IN_DAYS = 30;
 const ACTIVITY_WEEKS = 12;
+const RECENT_DAYS = 30;
 const INDIA_OFFSET_MS = 5.5 * 3_600_000;
 
 /** The date in India at `iso`, as YYYY-MM-DD. */
@@ -644,8 +646,8 @@ const BAND_ORDER: Record<PerformanceBand, number> = { HIGH: 0, LOW: 1, STEADY: 2
 
 const threePlaces = (part: number | null) => (part === null ? null : Math.round(part * 1000) / 1000);
 
-/** Each student's Progress Index from all their history up to now (backend insights/service.py `_progress`). */
-function studentProgress(d: Db, studentIds: number[]): Map<number, Progress> {
+/** Each student's Progress Index from all their history up to now, and what they did on each recent day (backend insights/service.py `_progress`). */
+function studentProgress(d: Db, studentIds: number[]): Map<number, Progress & { recent: DayCount[] }> {
   const now = clock.nowIso();
   const thisWeek = mondayOf(indiaDay(now));
   const weekOf = (iso: string) => mondayOf(indiaDay(iso));
@@ -656,6 +658,8 @@ function studentProgress(d: Db, studentIds: number[]): Map<number, Progress> {
     return session !== undefined && mentorshipById.get(session.mentorship_id)?.mentor_id === f.given_by;
   });
 
+  const recentDays = Array.from({ length: RECENT_DAYS }, (_, i) => shiftDay(indiaDay(now), i - RECENT_DAYS + 1));
+  const recent = new Map<number, DayCount[]>();
   const evidence = new Map<number, Evidence>();
   for (const studentId of studentIds) {
     const mentorships = d.mentorships.filter((m) => m.student_id === studentId);
@@ -665,6 +669,13 @@ function studentProgress(d: Db, studentIds: number[]): Map<number, Progress> {
     const completed = sessions.filter((s) => s.status === 'COMPLETED');
     const agreed = sessions.filter((s) => s.confirmed_at !== null);
     const feedbackGiven = d.feedback.filter((f) => sessionIds.has(f.session_id) && f.given_by === studentId);
+    const messageTimes = d.messages.filter((m) => m.sender_id === studentId).map((m) => m.created_at);
+
+    const perDay = new Map<string, number>();
+    for (const iso of [...completed.map((s) => s.scheduled_at), ...messageTimes, ...feedbackGiven.map((f) => f.created_at)]) {
+      perDay.set(indiaDay(iso), (perDay.get(indiaDay(iso)) ?? 0) + 1);
+    }
+    recent.set(studentId, recentDays.map((date) => ({ date, count: perDay.get(date) ?? 0 })));
 
     // Complete India-time weeks from the one their first mentorship began in. With no open mentorship left, they
     // stop at the week the last ended in.
@@ -679,7 +690,7 @@ function studentProgress(d: Db, studentIds: number[]): Map<number, Progress> {
         return (week: string) => counts.get(week) ?? 0;
       };
       const held = tally(completed.map((s) => s.scheduled_at));
-      const sent = tally(d.messages.filter((m) => m.sender_id === studentId).map((m) => m.created_at));
+      const sent = tally(messageTimes);
       const rated = tally(feedbackGiven.map((f) => f.created_at));
       for (let week = weekOf(mentorships.map((m) => m.started_at).sort()[0]!); week < end; week = shiftDay(week, 7)) {
         weeks.push(weeklyActivity(held(week), sent(week), rated(week)));
@@ -727,7 +738,7 @@ function studentProgress(d: Db, studentIds: number[]): Map<number, Progress> {
         : (baselines[middle - 1]! + baselines[middle]!) / 2,
     rating_min_count: d.settings.rating_min_count,
   };
-  return new Map([...evidence].map(([studentId, found]) => [studentId, assess(found, platform)]));
+  return new Map([...evidence].map(([studentId, found]) => [studentId, { ...assess(found, platform), recent: recent.get(studentId)! }]));
 }
 
 function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
@@ -809,6 +820,7 @@ function performance(d: Db, period?: InsightsPeriod): PerformanceInsight {
         attendance: sessions.length ? completed.length / sessions.length : null,
         rating: ratingOf(ratingsOf(u.id, 'student_id'), min),
         feedback_given: completed.filter((s) => d.feedback.some((f) => f.session_id === s.id && f.given_by === u.id)).length,
+        recent_activity: found.recent,
       };
     })
     .sort(

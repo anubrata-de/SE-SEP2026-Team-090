@@ -382,22 +382,21 @@ describe("who's doing well, and who needs support", () => {
     expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeTruthy();
 
     const flagged = rowOf('Student Flagged');
-    expect(within(flagged).getByText('Needs support')).toBeTruthy();
+    expect(within(flagged).getByRole('img', { name: 'Needs support' })).toBeTruthy(); // An icon, named on hover
+    expect(within(flagged).queryByText('Needs support')).toBeNull();
     expect(within(flagged).getByText('58')).toBeTruthy();
-    expect(within(flagged).getByRole('img', { name: 'Less active than a month ago' })).toBeTruthy();
-    const flags = within(flagged).getByRole('list', { name: 'Needs help' });
+    const flags = within(flagged).getByRole('list', { name: 'Needs help with' });
     expect(within(flags).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Overdue session', 'Activity dropping']);
     // The columns show the facts, so they aren't repeated under the name.
     expect(flagged.textContent).not.toContain('Attended 6 of 6 agreed sessions');
 
     const rising = rowOf('Student Rising');
     expect(within(rising).getByText('81')).toBeTruthy();
-    expect(within(rising).getByRole('img', { name: 'More active than a month ago' })).toBeTruthy();
-    expect(within(rising).queryByRole('list', { name: 'Needs help' })).toBeNull();
+    expect(within(rising).getByRole('img', { name: 'High' })).toBeTruthy();
+    expect(within(rising).queryByRole('list', { name: 'Needs help with' })).toBeNull();
 
     const fresh = rowOf('Student New');
-    expect(within(fresh).getByText('Not enough data')).toBeTruthy();
-    expect(within(fresh).queryByRole('img')).toBeNull(); // No trend yet, and no number.
+    expect(within(fresh).getByRole('img', { name: 'Not enough data' })).toBeTruthy();
     expect(within(fresh).getByText('No score yet')).toBeTruthy();
     expect(screen.getByText(/^Progress is a score out of 100/)).toBeTruthy();
 
@@ -434,6 +433,44 @@ describe('the performance columns', () => {
     await waitFor(() => expect(column('band')).toEqual([...Array(4).fill('High'), ...Array(2).fill('Needs support'), ...Array(2).fill('Steady')]));
     await user.click(screen.getByText('Band', { selector: '.ag-header-cell-text' }));
     await waitFor(() => expect(new Set(column('band'))).toEqual(new Set(['Not enough data'])));
+  });
+
+  it("draws each student's last 30 days, and names the band's icon on hover", async () => {
+    await signIn('admin');
+    const base = await real.getPerformance({ period: 'all' });
+    const s = base.students[0]!;
+    expect(s.recent_activity).toHaveLength(30);
+    const days = Array.from({ length: 30 }, (_, i) => ({
+      date: new Date(Date.UTC(2026, 10, 13 + i)).toISOString().slice(0, 10), // 13 Nov to 12 Dec
+      count: i === 15 ? 4 : i === 28 ? 1 : 0,
+    }));
+    vi.spyOn(mockApi, 'getPerformance').mockResolvedValue({
+      ...base,
+      students: [
+        { ...s, student: { ...s.student, name: 'Student Busy' }, band: 'HIGH', recent_activity: days },
+        { ...s, student: { ...s.student, id: -2, name: 'Student Quiet' }, recent_activity: days.map((day) => ({ ...day, count: 0 })) },
+      ],
+    });
+    const { user } = await open();
+    const rowOf = (name: string) => screen.getByText(name).closest('.ag-row') as HTMLElement;
+    await screen.findByText('Student Busy');
+    expect(within(rowOf('Student Quiet')).getByText('No activity')).toBeTruthy();
+    const line = within(rowOf('Student Busy')).getByRole('img', { name: '5 actions in the last 30 days' });
+    const tooltip = () => document.querySelector('[data-radix-popper-content-wrapper]')?.textContent ?? '';
+    await user.hover(within(line).getAllByTestId('point')[15]!);
+    await waitFor(() => expect(tooltip()).toContain('4 actions · Sat 28 Nov'));
+    await user.unhover(line);
+    await waitFor(() => expect(tooltip()).toBe(''));
+    await user.hover(within(rowOf('Student Busy')).getByRole('img', { name: 'High' }));
+    await waitFor(() => expect(tooltip()).toContain('High'));
+
+    // The breakdown has the same line, which the arrow keys read.
+    await user.click(screen.getByRole('button', { name: /^Student Busy:/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(document.activeElement).toBe(dialog); // Not the chart, which would open its tooltip.
+    act(() => within(dialog).getByRole('group', { name: /^Activity, last 30 days/ }).focus());
+    await user.keyboard('{ArrowLeft}');
+    expect(within(dialog).getByText('1 action, Fri 11 Dec')).toBeTruthy();
   });
 
   it('keeps more detail in columns that start hidden', async () => {

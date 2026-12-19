@@ -213,7 +213,7 @@ Anything else is refused with `EMAIL_NOT_ALLOWED`. The patterns are settings (`S
 | GET | `/api/v1/admin/insights/response-times` | Admin | Median days to accept or decline, the replies grouped by how long they took, and the requests that expired with no reply |
 | GET | `/api/v1/admin/insights/unmet-demand` | Admin | The pathways and domains that verified students chose but no mentor with a free place covers. Always the current state |
 | GET | `/api/v1/admin/insights/feedback` | Admin | The number of ratings given, their average, and the count of each from 5 to 1. Never the comments |
-| GET | `/api/v1/admin/insights/performance` | Admin | Mentors, and students with a mentorship, banded `HIGH`, `LOW`, `STEADY` or `NEW`, with the counts and reasons. Students also get their Progress Index, trend and flags. See "Insights" below |
+| GET | `/api/v1/admin/insights/performance` | Admin | Mentors, and students with a mentorship, banded `HIGH`, `LOW`, `STEADY` or `NEW`, with the counts and reasons. Students also get their Progress Index, trend and flags, and how much they did on each of the last 30 days. See "Insights" below |
 | GET | `/api/v1/admin/insights/export` | Admin | Every insight as one CSV (`section,metric,value`) |
 | GET | `/api/v1/admin/audit-log` | Admin | One row per change, newest first, 25 per page. Filters: `entity_type`, `entity_id`. `actor` is null for the system. Read-only (R11) |
 

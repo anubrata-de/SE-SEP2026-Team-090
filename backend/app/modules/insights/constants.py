@@ -129,5 +129,7 @@ CSV_COLUMNS = ("section", "metric", "value")
 # happened in each of the last ACTIVITY_WEEKS weeks, Monday to Sunday, this week included.
 SIGN_IN_DAYS = 30
 ACTIVITY_WEEKS = 12
+# Each student's own activity on the performance table covers this many days, today included.
+RECENT_DAYS = 30
 # Days and weeks start at midnight India time, where IITM's students and alumni are. India has no daylight saving.
 ACTIVITY_TIMEZONE = timezone(timedelta(hours=5, minutes=30), "IST")

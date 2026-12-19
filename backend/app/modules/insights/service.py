@@ -35,6 +35,7 @@ from app.modules.insights.constants import (
     ENGAGEMENT_MIN_WEEKS,
     PERIOD_DAYS,
     RATING_PRIOR_FALLBACK,
+    RECENT_DAYS,
     REPLY_BUCKETS,
     SIGN_IN_DAYS,
     InsightsPeriod,
@@ -336,7 +337,7 @@ def performance(db: Session, period: InsightsPeriod) -> PerformanceInsight:
     students: list[StudentPerformanceRow] = []
     for user in listed:
         completed, missed = sessions[user.id][SessionStatus.COMPLETED], sessions[user.id][SessionStatus.MISSED]
-        found = assessed[user.id]
+        found, recent = assessed[user.id]
         students.append(
             StudentPerformanceRow(
                 student=PersonSummary.model_validate(user),
@@ -356,6 +357,7 @@ def performance(db: Session, period: InsightsPeriod) -> PerformanceInsight:
                 attendance=_share(completed, missed),
                 rating=ratings.get(user.id, unrated),
                 feedback_given=rated.get(user.id, 0),
+                recent_activity=recent,
             )
         )
     students.sort(
@@ -384,9 +386,9 @@ def _monday(moment: datetime) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def _progress(db: Session, student_ids: list[int], rules: Rules) -> dict[int, progress.Progress]:
-    """Each student's Progress Index, from all their history up to now: counts and dates only, never what anyone
-    wrote (D-12), and no sign-ins (D-16)."""
+def _progress(db: Session, student_ids: list[int], rules: Rules) -> dict[int, tuple[progress.Progress, list[DayCount]]]:
+    """Each student's Progress Index, from all their history up to now, and what they did on each recent day: counts
+    and dates only, never what anyone wrote (D-12), and no sign-ins (D-16)."""
     if not student_ids:
         return {}
     now = utcnow()
@@ -441,6 +443,7 @@ def _progress(db: Session, student_ids: list[int], rules: Rules) -> dict[int, pr
     rating_mean = db.scalar(mentor_ratings)
 
     evidence: dict[int, progress.Evidence] = {}
+    recent: dict[int, list[DayCount]] = {}
     for student in student_ids:
         mentorships = mentorships_of[student]
         sessions = sessions_of[student]
@@ -457,6 +460,7 @@ def _progress(db: Session, student_ids: list[int], rules: Rules) -> dict[int, pr
             agreed=len(agreed),
             proposed=sum(row.proposed_by_id == student for row in agreed),
         )
+        recent[student] = _recent_activity(now, completed, messages_by[student], feedback_by[student])
     baselines = sorted(
         progress.baseline(found.weeks)[0] for found in evidence.values() if len(found.weeks) >= ENGAGEMENT_MIN_WEEKS
     )
@@ -465,7 +469,18 @@ def _progress(db: Session, student_ids: list[int], rules: Rules) -> dict[int, pr
         activity_median=statistics.median(baselines) if baselines else 0.0,
         rating_min_count=rules.rating_min_count,
     )
-    return {student: progress.assess(found, platform) for student, found in evidence.items()}
+    return {student: (progress.assess(found, platform), recent[student]) for student, found in evidence.items()}
+
+
+def _recent_activity(now: datetime, completed: list[Any], messages: list[datetime], feedback_given: list[Any]) -> list[DayCount]:
+    """Sessions held, messages sent and feedback given on each of the last RECENT_DAYS days in India time."""
+    today = _local_day(now)
+    counts = Counter(
+        _local_day(moment)
+        for moment in (*(row.scheduled_at for row in completed), *messages, *(row.created_at for row in feedback_given))
+    )
+    days = (today - timedelta(days=back) for back in range(RECENT_DAYS - 1, -1, -1))
+    return [DayCount(date=day, count=counts[day]) for day in days]
 
 
 def _weekly_activity(

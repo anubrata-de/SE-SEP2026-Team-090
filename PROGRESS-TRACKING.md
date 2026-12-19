@@ -229,7 +229,7 @@ No one sees another person's messages, notes or sign-in times (D-12, D-16).
 
 ## What's built so far
 
-**Built: the admin view.** Admin Insights → Performance → Students shows each student's index out of 100, band, trend and flags, with a short explanation above the table. Selecting a score shows how it was worked out, part by part, and the reasons. The CSV export includes the index and flags.
+**Built: the admin view.** Admin Insights → Performance → Students shows each student's index out of 100, band, flags and a line of their last 30 days' activity, with a short explanation above the table. Selecting a score shows how it was worked out, part by part, and the reasons. The CSV export includes the index and flags.
 
 [docs/PROGRESS-INDEX.md](docs/PROGRESS-INDEX.md) explains the built version in full: every formula and constant, what each event changes, worked examples and known weaknesses. Where it differs from the proposal above, it's the one to go by.
 

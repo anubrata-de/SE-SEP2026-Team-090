@@ -8,7 +8,7 @@ It describes what the code does today. [PROGRESS-TRACKING.md](../PROGRESS-TRACKI
 and the reasons each method was chosen.
 
 **Contents:** [In short](#in-short) · [What goes in](#what-goes-in) · [What each event changes](#what-each-event-changes) ·
-[The four parts](#the-four-parts) · [The index](#the-index) · [Trend](#the-trend-arrow) · [Flags](#the-flags) ·
+[The four parts](#the-four-parts) · [The index](#the-index) · [Trend](#the-trend) · [Flags](#the-flags) ·
 [Bands](#the-band) · [Worked examples](#worked-examples) · [What moves the index](#what-moves-the-index) ·
 [Edge cases in the demo](#edge-cases-you-can-see-in-the-demo) · [Known weaknesses](#known-weaknesses) ·
 [All the constants](#all-the-constants) · [Where the code is](#where-the-code-is)
@@ -28,7 +28,7 @@ flowchart LR
   B --> X
   E --> X
   I --> X
-  W --> T[Trend arrow]
+  W --> T[Trend]
   S --> G[Flags]
   W --> G
   R --> G
@@ -239,18 +239,19 @@ engagement and 14% initiative.
 **With no session due yet, there's no index**, and the page says "No score yet". The only thing to go on would be
 activity, and a student who wrote every week without ever meeting their mentor would score 100.
 
-## The trend arrow
+## The trend
 
 The trend compares the smoothed activity now with the smoothed activity 4 weeks ago:
 
-| Change | Arrow | Reason shown |
-|---|---|---|
-| More than 15% up | ↗ | More active than a month ago |
-| Within 15% | → | About as active as a month ago |
-| More than 15% down | ↘ | Less active than a month ago |
+| Change | Shown as |
+|---|---|
+| More than 15% up | More active than a month ago |
+| Within 15% | About as active as a month ago |
+| More than 15% down | Less active than a month ago |
 
-It needs 5 complete weeks. If activity was 0 four weeks ago, any activity now is "up". The arrow is information
-only: it doesn't change the index or the band.
+It needs 5 complete weeks. If activity was 0 four weeks ago, any activity now is "up". The trend is information
+only: it doesn't change the index or the band. It's among the facts when you select a score, and in a column that starts
+hidden.
 
 ## The flags
 
@@ -383,11 +384,13 @@ The index and the columns beside it answer slightly different questions, so they
 
 | Column | Covers | Shows |
 |---|---|---|
-| Progress | All history | The index out of 100, trend and band. Select it to see how it was worked out: each part's result, weight and points, the reason behind each flag, and the facts |
-| Needs help | All history | The flags |
+| Progress | All history | The index out of 100, and the band as an icon with its name on hover. Select the index to see how it was worked out: each part's result, weight and points, the reason behind each flag, and the facts |
+| Needs help with | All history | The flags |
+| Activity, last 30 days | The last 30 days | A line with a point a day, and the total. Each day counts sessions held, messages sent and feedback given, one each. It isn't weighted like the engagement part, and each line has its own scale |
 | Attendance | The chosen period | The plain share, such as 80% · 4 of 5 |
 | Mentor rating | The chosen period | The plain average, from 3 ratings |
 | Feedback given | The chosen period | Held sessions the student gave feedback on. Not a part of the index |
+| Trend (hidden at first) | All history | More, about as, or less active than a month ago |
 | Engagement, Initiative (hidden at first) | All history | The parts above, as percentages |
 
 The Columns button on the table shows the hidden ones.
@@ -410,7 +413,7 @@ and feedback after every session. The weeks go 2, 7, 2, 7…
 | Initiative | Wilson centre of 3 of 6 | 0.500 | 5.0 |
 | **Index** | | | **86.6 → 87** |
 
-The trend is 4.90 against 4.77 four weeks ago, up 3%, so the arrow is →. No flags, and 87 is High.
+The trend is 4.90 against 4.77 four weeks ago, up 3%, so Devansh is about as active. No flags, and 87 is High.
 
 ### Advait Deshmukh: 53, Needs support
 
@@ -466,7 +469,7 @@ The demo has a student for each rule. Search for the name on the admin Insights 
 | Tara Wadhwa | Rated 1 and 2: too few ratings to count | 82 | High |
 | Advait Deshmukh | Went quiet and stayed quiet | 53 | Needs support: activity dropping |
 | Nitya Bhandari | Went quiet for 5 weeks, then came back, so the flag cleared | 81 | High |
-| Jatin Anand | One quiet week: the arrow drops, but no flag | 73 | Steady |
+| Jatin Anand | One quiet week: the trend is down, but no flag | 73 | Steady |
 | Omkar Jadhav | Writes every week (capped at 10 messages), but no session held in 35 days | None | Needs support: overdue session |
 | Reyansh Tandon | 56 days since the last session | 85 | Needs support: overdue session |
 | Sahana Gowda | The same gap, but the next session is booked | 86 | High |
@@ -519,7 +522,7 @@ Only the minimum number of ratings is a setting admins can change.
 | `BASELINE_WEEKS` | 8 | Weeks that set a student's usual |
 | `ENGAGEMENT_MIN_WEEKS` | 4 | Weeks needed to judge engagement |
 | `ENGAGEMENT_LOW` | 0.5 | Below this, low activity is given as a reason |
-| `TREND_WEEKS`, `TREND_CHANGE` | 4, 15% | What the arrow compares, and how big a change counts |
+| `TREND_WEEKS`, `TREND_CHANGE` | 4, 15% | What the trend compares, and how big a change counts |
 | `CUSUM_SLACK`, `CUSUM_LIMIT`, `CUSUM_MIN_SD` | 0.5, 4, 0.5 | When a drop is flagged |
 | `OVERDUE_PRIOR_SESSIONS`, `_DAYS` | 2, 28 | The typical rhythm assumed at the start |
 | `OVERDUE_CHANCE` | 5% | How unlikely a gap must be to flag |

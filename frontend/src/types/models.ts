@@ -582,6 +582,11 @@ export interface StudentPerformanceRow {
   rating: RatingSummary;
   /** Completed sessions this student has rated. */
   feedback_given: number;
+  /**
+   * What they did on each of the last 30 days, oldest first, today last, whatever the period: sessions held, messages
+   * sent (counted, never read) and feedback given. No sign-ins (D-16).
+   */
+  recent_activity: DayCount[];
 }
 
 export interface PerformanceInsight {

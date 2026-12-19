@@ -250,6 +250,9 @@ def test_performance_bands_mentors_and_students(world: World) -> None:
     ]
 
     asha_row, ravi_row = results["students"]  # HIGH, then NEW: the Progress Index (test_progress.py)
+    # 3 sessions held and 3 ratings given, all within the last 30 days.
+    recent = asha_row.pop("recent_activity")
+    assert (len(recent), sum(day["count"] for day in recent)) == (30, 6)
     assert asha_row == {
         "student": {"id": asha_id, "name": "Asha Rao", "role": "STUDENT", "avatar_url": AVATAR},
         "band": "HIGH",
@@ -328,6 +331,11 @@ def test_progress_follows_weekly_activity_and_flags_a_gap_and_a_drop(world: Worl
         for _ in range(1 if week % 2 else 3):
             assert asha.post(messages, json={"body": "Thanks for today"}).status_code == 201
         clock.advance(days=7)
+
+    recent = next(row for row in _read(world, "performance")["students"] if row["student"]["id"] == asha_id)["recent_activity"]
+    assert len(recent) == 30 and recent == sorted(recent, key=lambda day: day["date"])
+    # The last four sessions, 7 to 28 days ago, with 1, 3, 1 and 3 messages on the same days.
+    assert [day["count"] for day in recent if day["count"]] == [2, 4, 2, 4]
 
     steady = _progress_of(world, asha_id)
     assert (steady["band"], steady["trend"], steady["flags"]) == ("HIGH", "FLAT", [])

@@ -82,6 +82,12 @@ class MentorPerformanceRow(Model):
     sessions_missed: int
 
 
+class DayCount(Model):
+    # A day in India time.
+    date: dt.date
+    count: int
+
+
 class StudentProgress(Model):
     """The Progress Index (PROGRESS-TRACKING.md), as of now: it uses all of a student's history, whatever the period."""
 
@@ -115,6 +121,9 @@ class StudentPerformanceRow(Model):
     rating: RatingSummary
     # Completed sessions this student has rated.
     feedback_given: int
+    # What they did on each of the last 30 days, oldest first and today last, whatever the period: sessions held,
+    # messages sent (counted, never read) and feedback given. Sign-ins aren't in it (D-16).
+    recent_activity: list[DayCount]
 
 
 class PerformanceInsight(Model):
@@ -122,12 +131,6 @@ class PerformanceInsight(Model):
     students: list[StudentPerformanceRow]
     # Verified students left out because they have no mentorship yet.
     students_without_mentorship: int
-
-
-class DayCount(Model):
-    # A day in India time (D-16).
-    date: dt.date
-    count: int
 
 
 class ActivityWeek(Model):

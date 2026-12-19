@@ -22,6 +22,7 @@ import {
 } from '@/types';
 import { BandBadge } from './BandBadge';
 import { ProgressCell, ProgressGuide } from './ProgressScore';
+import { RecentActivityCell } from './RecentActivity';
 
 const VISIBLE_ROWS = 8;
 /** Highlighted bands first, then the rest. Matches the order the API returns. */
@@ -154,7 +155,7 @@ const NONE = <span className="text-sm text-muted-foreground">–</span>;
 const bandOrder = (a: PerformanceBand | undefined, b: PerformanceBand | undefined) => FILTER_ORDER.indexOf(a!) - FILTER_ORDER.indexOf(b!);
 /** Numbers filter and sort as numbers; a missing one sorts first going up and last going down. */
 const NUMBER = { filter: 'agNumberColumnFilter', cellClass: 'tabular-nums' } as const;
-const NAME = { lockVisible: true, minWidth: 200, flex: 1.5, filter: 'agTextColumnFilter', cellClass: 'font-medium' } as const;
+const NAME = { lockVisible: true, minWidth: 160, flex: 1.3, filter: 'agTextColumnFilter', cellClass: 'font-medium' } as const;
 
 const MentorBand = ({ data }: Cell<MentorPerformanceRow>) => (data ? <BandBadge band={data.band} /> : null);
 const MentorRating = ({ data }: Cell<MentorPerformanceRow>) => (data ? <RatingCell rating={data.rating} /> : null);
@@ -208,7 +209,7 @@ const MENTOR_COLUMNS: ColDef<MentorPerformanceRow>[] = [
 const StudentProgressCell = ({ data }: Cell<StudentPerformanceRow>) => (data ? <ProgressCell row={data} /> : null);
 const StudentFlags = ({ data }: Cell<StudentPerformanceRow>) =>
   data?.progress.flags.length ? (
-    <ul aria-label="Needs help" className="flex flex-col gap-0.5 py-3 text-sm font-medium leading-normal text-destructive-text">
+    <ul aria-label="Needs help with" className="flex flex-col gap-0.5 py-3 text-sm font-medium leading-normal text-destructive-text">
       {data.progress.flags.map((flag) => (
         <li key={flag}>{PROGRESS_FLAG_LABEL[flag]}</li>
       ))}
@@ -221,6 +222,7 @@ const StudentAttendance = ({ data: r }: Cell<StudentPerformanceRow>) =>
 const StudentRating = ({ data }: Cell<StudentPerformanceRow>) => (data ? <RatingCell rating={data.rating} /> : null);
 const StudentFeedback = ({ data: r }: Cell<StudentPerformanceRow>) =>
   r?.sessions_completed ? <>{`${r.feedback_given} of ${r.sessions_completed}`}</> : NONE;
+const StudentActivity = ({ data }: Cell<StudentPerformanceRow>) => (data ? <RecentActivityCell days={data.recent_activity} /> : null);
 const asPercent = ({ value }: { value: unknown }) => (value === null || value === undefined ? '–' : percent(value as number));
 
 const STUDENT_COLUMNS: ColDef<StudentPerformanceRow>[] = [
@@ -230,17 +232,25 @@ const STUDENT_COLUMNS: ColDef<StudentPerformanceRow>[] = [
     headerName: 'Progress',
     valueGetter: ({ data }) => data?.progress.index,
     cellRenderer: StudentProgressCell,
-    minWidth: 180,
+    minWidth: 160,
     ...NUMBER,
   },
   {
     colId: 'flags',
-    headerName: 'Needs help',
+    headerName: 'Needs help with',
     valueGetter: ({ data }) => data?.progress.flags.map((flag) => PROGRESS_FLAG_LABEL[flag]).join(', ') ?? '',
     cellRenderer: StudentFlags,
-    minWidth: 180,
+    minWidth: 165,
     sortable: false,
     filter: 'agTextColumnFilter',
+  },
+  {
+    colId: 'recent_activity',
+    headerName: 'Activity, last 30 days',
+    valueGetter: ({ data }) => data?.recent_activity.reduce((sum, day) => sum + day.count, 0),
+    cellRenderer: StudentActivity,
+    minWidth: 200,
+    ...NUMBER,
   },
   {
     colId: 'trend',
@@ -250,13 +260,21 @@ const STUDENT_COLUMNS: ColDef<StudentPerformanceRow>[] = [
     filter: 'agTextColumnFilter',
     hide: true,
   },
-  { colId: 'attendance', headerName: 'Attendance', valueGetter: ({ data }) => data?.attendance, cellRenderer: StudentAttendance, ...NUMBER },
+  {
+    colId: 'attendance',
+    headerName: 'Attendance',
+    valueGetter: ({ data }) => data?.attendance,
+    cellRenderer: StudentAttendance,
+    minWidth: 145,
+    ...NUMBER,
+  },
   { colId: 'rating', headerName: 'Mentor rating', valueGetter: ({ data }) => data?.rating.average, cellRenderer: StudentRating, ...NUMBER },
   {
     colId: 'feedback',
     headerName: 'Feedback given',
     valueGetter: ({ data }) => (data?.sessions_completed ? data.feedback_given / data.sessions_completed : null),
     cellRenderer: StudentFeedback,
+    minWidth: 110,
     ...NUMBER,
     filter: false,
   },

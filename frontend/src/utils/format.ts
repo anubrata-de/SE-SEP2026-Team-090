@@ -26,6 +26,9 @@ export function formatDay(iso: string): string {
   return dayMonth.format(new Date(iso));
 }
 
+/** "Fri 12 Dec", for a day on a chart. */
+export const formatWeekday = (iso: string) => `${weekday.format(new Date(iso))} ${formatDay(iso)}`;
+
 /** "6 Nov 2026" */
 export function formatDate(iso: string): string {
   return dayMonthYear.format(new Date(iso));
