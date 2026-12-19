@@ -7,6 +7,19 @@ Student Mentoring & Career Support Platform.
 - **Frontend (Milestone 2):** [frontend/README.md](frontend/README.md) has install and run steps and the demo logins.
 - **Backend:** [backend/README.md](backend/README.md) covers the FastAPI app, IITM Google sign-in and the `/api/v1` endpoints.
 
+## Team
+
+Team 090 built this for the Software Engineering Project, September 2026 term, at the Degree level of the IIT Madras BS Degree in Data Science and Application.
+
+| Member | Role | GitHub |
+|---|---|---|
+| Soumya Mazumdar | Project Manager | [@mazumdarsoumya](https://github.com/mazumdarsoumya) |
+| Anubrata De | Scrum Master | [@anubrata-de](https://github.com/anubrata-de) |
+| Samyabrata Roy | Backend Developer | [@samyaroy](https://github.com/samyaroy) |
+| Sayantan Dey | Frontend Developer | [@22f3002449](https://github.com/22f3002449) |
+
+See [CONTRIBUTING.md](.github/CONTRIBUTING.md) to contribute and [License.md](License.md) for attribution and copyright.
+
 ## Quick start
 
 Run both locally on the demo data, with no PostgreSQL and no Google setup:
