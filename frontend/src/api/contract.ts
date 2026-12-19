@@ -22,6 +22,7 @@ import type {
   MentorProfileInput,
   MentorSearchParams,
   MentorSuggestion,
+  ReferralSuggestion,
   MentoringRequest,
   Mentorship,
   MentorshipStatus,
@@ -140,6 +141,8 @@ export interface Api {
   listRequests(params?: { status?: RequestStatus }): Promise<MentoringRequest[]>;
   getRequest(requestId: number): Promise<MentoringRequest>;
   acceptRequest(requestId: number): Promise<MentoringRequest>;
+  /** Up to 3 mentors to refer the student to, while the request is pending (GET /requests/{id}/referrals). */
+  getReferralSuggestions(requestId: number): Promise<ReferralSuggestion[]>;
   declineRequest(requestId: number, input: DeclineRequestInput): Promise<MentoringRequest>;
   withdrawRequest(requestId: number): Promise<MentoringRequest>;
 

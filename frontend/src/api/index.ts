@@ -45,6 +45,7 @@ export const {
   listRequests,
   getRequest,
   acceptRequest,
+  getReferralSuggestions,
   declineRequest,
   withdrawRequest,
   listMentorships,

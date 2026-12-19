@@ -279,6 +279,15 @@ export interface CreateRequestInput {
   mode: Mode;
 }
 
+/** A mentor to refer a student to, for the mentor declining their request. Best match first. */
+export interface ReferralSuggestion {
+  id: number;
+  name: string;
+  current_role: string;
+  organisation: string;
+  reasons: string[];
+}
+
 /** A draft request, for the request coach. Nothing is saved. */
 export interface CoachInput {
   mentor_id: number;

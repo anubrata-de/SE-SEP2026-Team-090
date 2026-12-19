@@ -60,6 +60,7 @@ describe('every call goes to the backend route in the API contract', () => {
     ['listRequests', [{ status: 'PENDING' }], 'GET', '/requests?status=PENDING'],
     ['getRequest', [3], 'GET', '/requests/3'],
     ['acceptRequest', [3], 'POST', '/requests/3/accept', {}],
+    ['getReferralSuggestions', [3], 'GET', '/requests/3/referrals'],
     ['declineRequest', [3, { reason: 'NO_TIME' }], 'POST', '/requests/3/decline', { reason: 'NO_TIME' }],
     ['withdrawRequest', [3], 'POST', '/requests/3/withdraw', {}],
     ['listMentorships', [{ status: 'ACTIVE' }], 'GET', '/mentorships?status=ACTIVE'],

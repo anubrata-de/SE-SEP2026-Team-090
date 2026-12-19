@@ -17,11 +17,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { DECLINE_REASON_LABEL } from '@/constants/labels';
 import { useAction } from '@/cachingClient/query';
 import { RULES } from '@/constants/rules';
+import { ReferralSuggestions } from '@/pages/mentor/Inbox/components/ReferralSuggestions';
 import { DECLINE_REASONS, type DeclineReason, type MentoringRequest } from '@/types';
 
-const NONE = 'none';
-
-/** Decline with a reason the student sees, optionally suggesting another mentor (US-05, D-03). */
+/** Decline with a reason the student sees, suggesting another mentor (US-05, D-03). A suggestion is required while there's anyone to suggest. */
 export function DeclineDialog({
   request,
   refer,
@@ -36,7 +35,7 @@ export function DeclineDialog({
   const first = request.student.name.split(' ')[0];
   const [reason, setReason] = useState<DeclineReason>(refer ? 'OUTSIDE_EXPERIENCE' : 'NO_TIME');
   const [note, setNote] = useState('');
-  const [referred, setReferred] = useState(NONE);
+  const [referred, setReferred] = useState('');
   const [error, setError] = useState<string | null>(null);
   // The dialog stays mounted while closed, so start each opening afresh. Otherwise "Refer"
   // keeps the reason from the first render ("No time right now"), and a mentor picked in a
@@ -45,7 +44,7 @@ export function DeclineDialog({
     if (!open) return;
     setReason(refer ? 'OUTSIDE_EXPERIENCE' : 'NO_TIME');
     setNote('');
-    setReferred(NONE);
+    setReferred('');
     setError(null);
   }, [open, refer]);
   const mentors = useQuery({
@@ -58,22 +57,36 @@ export function DeclineDialog({
       api.declineRequest(request.id, {
         reason,
         note: note.trim() || undefined,
-        referred_mentor_id: referred === NONE ? null : Number(referred),
+        referred_mentor_id: referred ? Number(referred) : null,
       }),
     {
-      success: referred === NONE ? `Declined ${first}'s request` : `Declined and suggested another mentor to ${first}`,
+      success: referred ? `Declined and suggested another mentor to ${first}` : `Declined ${first}'s request`,
       onSuccess: () => onOpenChange(false),
     },
   );
+  const suggestions = useQuery({
+    queryKey: ['requests', request.id, 'referrals'],
+    queryFn: () => api.getReferralSuggestions(request.id),
+    enabled: open && !decline.isPending, // Once it's declined there's nothing left to refer.
+  });
+  const pick = (value: string) => {
+    setReferred(value);
+    setError(null);
+  };
+  const suggested = suggestions.data ?? [];
+  const picked = suggested.find((m) => String(m.id) === referred);
+  // The suggested mentors are already above, so the list holds only the others.
+  const others = (mentors.data?.items ?? []).filter((m) => m.availability === 'OPEN' && !suggested.some((s) => s.id === m.id));
+  // With no one to suggest, a decline can still go through, or the student would wait for the request to expire.
+  const noOne = mentors.isFetched && suggestions.isFetched && !suggested.length && !others.length;
   const submit = () => {
-    if (refer && referred === NONE) {
+    if (!referred && (refer || !noOne)) {
       setError('Choose a mentor to suggest.');
       return;
     }
     setError(null);
     decline.mutate();
   };
-  const options = (mentors.data?.items ?? []).filter((m) => m.availability === 'OPEN');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -100,15 +113,21 @@ export function DeclineDialog({
               </SelectContent>
             </Select>
           </div>
+          <ReferralSuggestions
+            student={first}
+            mentors={suggested}
+            loading={suggestions.isLoading}
+            selected={referred ? Number(referred) : null}
+            onSelect={(id) => pick(id === null ? '' : String(id))}
+          />
           <div className="flex flex-col gap-2">
-            <Label htmlFor="decline-refer">Suggest another mentor{refer ? '' : ' (optional)'}</Label>
-            <Select value={referred} onValueChange={setReferred}>
-              <SelectTrigger id="decline-refer" aria-invalid={error ? true : undefined}>
-                <SelectValue />
+            <Label htmlFor="decline-refer">Suggest another mentor</Label>
+            <Select value={picked ? '' : referred} onValueChange={pick}>
+              <SelectTrigger id="decline-refer" aria-required={!noOne} disabled={!others.length} aria-invalid={error ? true : undefined}>
+                <SelectValue placeholder={picked ? `${picked.name}, picked above` : 'Choose a mentor'} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>No suggestion</SelectItem>
-                {options.map((m) => (
+                {others.map((m) => (
                   <SelectItem key={m.id} value={String(m.id)}>
                     {m.name} · {m.pathways.map((t) => t.name).join(', ')}
                   </SelectItem>
@@ -116,7 +135,9 @@ export function DeclineDialog({
               </SelectContent>
             </Select>
             <span className="text-sm text-muted-foreground">
-              Mentors on the {request.decision.name} pathway with a free place.
+              {noOne
+                ? 'No other mentor to suggest right now. You can still decline without one.'
+                : `${suggested.length ? 'Pick one above, or choose from the other mentors' : 'Mentors'} on the ${request.decision.name} pathway with a free place.`}
             </span>
             {error && <span className="text-sm font-medium text-destructive-text">{error}</span>}
           </div>

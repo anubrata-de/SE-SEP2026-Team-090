@@ -226,6 +226,7 @@ Each shared pathway contributes 3 points, each shared domain 2 and each shared s
 | `listRequests(params)` | `GET /requests` | Student, mentor | Sent (student) or received (mentor), newest first, filtered by `status` |
 | `getRequest(id)` | `GET /requests/{id}` | Its student, its mentor, admin | |
 | `acceptRequest(id)` | `POST /requests/{id}/accept` | The mentor it was sent to | PENDING only, from an active, verified mentor. Refused at capacity (R3), and for an ongoing request when the student has reached the ongoing limit (R4). Creates an ACTIVE mentorship of the request's mode and notifies the student |
+| `getReferralSuggestions(id)` | `GET /requests/{id}/referrals` | The mentor it was sent to | While it's PENDING: up to 3 mentors to refer the student to, best match first, each with up to 3 `reasons`. Only open mentors the student could ask now, who offer the kind of help they asked for. The backend ranks by the question's meaning with the local text model; the mock has no model, so it uses tags and the fields the question names |
 | `declineRequest(id, input)` | `POST /requests/{id}/decline` | The mentor it was sent to | A reason (`OUTSIDE_EXPERIENCE`, `NO_TIME`, `NOT_A_FIT`, `OTHER`), an optional note (cut to 300) and an optional `referred_mentor_id`, which must be another available mentor (US-05). Starts the cooldown. Notifies the student, naming any referral |
 | `withdrawRequest(id)` | `POST /requests/{id}/withdraw` | Its student | PENDING to WITHDRAWN. No cooldown |
 
