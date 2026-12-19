@@ -130,7 +130,7 @@ stateDiagram-v2
 | From → To | Who | Only if | Also happens |
 |---|---|---|---|
 | PENDING → ACCEPTED | The mentor it was sent to | Mentor is verified and under capacity (R3) | Creates a Mentorship (ACTIVE) |
-| PENDING → DECLINED | That mentor | A reason is chosen from a list | May suggest another mentor; 30-day block (D-03) |
+| PENDING → DECLINED | That mentor | A reason is chosen from a list | The mentor picks another mentor to suggest, unless there's no one to suggest; 30-day block (D-03) |
 | PENDING → WITHDRAWN | The student who sent it | — | — |
 | PENDING → EXPIRED | System | 7 days without a reply (D-02) | Student is nudged to the next match; 30-day block (D-03) |
 | PENDING → CANCELLED | System | Either user is suspended or deactivated | — |
